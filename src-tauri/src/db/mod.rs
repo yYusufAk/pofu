@@ -1,4 +1,5 @@
 pub mod profile;
+pub mod reminders;
 pub mod tasks;
 
 use std::path::Path;
@@ -22,8 +23,14 @@ CREATE TABLE day_profile (id INTEGER PRIMARY KEY CHECK (id = 1), wake_min INTEGE
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 ";
 
+const MIGRATION_2: &str = "
+CREATE TABLE reminders (id TEXT PRIMARY KEY, title TEXT NOT NULL, rule_json TEXT NOT NULL, flex_min INTEGER, paused INTEGER NOT NULL DEFAULT 0,
+  next_fire_at INTEGER, snoozed_until INTEGER, skipped_day TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER);
+CREATE INDEX idx_reminders_due ON reminders(paused, deleted_at, next_fire_at);
+";
+
 fn migrate(conn: &mut Connection) -> AppResult<()> {
-    Migrations::new(vec![M::up(MIGRATION_1)])
+    Migrations::new(vec![M::up(MIGRATION_1), M::up(MIGRATION_2)])
         .to_latest(conn)
         .map_err(|e| AppError::Other(format!("migration: {e}")))
 }

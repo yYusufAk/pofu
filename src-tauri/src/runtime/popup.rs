@@ -22,7 +22,7 @@ pub fn show_task(app: &AppHandle, task_id: &str) -> AppResult<()> {
     let payload = {
         let db = lock(&state.db);
         let task = tasks::get(&db, task_id)?;
-        let nudge_id = profile::log_nudge_shown(&db, task_id, now_unix())?;
+        let nudge_id = profile::log_nudge_shown(&db, "task", task_id, now_unix())?;
         PopupPayload { nudge_id, task }
     };
     *lock(&state.current_nudge) = Some(payload.nudge_id.clone());

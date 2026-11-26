@@ -37,11 +37,12 @@ pub fn save_settings(conn: &Connection, s: &Settings) -> AppResult<()> {
     Ok(())
 }
 
-pub fn log_nudge_shown(conn: &Connection, task_id: &str, now: i64) -> AppResult<String> {
+/// `kind`: "task" veya "reminder".
+pub fn log_nudge_shown(conn: &Connection, kind: &str, ref_id: &str, now: i64) -> AppResult<String> {
     let id = Uuid::now_v7().to_string();
     conn.execute(
-        "INSERT INTO nudges (id, kind, ref_id, shown_at, created_at, updated_at) VALUES (?1, 'task', ?2, ?3, ?3, ?3)",
-        params![id, task_id, now],
+        "INSERT INTO nudges (id, kind, ref_id, shown_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4, ?4)",
+        params![id, kind, ref_id, now],
     )?;
     Ok(id)
 }
@@ -91,10 +92,10 @@ mod tests {
     #[test]
     fn nudge_count_since() {
         let c = db::open_in_memory().unwrap();
-        log_nudge_shown(&c, "t1", NOW - 1000).unwrap();
-        let id = log_nudge_shown(&c, "t1", NOW + 10).unwrap();
-        log_nudge_shown(&c, "t1", NOW + 20).unwrap();
-        log_nudge_shown(&c, "t2", NOW + 30).unwrap();
+        log_nudge_shown(&c, "task", "t1", NOW - 1000).unwrap();
+        let id = log_nudge_shown(&c, "task", "t1", NOW + 10).unwrap();
+        log_nudge_shown(&c, "task", "t1", NOW + 20).unwrap();
+        log_nudge_shown(&c, "task", "t2", NOW + 30).unwrap();
         log_nudge_action(&c, &id, "done", NOW + 40).unwrap();
         assert_eq!(nudges_shown_since(&c, "t1", NOW).unwrap(), 2);
     }

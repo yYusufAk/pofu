@@ -108,3 +108,35 @@ impl Default for Settings {
         Self { intensity: Intensity::Insistent, sound_enabled: true, quiet_until: None }
     }
 }
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Reminder {
+    pub id: String,
+    pub title: String,
+    pub rule: crate::engine::recurrence::Rule,
+    pub flex_min: Option<u16>,
+    pub paused: bool,
+    pub next_fire_at: Option<i64>,
+    pub snoozed_until: Option<i64>,
+    pub skipped_day: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewReminder {
+    pub title: String,
+    pub rule: crate::engine::recurrence::Rule,
+    pub flex_min: Option<u16>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderPatch {
+    pub title: Option<String>,
+    pub rule: Option<crate::engine::recurrence::Rule>,
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    pub flex_min: Option<Option<u16>>,
+}
