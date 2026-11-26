@@ -12,7 +12,7 @@ use crate::engine::score::pick_task;
 use crate::engine::snooze::{SnoozeChoice, offer_breakdown, snooze_until};
 use crate::error::{AppError, AppResult};
 use crate::runtime::{
-    AppState, PopupPayload, candidates, current_popup, day_start_unix, emit_tasks_changed, hide_popup, local_to_unix, lock, now_local,
+    AppState, PopupPayload, candidates, close_popup, current_popup, day_start_unix, emit_tasks_changed, local_to_unix, lock, now_local,
     now_unix, show_task,
 };
 
@@ -194,11 +194,12 @@ pub fn popup_save_first_step(app: AppHandle, state: State<'_, AppState>, task_id
     Ok(())
 }
 
+/// Pencere yok etme/oluşturma ana iş parçacığını bekler; Windows'ta senkron komutlarda kilitlenmemek için async.
 #[tauri::command]
-pub fn popup_close(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+pub async fn popup_close(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     lock(&state.core).on_closed(now_unix());
     *lock(&state.current_nudge) = None;
-    hide_popup(&app);
+    close_popup(&app);
     Ok(())
 }
 
@@ -209,7 +210,7 @@ pub fn popup_current(app: AppHandle) -> AppResult<Option<PopupPayload>> {
 
 /// Sadece geliştirme sürümünde: kuralları atlayıp en uygun görevi hemen göster.
 #[tauri::command]
-pub fn dev_trigger_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+pub async fn dev_trigger_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     if !cfg!(debug_assertions) {
         return Err(AppError::Other("dev only".into()));
     }

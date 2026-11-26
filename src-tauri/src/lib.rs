@@ -41,14 +41,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Pop-up hep canlı kalır: kapatma isteği (ör. Alt+F4) gizlemeye çevrilir ve görev "kapandı" sayılır.
-            if window.label() == "popup"
-                && let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let app = window.app_handle();
-                    runtime::lock(&app.state::<AppState>().core).on_closed(runtime::now_unix());
-                    runtime::hide_popup(app);
-                }
+            // Pop-up kullanıcı tarafından kapatılırsa (ör. Alt+F4) görev "kapandı" sayılır; bir sonraki gösterimde yeniden oluşturulur.
+            if window.label() == "popup" && matches!(event, WindowEvent::CloseRequested { .. }) {
+                let app = window.app_handle();
+                runtime::lock(&app.state::<AppState>().core).on_closed(runtime::now_unix());
+                *runtime::lock(&app.state::<AppState>().current_nudge) = None;
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::tasks_list,

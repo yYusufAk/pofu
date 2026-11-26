@@ -24,6 +24,7 @@
       },
       {
         "label": "popup",
+        "create": false,
         "title": "Hadi",
         "url": "popup.html",
         "width": 460,

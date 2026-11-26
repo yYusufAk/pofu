@@ -125,9 +125,11 @@ pub fn show_popup_no_activate(app: &AppHandle) {
     let _ = w.set_always_on_top(true);
 }
 
-pub fn hide_popup(app: &AppHandle) {
+/// Pop-up'ı kapatır ve webview'ını yok eder: hiç pencere kalmayınca WebView2 süreçleri de kapanır (boşta bellek ~0).
+pub fn close_popup(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("popup") {
         set_popup_visible(&w, false);
+        let _ = w.destroy();
     }
 }
 
