@@ -10,7 +10,7 @@ let tasks: Task[] = [];
 let reminders: Reminder[] = [];
 let cards: Card[] = [];
 let profile: DayProfile | null = null;
-let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true };
+let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true, mascotEnabled: true, theme: "system" };
 
 function emit(event: string, payload: unknown = null) {
   listeners.get(event)?.forEach((l) => l(payload));

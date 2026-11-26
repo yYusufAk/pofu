@@ -58,7 +58,11 @@ export interface Settings {
   quietUntil: number | null;
   newPerDay: number;
   blurExposure: boolean;
+  mascotEnabled: boolean;
+  theme: Theme;
 }
+
+export type Theme = "system" | "light" | "dark";
 
 export interface WindowSpan {
   window: Window;

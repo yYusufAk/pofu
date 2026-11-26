@@ -136,4 +136,23 @@ mod tests {
         log_nudge_action(&c, &id, "done", NOW + 40).unwrap();
         assert_eq!(nudges_shown_since(&c, "t1", NOW).unwrap(), 2);
     }
+
+    #[test]
+    fn settings_defaults_include_feel() {
+        let c = db::open_in_memory().unwrap();
+        c.execute(
+            "INSERT INTO settings (key, value) VALUES ('settings', '{\"intensity\":\"calm\",\"soundEnabled\":false,\"quietUntil\":null}')",
+            [],
+        )
+        .unwrap();
+        let s = get_settings(&c).unwrap();
+        assert!(s.mascot_enabled);
+        assert_eq!(s.theme, crate::domain::Theme::System);
+        assert!(!s.sound_enabled);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(
+            json.contains("\"mascotEnabled\":true") && json.contains("\"theme\":\"system\""),
+            "{json}"
+        );
+    }
 }

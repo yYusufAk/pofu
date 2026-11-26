@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { autostartEnable, profileSave, settingsSave } from "../../shared/api";
+import { autostartEnable, profileSave, settingsGet, settingsSave } from "../../shared/api";
 import type { Intensity } from "../../shared/types";
 import CloudMark from "../components/CloudMark";
 import { useApp } from "../store";
@@ -74,7 +74,9 @@ export default function Onboarding() {
         sleepMin: toMin(sleep),
         rmeqAnswers: answers.map((a) => a ?? 0) as [number, number, number, number, number],
       });
-      await settingsSave({ intensity, soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true });
+      // Önceki ayarlar korunur; onboarding sadece yoğunluğu belirler.
+      const current = await settingsGet();
+      await settingsSave({ ...current, intensity, quietUntil: null });
       await autostartEnable().catch(() => undefined);
       setProfile(profile);
       await refresh();
