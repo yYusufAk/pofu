@@ -79,10 +79,20 @@ pub fn review_answer(
     state: State<'_, AppState>,
     card_id: String,
     rating: Rating,
-) -> AppResult<Card> {
-    let c = cards::apply_review(&lock(&state.db), &card_id, rating, now_unix())?;
+) -> AppResult<ReviewResult> {
+    let now = now_unix();
+    let card = cards::apply_review(&lock(&state.db), &card_id, rating, now)?;
     changed(&app);
-    Ok(c)
+    // Kart oturumda yeniden gelirse ("Tekrar") düğme ipuçları yeni durumdan hesaplanmalı.
+    let previews = crate::runtime::popup::card_previews(&card, now);
+    Ok(ReviewResult { card, previews })
+}
+
+#[derive(serde::Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewResult {
+    pub card: Card,
+    pub previews: [i64; 4],
 }
 
 /// "Şimdi çalış": zamanlamayı atlayıp tekrar oturumunu pop-up'ta açar.

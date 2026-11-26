@@ -140,18 +140,13 @@ pub fn create(conn: &Connection, input: NewCard, now: i64) -> AppResult<Vec<Card
 
 /// Toplu ekleme: hepsi ya da hiçbiri. Eklenen kart sayısını (ters kartlar dahil) döndürür.
 pub fn create_many(conn: &Connection, inputs: Vec<NewCard>, now: i64) -> AppResult<u32> {
-    conn.execute_batch("BEGIN")?;
+    // Hata olursa düşürülen transaction kendiliğinden geri alınır; bağlantı açık işlemde kalmaz.
+    let tx = conn.unchecked_transaction()?;
     let mut n = 0u32;
     for input in inputs {
-        match create(conn, input, now) {
-            Ok(v) => n += u32::try_from(v.len()).unwrap_or(0),
-            Err(e) => {
-                conn.execute_batch("ROLLBACK")?;
-                return Err(e);
-            }
-        }
+        n += u32::try_from(create(&tx, input, now)?.len()).unwrap_or(0);
     }
-    conn.execute_batch("COMMIT")?;
+    tx.commit()?;
     Ok(n)
 }
 
@@ -218,6 +213,16 @@ pub fn due_review(conn: &Connection, now: i64, limit: u32) -> AppResult<Vec<Card
     )
 }
 
+/// Bir ters kart çiftinden sadece ilki kalır (Anki'deki "kardeşleri göm"); en fazla `limit` kart.
+pub fn bury_siblings(cards: Vec<Card>, limit: usize) -> Vec<Card> {
+    let mut seen = std::collections::HashSet::new();
+    cards
+        .into_iter()
+        .filter(|c| c.pair_id.as_ref().is_none_or(|p| seen.insert(p.clone())))
+        .take(limit)
+        .collect()
+}
+
 /// Henüz hiç çalışılmamış kartlar, eklenme sırasıyla.
 pub fn new_cards(conn: &Connection, limit: u32) -> AppResult<Vec<Card>> {
     query(
@@ -280,15 +285,17 @@ pub fn apply_review(conn: &Connection, id: &str, rating: Rating, now: i64) -> Ap
     let due = now + due_after(&next, rating, is_short_term(card.state)).num_seconds();
     let state = next_state(card.state, rating);
     let lapse = u32::from(card.state == CardState::Review && rating == Rating::Again);
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
         "INSERT INTO review_logs (id, card_id, rating, state_before, elapsed_days, reviewed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![Uuid::now_v7().to_string(), id, rating as u8, state_str(card.state), elapsed, now],
     )?;
-    conn.execute(
+    tx.execute(
         "UPDATE cards SET state=?2, stability=?3, difficulty=?4, due_at=?5, last_review_at=?6, reps=reps+1, lapses=lapses+?7, updated_at=?6
          WHERE id=?1 AND deleted_at IS NULL",
         params![id, state_str(state), next.stability, next.difficulty, due, now, lapse],
     )?;
+    tx.commit()?;
     get(conn, id)
 }
 
@@ -489,5 +496,31 @@ mod tests {
             apply_review(&c, "yok", Rating::Good, NOW),
             Err(AppError::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn siblings_never_share_a_session() {
+        let c = db::open_in_memory().unwrap();
+        create(&c, qa("book", "kitap", true), NOW).unwrap();
+        create(&c, qa("pen", "kalem", true), NOW + 1).unwrap();
+        create(&c, qa("cup", "fincan", false), NOW + 2).unwrap();
+        let picked = bury_siblings(new_cards(&c, 50).unwrap(), 5);
+        let pairs: Vec<_> = picked.iter().filter_map(|k| k.pair_id.clone()).collect();
+        let mut uniq = pairs.clone();
+        uniq.sort();
+        uniq.dedup();
+        assert_eq!(pairs.len(), uniq.len());
+        assert_eq!(picked.len(), 3);
+        assert_eq!(bury_siblings(new_cards(&c, 50).unwrap(), 2).len(), 2);
+    }
+
+    #[test]
+    fn create_many_leaves_connection_in_autocommit() {
+        let c = db::open_in_memory().unwrap();
+        create_many(&c, vec![qa("a", "b", false)], NOW).unwrap();
+        assert!(c.is_autocommit());
+        assert!(create_many(&c, vec![qa("x", "y", false), exposure(" ")], NOW).is_err());
+        assert!(c.is_autocommit());
+        assert_eq!(list(&c, None).unwrap().len(), 1);
     }
 }

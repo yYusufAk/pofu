@@ -33,3 +33,10 @@ test("bulk_parse_edge_cases", () => {
 test("summary counts", () => {
   expect(summarize(parseBulk("a - b\nc\nd: e"))).toEqual({ qa: 2, exposure: 1 });
 });
+
+test("colon inside a URL or a clock time is not a separator", () => {
+  expect(parseBulk("Kaynak https://x.com")).toEqual([{ kind: "exposure", front: "Kaynak https://x.com" }]);
+  expect(parseBulk("Toplantı 14:30'da")).toEqual([{ kind: "exposure", front: "Toplantı 14:30'da" }]);
+  expect(parseBulk("site: http://x.com")[0]).toEqual({ kind: "qa", front: "site", back: "http://x.com" });
+  expect(parseBulk("saat: 14:30")[0]).toEqual({ kind: "qa", front: "saat", back: "14:30" });
+});

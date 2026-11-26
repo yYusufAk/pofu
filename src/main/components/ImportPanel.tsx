@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { backupJson, cardsExportCsv, cardsImport } from "../../shared/api";
+import { decodeText } from "../../shared/decode";
 
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -21,7 +22,7 @@ export default function ImportPanel() {
   async function onFile(f: File) {
     setStatus(null);
     try {
-      const text = await f.text();
+      const text = decodeText(new Uint8Array(await f.arrayBuffer()));
       const format = f.name.toLowerCase().endsWith(".txt") ? "ankiTxt" : "csv";
       const n = await cardsImport(text, format);
       setStatus({ ok: true, text: t("memory.io.imported", { count: n }) });

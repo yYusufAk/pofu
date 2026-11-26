@@ -79,7 +79,8 @@ export const cardCreate = (input: NewCard) => call<Card[]>("card_create", { inpu
 export const cardsCreateMany = (inputs: NewCard[]) => call<number>("cards_create_many", { inputs });
 export const cardUpdate = (id: string, front: string, back: string | null) => call<Card>("card_update", { id, front, back });
 export const cardDelete = (id: string) => call<void>("card_delete", { id });
-export const reviewAnswer = (cardId: string, rating: Rating) => call<Card>("review_answer", { cardId, rating });
+export const reviewAnswer = (cardId: string, rating: Rating) =>
+  call<{ card: Card; previews: [number, number, number, number] }>("review_answer", { cardId, rating });
 export const reviewStartNow = () => call<void>("review_start_now");
 export const cardsImport = (text: string, format: "csv" | "ankiTxt") => call<number>("cards_import", { text, format });
 export const cardsExportCsv = () => call<string>("cards_export_csv");

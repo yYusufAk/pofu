@@ -41,17 +41,29 @@ pub const SESSION_SIZE: u32 = 5;
 pub fn build_session(db: &rusqlite::Connection, now: i64) -> AppResult<(Vec<Card>, bool)> {
     let settings = profile::get_settings(db)?;
     let prof = profile::get_profile(db)?;
-    let mut session = cards::due_review(db, now, SESSION_SIZE)?;
-    let room = SESSION_SIZE.saturating_sub(u32::try_from(session.len()).unwrap_or(SESSION_SIZE));
+    let size = SESSION_SIZE as usize;
+    // Bir ters kart çiftinin iki yüzü aynı oturuma girmez; aday havuzu geniş tutulur.
+    let mut session = cards::bury_siblings(cards::due_review(db, now, SESSION_SIZE * 4)?, size);
+    let left = cards::counts(
+        db,
+        now,
+        super::day_start_unix(prof.as_ref()),
+        settings.new_per_day,
+    )?
+    .new_available as usize;
+    let room = size.saturating_sub(session.len()).min(left);
     if room > 0 {
-        let left = cards::counts(
-            db,
-            now,
-            super::day_start_unix(prof.as_ref()),
-            settings.new_per_day,
-        )?
-        .new_available;
-        session.extend(cards::new_cards(db, room.min(left))?);
+        let pool: Vec<Card> = session
+            .iter()
+            .cloned()
+            .chain(cards::new_cards(db, SESSION_SIZE * 4)?)
+            .collect();
+        let fresh: Vec<Card> = cards::bury_siblings(pool, usize::MAX)
+            .into_iter()
+            .skip(session.len())
+            .take(room)
+            .collect();
+        session.extend(fresh);
     }
     Ok((session, settings.blur_exposure))
 }
@@ -179,4 +191,42 @@ pub fn current_popup(app: &AppHandle) -> AppResult<Option<PopupPayload>> {
         nudge_id,
         item: content,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::CardKind;
+
+    fn card(state: CardState, s: Option<f64>) -> Card {
+        Card {
+            id: "x".into(),
+            kind: CardKind::Qa,
+            front: "a".into(),
+            back: Some("b".into()),
+            pair_id: None,
+            deck: "Genel".into(),
+            state,
+            stability: s,
+            difficulty: s.map(|_| 5.0),
+            due_at: None,
+            last_review_at: Some(0),
+            reps: 1,
+            lapses: 0,
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn previews_follow_the_current_state() {
+        let review = card_previews(&card(CardState::Review, Some(20.0)), 20 * 86_400);
+        assert!(review[1] >= 86_400, "review Hard is days: {review:?}");
+        let relearning = card_previews(&card(CardState::Relearning, Some(3.0)), 60);
+        assert_eq!(relearning[0], 60);
+        assert_eq!(
+            relearning[1], 360,
+            "relearning Hard is 6 min: {relearning:?}"
+        );
+    }
 }

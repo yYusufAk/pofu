@@ -47,16 +47,21 @@ export default function ReviewSession({ cards, previews, blurExposure, finished,
   const [session, setSession] = useState(() => createSession(cards));
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // İpuçları kart başına tutulur ve her cevaptan sonra sunucudan gelen yeni değerle güncellenir.
+  const [hints, setHints] = useState<Record<string, [number, number, number, number]>>(() =>
+    Object.fromEntries(cards.map((c, i) => [c.id, previews[i]])),
+  );
   const card = current(session);
   const { done, total } = progress(session);
-  const preview = card ? previews[cards.findIndex((c) => c.id === card.id)] : undefined;
+  const preview = card ? hints[card.id] : undefined;
 
   const rate = useCallback(
     async (r: Rating) => {
       if (!card || busy) return;
       setBusy(true);
       try {
-        await reviewAnswer(card.id, r);
+        const res = await reviewAnswer(card.id, r);
+        setHints((h) => ({ ...h, [card.id]: res.previews }));
       } catch {
         // kart silinmiş olabilir: oturumda ilerlemeye devam
       }
@@ -128,17 +133,23 @@ export default function ReviewSession({ cards, previews, blurExposure, finished,
               </div>
             ) : (
               <motion.div
-                className="relative min-h-[110px] [transform-style:preserve-3d]"
+                className="grid min-h-[110px] [transform-style:preserve-3d]"
                 animate={{ rotateY: revealed ? 180 : 0 }}
                 transition={{ type: "spring", stiffness: 220, damping: 24 }}
               >
-                <div className="absolute inset-0 flex items-center gap-2 rounded-2xl bg-soft px-4 [backface-visibility:hidden]">
-                  <p className="flex-1 break-words text-[22px] font-extrabold leading-tight">{card.front}</p>
+                <div
+                  className="flex max-h-[150px] items-center gap-2 overflow-y-auto rounded-2xl bg-soft px-4 py-3 [backface-visibility:hidden] [grid-area:1/1]"
+                  aria-hidden={revealed}
+                >
+                  <p className="flex-1 break-words text-[20px] font-extrabold leading-tight">{card.front}</p>
                   <Speaker text={card.front} />
                 </div>
-                <div className="absolute inset-0 flex flex-col justify-center rounded-2xl bg-primary px-4 text-on-primary [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                  <p className="text-sm opacity-80">{card.front}</p>
-                  <p className="break-words text-[22px] font-extrabold leading-tight">{card.back}</p>
+                <div
+                  className="flex max-h-[150px] flex-col justify-center overflow-y-auto rounded-2xl bg-primary px-4 py-3 text-on-primary [backface-visibility:hidden] [grid-area:1/1] [transform:rotateY(180deg)]"
+                  aria-hidden={!revealed}
+                >
+                  <p className="line-clamp-1 text-sm opacity-80">{card.front}</p>
+                  <p className="break-words text-[20px] font-extrabold leading-tight">{card.back}</p>
                 </div>
               </motion.div>
             )}
