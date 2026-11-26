@@ -24,13 +24,13 @@ export default function BreakdownPrompt({ onSave, onStart, onDismiss }: Props) {
         onKeyDown={(e) => e.key === "Enter" && step.trim() && onSave(step)}
         placeholder={t("popup.breakdownPlaceholder")}
         aria-label={t("popup.breakdownBody")}
-        className="mt-4 w-full rounded-2xl bg-soft px-4 py-3 outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-accent"
+        className="mt-4 w-full rounded-2xl bg-soft px-4 py-3 outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary"
       />
       <div className="mt-4 flex gap-2">
         <button
           type="button"
           onClick={() => onStart(step)}
-          className="flex-1 rounded-full bg-ink py-3 font-semibold text-bg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          className="flex-1 rounded-full bg-primary py-3 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98]"
         >
           {t("popup.twoMinutes")}
         </button>

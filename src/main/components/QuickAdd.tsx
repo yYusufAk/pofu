@@ -49,7 +49,7 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
 
   return (
     <form
-      className="mt-8 rounded-[var(--radius-card)] bg-card p-2 shadow-[var(--shadow-soft)] ring-accent/50 focus-within:ring-2"
+      className="mt-8 rounded-[var(--radius-card)] bg-card p-2 shadow-[var(--shadow-soft)] ring-primary/50 focus-within:ring-2"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -74,7 +74,7 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
               aria-checked={difficulty === d}
               onMouseDown={keepInputFocus}
               onClick={() => setDifficulty(d)}
-              className={`flex h-8 items-center gap-2 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+              className={`flex h-8 items-center gap-2 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
                 difficulty === d ? "bg-soft text-ink" : "text-muted hover:text-ink"
               }`}
             >
@@ -94,8 +94,8 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
               aria-pressed={active}
               onMouseDown={keepInputFocus}
               onClick={() => pickChip(c)}
-              className={`h-8 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-                active ? "bg-accent text-white" : "text-muted hover:text-ink"
+              className={`h-8 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+                active ? "bg-primary text-on-primary" : "text-muted hover:text-ink"
               }`}
             >
               {label}

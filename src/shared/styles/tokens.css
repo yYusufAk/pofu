@@ -1,34 +1,46 @@
 @import "tailwindcss";
-@import "@fontsource-variable/nunito";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/figtree";
 
+/* "Sabah gökyüzü": serin kâğıt zemin, çivit metin, mavi-lavanta eylem rengi,
+   günü kat eden güneş sarısı "şimdi" işareti. */
 @theme {
-  --color-bg: #fbf7f2;
+  --color-bg: #f4f6fb;
   --color-card: #ffffff;
-  --color-accent: #f4a383;
-  --color-accent-strong: #e8865f;
-  --color-success: #8db596;
-  --color-ink: #3d3a36;
-  --color-muted: #8a847c;
-  --color-line: #efe7dd;
-  --color-soft: #f6efe7;
-  --radius-card: 20px;
-  --font-display: "Nunito Variable", ui-rounded, system-ui, sans-serif;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --shadow-soft: 0 1px 2px rgb(61 58 54 / 0.04), 0 8px 24px rgb(61 58 54 / 0.08);
-  --shadow-lift: 0 2px 4px rgb(61 58 54 / 0.06), 0 20px 48px rgb(61 58 54 / 0.16);
+  --color-primary: #4f6bf5;
+  --color-primary-strong: #3a55e0;
+  --color-on-primary: #ffffff;
+  --color-sun: #ffc83d;
+  --color-success: #1fa877;
+  --color-on-success: #ffffff;
+  --color-danger: #e5486a;
+  --color-ink: #1e2240;
+  --color-muted: #6b7193;
+  --color-line: #e3e7f2;
+  --color-soft: #ebeffa;
+  --radius-card: 22px;
+  --font-display: "Outfit Variable", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --shadow-soft: 0 1px 2px rgb(30 34 64 / 0.05), 0 10px 28px rgb(79 107 245 / 0.08);
+  --shadow-lift: 0 2px 6px rgb(30 34 64 / 0.08), 0 24px 56px rgb(79 107 245 / 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #1f1c1a;
-    --color-card: #2a2623;
-    --color-ink: #f3ede6;
-    --color-muted: #a39b91;
-    --color-line: #3a3530;
-    --color-soft: #332e2a;
-    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
-    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 48px rgb(0 0 0 / 0.5);
+    --color-bg: #12142a;
+    --color-card: #1c1f3a;
+    --color-primary: #7c93ff;
+    --color-primary-strong: #97a9ff;
+    --color-on-primary: #12142a;
+    --color-success: #4fd6a4;
+    --color-on-success: #12142a;
+    --color-danger: #ff7a93;
+    --color-ink: #eef0ff;
+    --color-muted: #9ba0c4;
+    --color-line: #2a2e52;
+    --color-soft: #23274a;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.35);
+    --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 56px rgb(0 0 0 / 0.55);
   }
 }
 
@@ -54,10 +66,11 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

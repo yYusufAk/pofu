@@ -44,7 +44,7 @@ export default function PopupApp() {
         setMode("celebrating");
         if (!reduce && confettiCanvas.current) {
           const fire = confetti.create(confettiCanvas.current, { resize: true });
-          void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: ["#F4A383", "#8DB596", "#F8C9B3", "#FBE3D6"], ticks: 120 });
+          void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: ["#4F6BF5", "#FFC83D", "#2FBF8A", "#B9C6FF"], ticks: 120 });
         }
         setTimeout(() => leave("fade"), 700);
       } else if (kind === "snooze" && out.offerBreakdown) {

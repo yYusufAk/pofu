@@ -3,11 +3,11 @@ import { minToHHMM } from "../../shared/format";
 import type { DayMap, Window } from "../../shared/types";
 
 const fill: Record<Window, string> = {
-  warmUp: "color-mix(in srgb, var(--color-accent) 32%, var(--color-bg))",
-  peak: "var(--color-accent)",
+  warmUp: "color-mix(in srgb, var(--color-primary) 32%, var(--color-bg))",
+  peak: "var(--color-primary)",
   neutral: "var(--color-line)",
   dip: "color-mix(in srgb, var(--color-success) 40%, var(--color-bg))",
-  secondWind: "color-mix(in srgb, var(--color-accent) 60%, var(--color-bg))",
+  secondWind: "color-mix(in srgb, var(--color-primary) 60%, var(--color-bg))",
   windDown: "color-mix(in srgb, var(--color-muted) 28%, var(--color-bg))",
   quiet: "var(--color-line)",
 };
@@ -41,7 +41,7 @@ export default function DayStrip({ map }: { map: DayMap }) {
         </div>
         {awake && (
           <div
-            className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-card bg-ink shadow-[var(--shadow-soft)]"
+            className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-card bg-sun shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-sun)_30%,transparent)]"
             style={{ left: `${pos}%` }}
             aria-hidden="true"
           />

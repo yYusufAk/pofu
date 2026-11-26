@@ -26,18 +26,18 @@ export default function TaskItem({ task }: { task: Task }) {
         aria-checked={done}
         aria-label={task.title}
         onClick={() => void (done ? taskReopen(task.id) : taskComplete(task.id))}
-        className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
           done ? "border-success bg-success" : "border-muted/50 hover:border-success"
         }`}
       >
-        <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="white" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="var(--color-on-success)" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
           <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={false} animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }} transition={{ duration: 0.3 }} />
         </svg>
       </button>
       <span className={`min-w-0 flex-1 truncate text-[16px] ${done ? "text-muted line-through decoration-muted/50" : ""}`}>{task.title}</span>
       {!done && <DifficultyDot value={task.difficulty} />}
       {due && (
-        <span className={`shrink-0 text-sm tabular-nums ${due.overdue ? "font-medium text-accent-strong" : "text-muted"}`}>
+        <span className={`shrink-0 text-sm tabular-nums ${due.overdue ? "font-medium text-danger" : "text-muted"}`}>
           {due.overdue ? t("today.overdue") : t("today.dueIn", { time: due.text })}
         </span>
       )}

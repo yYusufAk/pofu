@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { autostartEnable, profileSave, settingsSave } from "../../shared/api";
 import type { Intensity } from "../../shared/types";
+import CloudMark from "../components/CloudMark";
 import { useApp } from "../store";
 
 type Option = { label: string; points: number };
@@ -24,7 +25,7 @@ function TimeField({ value, onChange, label }: { value: string; onChange: (v: st
       value={value}
       aria-label={label}
       onChange={(e) => e.target.value && onChange(e.target.value)}
-      className="mt-8 w-full rounded-[var(--radius-card)] bg-card px-6 py-5 text-center font-display text-5xl font-extrabold tabular-nums shadow-[var(--shadow-soft)] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="mt-8 w-full rounded-[var(--radius-card)] bg-card px-6 py-5 text-center font-display text-5xl font-extrabold tabular-nums shadow-[var(--shadow-soft)] outline-none focus-visible:ring-2 focus-visible:ring-primary"
     />
   );
 }
@@ -36,8 +37,8 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
       role="radio"
       aria-checked={selected}
       onClick={onClick}
-      className={`w-full rounded-2xl px-5 py-4 text-left text-[16px] transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-        selected ? "bg-accent text-white" : "bg-card shadow-[var(--shadow-soft)] hover:bg-soft"
+      className={`w-full rounded-2xl px-5 py-4 text-left text-[16px] transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+        selected ? "bg-primary text-on-primary" : "bg-card shadow-[var(--shadow-soft)] hover:bg-soft"
       }`}
     >
       {children}
@@ -93,7 +94,7 @@ export default function Onboarding() {
   if (step === 0) {
     body = (
       <>
-        <div className="mx-auto mb-8 h-24 w-24 rounded-full bg-accent" aria-hidden="true" />
+        <CloudMark className="mx-auto mb-8 h-24 w-32" />
         <h1 className="text-center text-[34px] font-extrabold">{t("onboarding.welcome")}</h1>
         <p className="mt-3 text-center text-lg text-muted">{t("onboarding.welcomeBody")}</p>
       </>
@@ -111,7 +112,7 @@ export default function Onboarding() {
         <h1 className="text-[28px] font-extrabold">{t("onboarding.sleep")}</h1>
         <TimeField value={sleep} onChange={setSleep} label={t("onboarding.sleep")} />
         {sameTimes && (
-          <p role="alert" className="mt-3 text-sm text-accent-strong">
+          <p role="alert" className="mt-3 text-sm text-danger">
             {t("onboarding.sameTimes")}
           </p>
         )}
@@ -149,7 +150,7 @@ export default function Onboarding() {
           {INTENSITIES.map((i) => (
             <Choice key={i} selected={intensity === i} onClick={() => setIntensity(i)}>
               <span className="block font-semibold">{t(`onboarding.${i}`)}</span>
-              <span className={`text-sm ${intensity === i ? "text-white/85" : "text-muted"}`}>{t(`onboarding.${i}Body`)}</span>
+              <span className={`text-sm ${intensity === i ? "text-on-primary/85" : "text-muted"}`}>{t(`onboarding.${i}Body`)}</span>
             </Choice>
           ))}
         </div>
@@ -161,7 +162,7 @@ export default function Onboarding() {
     <div className="flex h-screen flex-col items-center justify-center px-8">
       <div className="w-full max-w-[460px]">
         <div className="mb-10 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-          <motion.div className="h-full rounded-full bg-accent" animate={{ width: `${((step + 1) / total) * 100}%` }} />
+          <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${((step + 1) / total) * 100}%` }} />
         </div>
         <AnimatePresence mode="wait">
           <motion.div
@@ -175,7 +176,7 @@ export default function Onboarding() {
           </motion.div>
         </AnimatePresence>
         {error && (
-          <p role="alert" className="mt-6 text-sm text-accent-strong">
+          <p role="alert" className="mt-6 text-sm text-danger">
             {error}
           </p>
         )}
@@ -192,7 +193,7 @@ export default function Onboarding() {
               type="button"
               disabled={!canNext || saving}
               onClick={next}
-              className="rounded-full bg-ink px-7 py-3 font-semibold text-bg transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+              className="rounded-full bg-primary px-7 py-3 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
             >
               {isLast ? t("onboarding.start") : t("onboarding.next")}
             </button>

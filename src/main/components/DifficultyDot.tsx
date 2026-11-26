@@ -8,7 +8,7 @@ export default function DifficultyDot({ value, muted = false }: { value: Difficu
     <span
       aria-hidden="true"
       className="inline-block shrink-0 rounded-full"
-      style={{ width: s, height: s, background: muted ? "var(--color-muted)" : "var(--color-accent)" }}
+      style={{ width: s, height: s, background: muted ? "var(--color-muted)" : "var(--color-primary)" }}
     />
   );
 }
