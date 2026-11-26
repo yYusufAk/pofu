@@ -9,8 +9,8 @@ use crate::engine::score::pick_task;
 use crate::engine::snooze::{SnoozeChoice, offer_breakdown, snooze_until};
 use crate::error::{AppError, AppResult};
 use crate::runtime::{
-    AppState, PopupPayload, candidates, close_popup, current_popup, emit_tasks_changed, local_to_unix, lock, now_local, now_unix,
-    show_task,
+    AppState, PopupPayload, candidates, close_popup, current_popup, emit_tasks_changed,
+    local_to_unix, lock, now_local, now_unix, show_task,
 };
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,10 +63,15 @@ pub fn popup_action(
             }
             PopupActionKind::Snooze | PopupActionKind::NotToday => {
                 let p = require_profile(&db)?;
-                let choice = if action == PopupActionKind::NotToday { SnoozeChoice::NotToday } else { snooze.unwrap_or(SnoozeChoice::Min10) };
+                let choice = if action == PopupActionKind::NotToday {
+                    SnoozeChoice::NotToday
+                } else {
+                    snooze.unwrap_or(SnoozeChoice::Min10)
+                };
                 let until = local_to_unix(snooze_until(choice, now_local(), &p));
                 tasks::snooze(&db, &task_id, until, now)?;
-                offer = action == PopupActionKind::Snooze && offer_breakdown(task.snooze_count, task.first_step.is_some());
+                offer = action == PopupActionKind::Snooze
+                    && offer_breakdown(task.snooze_count, task.first_step.is_some());
             }
             PopupActionKind::Delete => tasks::soft_delete(&db, &task_id, now)?,
         }
@@ -75,11 +80,18 @@ pub fn popup_action(
         }
     }
     emit_tasks_changed(&app);
-    Ok(PopupOutcome { offer_breakdown: offer })
+    Ok(PopupOutcome {
+        offer_breakdown: offer,
+    })
 }
 
 #[tauri::command]
-pub fn popup_save_first_step(app: AppHandle, state: State<'_, AppState>, task_id: String, step: String) -> AppResult<()> {
+pub fn popup_save_first_step(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    task_id: String,
+    step: String,
+) -> AppResult<()> {
     tasks::set_first_step(&lock(&state.db), &task_id, &step, now_unix())?;
     emit_tasks_changed(&app);
     Ok(())
@@ -114,9 +126,12 @@ pub async fn dev_trigger_now(app: AppHandle, state: State<'_, AppState>) -> AppR
             Window::Quiet => Window::Neutral,
             w => w,
         };
-        pick_task(&cands, window, now_unix(), settings.intensity).or_else(|| cands.first().map(|c| c.task.id.clone()))
+        pick_task(&cands, window, now_unix(), settings.intensity)
+            .or_else(|| cands.first().map(|c| c.task.id.clone()))
     };
-    let Some(id) = id else { return Err(AppError::NotFound("open task".into())) };
+    let Some(id) = id else {
+        return Err(AppError::NotFound("open task".into()));
+    };
     lock(&state.core).force(Item::Task(id.clone()), now_unix());
     show_task(&app, &id)
 }

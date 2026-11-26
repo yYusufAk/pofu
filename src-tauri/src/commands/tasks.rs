@@ -20,7 +20,12 @@ pub fn task_create(app: AppHandle, state: State<'_, AppState>, input: NewTask) -
 }
 
 #[tauri::command]
-pub fn task_update(app: AppHandle, state: State<'_, AppState>, id: String, patch: TaskPatch) -> AppResult<Task> {
+pub fn task_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    patch: TaskPatch,
+) -> AppResult<Task> {
     let t = tasks::update(&lock(&state.db), &id, patch, now_unix())?;
     emit_tasks_changed(&app);
     Ok(t)
@@ -46,4 +51,3 @@ pub fn task_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> Ap
     emit_tasks_changed(&app);
     Ok(())
 }
-

@@ -11,15 +11,42 @@ const SCAN_DAYS: i64 = 400;
 
 /// Gün maskesi: bit0 = Pazartesi … bit6 = Pazar. `weekday` 0 = Pazartesi. `nth` 1–4, 5 = ayın son o günü.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Rule {
-    Interval { every_min: u32, from_min: u16, to_min: u16, days: u8 },
-    Weekly { days: u8, times: Vec<u16> },
-    MonthlyDay { day: u8, time: u16 },
-    MonthlyLast { time: u16 },
-    MonthlyNthWeekday { nth: u8, weekday: u8, time: u16 },
-    Yearly { month: u8, day: u8, time: u16 },
-    Goal { per_week: u8 },
+    Interval {
+        every_min: u32,
+        from_min: u16,
+        to_min: u16,
+        days: u8,
+    },
+    Weekly {
+        days: u8,
+        times: Vec<u16>,
+    },
+    MonthlyDay {
+        day: u8,
+        time: u16,
+    },
+    MonthlyLast {
+        time: u16,
+    },
+    MonthlyNthWeekday {
+        nth: u8,
+        weekday: u8,
+        time: u16,
+    },
+    Yearly {
+        month: u8,
+        day: u8,
+        time: u16,
+    },
+    Goal {
+        per_week: u8,
+    },
 }
 
 fn invalid(what: &str) -> AppResult<()> {
@@ -33,7 +60,12 @@ fn valid_days(days: u8) -> bool {
 pub fn validate(r: &Rule) -> AppResult<()> {
     let time_ok = |t: u16| t < DAY_MIN;
     match r {
-        Rule::Interval { every_min, from_min, to_min, days } => {
+        Rule::Interval {
+            every_min,
+            from_min,
+            to_min,
+            days,
+        } => {
             if !(1..=u32::from(DAY_MIN)).contains(every_min) {
                 return invalid("every_min");
             }
@@ -68,7 +100,9 @@ pub fn validate(r: &Rule) -> AppResult<()> {
             }
         }
         Rule::Yearly { month, day, time } => {
-            let max = (1..=12).contains(month).then(|| days_in_month(2028, u32::from(*month)));
+            let max = (1..=12)
+                .contains(month)
+                .then(|| days_in_month(2028, u32::from(*month)));
             if max.is_none_or(|m| *day == 0 || u32::from(*day) > m) || !time_ok(*time) {
                 return invalid("yearly date");
             }
@@ -83,7 +117,11 @@ pub fn validate(r: &Rule) -> AppResult<()> {
 }
 
 fn days_in_month(year: i32, month: u32) -> u32 {
-    let (ny, nm) = if month == 12 { (year + 1, 1) } else { (year, month + 1) };
+    let (ny, nm) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
     let first_next = NaiveDate::from_ymd_opt(ny, nm, 1).unwrap_or_default();
     first_next.pred_opt().map_or(28, |d| d.day())
 }
@@ -100,15 +138,25 @@ fn at(date: NaiveDate, min: u32) -> NaiveDateTime {
 fn occurrences_on(r: &Rule, date: NaiveDate) -> Vec<NaiveDateTime> {
     let dim = days_in_month(date.year(), date.month());
     match r {
-        Rule::Interval { every_min, from_min, to_min, days } => {
+        Rule::Interval {
+            every_min,
+            from_min,
+            to_min,
+            days,
+        } => {
             if days & day_bit(date) == 0 || *every_min == 0 {
                 return vec![];
             }
-            let len = match (u32::from(*to_min) + u32::from(DAY_MIN) - u32::from(*from_min)) % u32::from(DAY_MIN) {
+            let len = match (u32::from(*to_min) + u32::from(DAY_MIN) - u32::from(*from_min))
+                % u32::from(DAY_MIN)
+            {
                 0 => u32::from(DAY_MIN),
                 l => l,
             };
-            (0..len).step_by(*every_min as usize).map(|off| at(date, u32::from(*from_min) + off)).collect()
+            (0..len)
+                .step_by(*every_min as usize)
+                .map(|off| at(date, u32::from(*from_min) + off))
+                .collect()
         }
         Rule::Weekly { days, times } => {
             if days & day_bit(date) == 0 {
@@ -119,10 +167,18 @@ fn occurrences_on(r: &Rule, date: NaiveDate) -> Vec<NaiveDateTime> {
             v
         }
         Rule::MonthlyDay { day, time } => {
-            if date.day() == u32::from(*day).min(dim) { vec![at(date, u32::from(*time))] } else { vec![] }
+            if date.day() == u32::from(*day).min(dim) {
+                vec![at(date, u32::from(*time))]
+            } else {
+                vec![]
+            }
         }
         Rule::MonthlyLast { time } => {
-            if date.day() == dim { vec![at(date, u32::from(*time))] } else { vec![] }
+            if date.day() == dim {
+                vec![at(date, u32::from(*time))]
+            } else {
+                vec![]
+            }
         }
         Rule::MonthlyNthWeekday { nth, weekday, time } => {
             let same_weekday = date.weekday().num_days_from_monday() == u32::from(*weekday);
@@ -130,11 +186,19 @@ fn occurrences_on(r: &Rule, date: NaiveDate) -> Vec<NaiveDateTime> {
                 5 => date.day() + 7 > dim,
                 n => (date.day() - 1) / 7 + 1 == u32::from(*n),
             };
-            if same_weekday && hit { vec![at(date, u32::from(*time))] } else { vec![] }
+            if same_weekday && hit {
+                vec![at(date, u32::from(*time))]
+            } else {
+                vec![]
+            }
         }
         Rule::Yearly { month, day, time } => {
             let target = u32::from(*day).min(dim);
-            if date.month() == u32::from(*month) && date.day() == target { vec![at(date, u32::from(*time))] } else { vec![] }
+            if date.month() == u32::from(*month) && date.day() == target {
+                vec![at(date, u32::from(*time))]
+            } else {
+                vec![]
+            }
         }
         Rule::Goal { .. } => vec![],
     }
@@ -158,7 +222,13 @@ pub fn next_after(r: &Rule, after: NaiveDateTime) -> Option<NaiveDateTime> {
 }
 
 /// "Haftada N kez": bugün hatırlatılmalı mı? Hafta Pazartesi başlar.
-pub fn goal_due_today(per_week: u8, done_this_week: u8, today: NaiveDate, last_done: Option<NaiveDate>, skipped_today: bool) -> bool {
+pub fn goal_due_today(
+    per_week: u8,
+    done_this_week: u8,
+    today: NaiveDate,
+    last_done: Option<NaiveDate>,
+    skipped_today: bool,
+) -> bool {
     let remaining = per_week.saturating_sub(done_this_week);
     if remaining == 0 || skipped_today {
         return false;
@@ -190,130 +260,346 @@ mod tests {
 
     #[test]
     fn interval_every_20_within_window() {
-        let r = Rule::Interval { every_min: 20, from_min: 9 * 60, to_min: 22 * 60, days: 0x7F };
-        assert_eq!(next_after(&r, dt("2026-11-26 10:05")), Some(dt("2026-11-26 10:20")));
-        assert_eq!(next_after(&r, dt("2026-11-26 10:20")), Some(dt("2026-11-26 10:40")));
-        assert_eq!(next_after(&r, dt("2026-11-26 21:45")), Some(dt("2026-11-27 09:00")));
-        assert_eq!(next_after(&r, dt("2026-11-26 07:00")), Some(dt("2026-11-26 09:00")));
+        let r = Rule::Interval {
+            every_min: 20,
+            from_min: 9 * 60,
+            to_min: 22 * 60,
+            days: 0x7F,
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 10:05")),
+            Some(dt("2026-11-26 10:20"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 10:20")),
+            Some(dt("2026-11-26 10:40"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 21:45")),
+            Some(dt("2026-11-27 09:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 07:00")),
+            Some(dt("2026-11-26 09:00"))
+        );
     }
 
     #[test]
     fn interval_respects_days() {
-        let r = Rule::Interval { every_min: 20, from_min: 9 * 60, to_min: 22 * 60, days: 0x1F };
-        assert_eq!(next_after(&r, dt("2026-11-27 21:59")), Some(dt("2026-11-30 09:00")));
+        let r = Rule::Interval {
+            every_min: 20,
+            from_min: 9 * 60,
+            to_min: 22 * 60,
+            days: 0x1F,
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-27 21:59")),
+            Some(dt("2026-11-30 09:00"))
+        );
     }
 
     #[test]
     fn interval_window_across_midnight() {
-        let r = Rule::Interval { every_min: 30, from_min: 20 * 60, to_min: 2 * 60, days: 0x7F };
-        assert_eq!(next_after(&r, dt("2026-11-26 23:50")), Some(dt("2026-11-27 00:00")));
-        assert_eq!(next_after(&r, dt("2026-11-27 01:45")), Some(dt("2026-11-27 20:00")));
+        let r = Rule::Interval {
+            every_min: 30,
+            from_min: 20 * 60,
+            to_min: 2 * 60,
+            days: 0x7F,
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 23:50")),
+            Some(dt("2026-11-27 00:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-27 01:45")),
+            Some(dt("2026-11-27 20:00"))
+        );
     }
 
     #[test]
     fn weekly_multiple_times() {
-        let r = Rule::Weekly { days: 0b0010101, times: vec![20 * 60, 8 * 60] };
-        assert_eq!(next_after(&r, dt("2026-11-26 12:00")), Some(dt("2026-11-27 08:00")));
-        assert_eq!(next_after(&r, dt("2026-11-27 08:00")), Some(dt("2026-11-27 20:00")));
-        assert_eq!(next_after(&r, dt("2026-11-27 20:00")), Some(dt("2026-11-30 08:00")));
+        let r = Rule::Weekly {
+            days: 0b0010101,
+            times: vec![20 * 60, 8 * 60],
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 12:00")),
+            Some(dt("2026-11-27 08:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-27 08:00")),
+            Some(dt("2026-11-27 20:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-27 20:00")),
+            Some(dt("2026-11-30 08:00"))
+        );
     }
 
     #[test]
     fn daily_at_22() {
-        let r = Rule::Weekly { days: 0x7F, times: vec![22 * 60] };
-        assert_eq!(next_after(&r, dt("2026-11-26 10:00")), Some(dt("2026-11-26 22:00")));
-        assert_eq!(next_after(&r, dt("2026-11-26 22:00")), Some(dt("2026-11-27 22:00")));
+        let r = Rule::Weekly {
+            days: 0x7F,
+            times: vec![22 * 60],
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 10:00")),
+            Some(dt("2026-11-26 22:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 22:00")),
+            Some(dt("2026-11-27 22:00"))
+        );
     }
 
     #[test]
     fn monthly_day_clamps_to_month_end() {
-        let r = Rule::MonthlyDay { day: 31, time: 9 * 60 };
-        assert_eq!(next_after(&r, dt("2027-02-01 00:00")), Some(dt("2027-02-28 09:00")));
-        assert_eq!(next_after(&r, dt("2027-03-01 00:00")), Some(dt("2027-03-31 09:00")));
-        assert_eq!(next_after(&r, dt("2026-11-26 10:00")), Some(dt("2026-11-30 09:00")));
+        let r = Rule::MonthlyDay {
+            day: 31,
+            time: 9 * 60,
+        };
+        assert_eq!(
+            next_after(&r, dt("2027-02-01 00:00")),
+            Some(dt("2027-02-28 09:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2027-03-01 00:00")),
+            Some(dt("2027-03-31 09:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 10:00")),
+            Some(dt("2026-11-30 09:00"))
+        );
     }
 
     #[test]
     fn monthly_last_day() {
         let r = Rule::MonthlyLast { time: 20 * 60 };
-        assert_eq!(next_after(&r, dt("2026-11-26 10:00")), Some(dt("2026-11-30 20:00")));
-        assert_eq!(next_after(&r, dt("2026-11-30 20:00")), Some(dt("2026-12-31 20:00")));
+        assert_eq!(
+            next_after(&r, dt("2026-11-26 10:00")),
+            Some(dt("2026-11-30 20:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2026-11-30 20:00")),
+            Some(dt("2026-12-31 20:00"))
+        );
     }
 
     #[test]
     fn monthly_nth_weekday() {
-        let second_tue = Rule::MonthlyNthWeekday { nth: 2, weekday: 1, time: 10 * 60 };
-        assert_eq!(next_after(&second_tue, dt("2026-11-26 10:00")), Some(dt("2026-12-08 10:00")));
-        let last_fri = Rule::MonthlyNthWeekday { nth: 5, weekday: 4, time: 10 * 60 };
-        assert_eq!(next_after(&last_fri, dt("2026-11-26 10:00")), Some(dt("2026-11-27 10:00")));
-        assert_eq!(next_after(&last_fri, dt("2026-11-27 10:00")), Some(dt("2026-12-25 10:00")));
+        let second_tue = Rule::MonthlyNthWeekday {
+            nth: 2,
+            weekday: 1,
+            time: 10 * 60,
+        };
+        assert_eq!(
+            next_after(&second_tue, dt("2026-11-26 10:00")),
+            Some(dt("2026-12-08 10:00"))
+        );
+        let last_fri = Rule::MonthlyNthWeekday {
+            nth: 5,
+            weekday: 4,
+            time: 10 * 60,
+        };
+        assert_eq!(
+            next_after(&last_fri, dt("2026-11-26 10:00")),
+            Some(dt("2026-11-27 10:00"))
+        );
+        assert_eq!(
+            next_after(&last_fri, dt("2026-11-27 10:00")),
+            Some(dt("2026-12-25 10:00"))
+        );
     }
 
     #[test]
     fn yearly_feb29_falls_back_to_feb28() {
-        let r = Rule::Yearly { month: 2, day: 29, time: 10 * 60 };
-        assert_eq!(next_after(&r, dt("2026-03-01 00:00")), Some(dt("2027-02-28 10:00")));
-        assert_eq!(next_after(&r, dt("2027-03-01 00:00")), Some(dt("2028-02-29 10:00")));
-        let valentine = Rule::Yearly { month: 2, day: 14, time: 10 * 60 };
-        assert_eq!(next_after(&valentine, dt("2026-11-26 10:00")), Some(dt("2027-02-14 10:00")));
+        let r = Rule::Yearly {
+            month: 2,
+            day: 29,
+            time: 10 * 60,
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-03-01 00:00")),
+            Some(dt("2027-02-28 10:00"))
+        );
+        assert_eq!(
+            next_after(&r, dt("2027-03-01 00:00")),
+            Some(dt("2028-02-29 10:00"))
+        );
+        let valentine = Rule::Yearly {
+            month: 2,
+            day: 14,
+            time: 10 * 60,
+        };
+        assert_eq!(
+            next_after(&valentine, dt("2026-11-26 10:00")),
+            Some(dt("2027-02-14 10:00"))
+        );
     }
 
     #[test]
     fn next_after_skips_missed_occurrences() {
-        let r = Rule::Interval { every_min: 20, from_min: 9 * 60, to_min: 22 * 60, days: 0x7F };
-        assert_eq!(next_after(&r, dt("2026-11-29 15:07")), Some(dt("2026-11-29 15:20")));
+        let r = Rule::Interval {
+            every_min: 20,
+            from_min: 9 * 60,
+            to_min: 22 * 60,
+            days: 0x7F,
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-29 15:07")),
+            Some(dt("2026-11-29 15:20"))
+        );
     }
 
     #[test]
     fn goal_has_no_fixed_occurrence() {
-        assert_eq!(next_after(&Rule::Goal { per_week: 3 }, dt("2026-11-26 10:00")), None);
+        assert_eq!(
+            next_after(&Rule::Goal { per_week: 3 }, dt("2026-11-26 10:00")),
+            None
+        );
     }
 
     #[test]
     fn validate_rejects_bad_rules() {
         let bad = [
-            Rule::Interval { every_min: 0, from_min: 0, to_min: 60, days: 0x7F },
-            Rule::Interval { every_min: 1441, from_min: 0, to_min: 60, days: 0x7F },
-            Rule::Interval { every_min: 5, from_min: 1440, to_min: 60, days: 0x7F },
-            Rule::Interval { every_min: 5, from_min: 0, to_min: 60, days: 0 },
-            Rule::Weekly { days: 0x7F, times: vec![] },
-            Rule::Weekly { days: 0x7F, times: vec![1440] },
-            Rule::Weekly { days: 0x80, times: vec![60] },
+            Rule::Interval {
+                every_min: 0,
+                from_min: 0,
+                to_min: 60,
+                days: 0x7F,
+            },
+            Rule::Interval {
+                every_min: 1441,
+                from_min: 0,
+                to_min: 60,
+                days: 0x7F,
+            },
+            Rule::Interval {
+                every_min: 5,
+                from_min: 1440,
+                to_min: 60,
+                days: 0x7F,
+            },
+            Rule::Interval {
+                every_min: 5,
+                from_min: 0,
+                to_min: 60,
+                days: 0,
+            },
+            Rule::Weekly {
+                days: 0x7F,
+                times: vec![],
+            },
+            Rule::Weekly {
+                days: 0x7F,
+                times: vec![1440],
+            },
+            Rule::Weekly {
+                days: 0x80,
+                times: vec![60],
+            },
             Rule::MonthlyDay { day: 0, time: 60 },
             Rule::MonthlyDay { day: 32, time: 60 },
-            Rule::MonthlyNthWeekday { nth: 0, weekday: 1, time: 60 },
-            Rule::MonthlyNthWeekday { nth: 6, weekday: 1, time: 60 },
-            Rule::MonthlyNthWeekday { nth: 1, weekday: 7, time: 60 },
-            Rule::Yearly { month: 13, day: 1, time: 60 },
-            Rule::Yearly { month: 2, day: 30, time: 60 },
+            Rule::MonthlyNthWeekday {
+                nth: 0,
+                weekday: 1,
+                time: 60,
+            },
+            Rule::MonthlyNthWeekday {
+                nth: 6,
+                weekday: 1,
+                time: 60,
+            },
+            Rule::MonthlyNthWeekday {
+                nth: 1,
+                weekday: 7,
+                time: 60,
+            },
+            Rule::Yearly {
+                month: 13,
+                day: 1,
+                time: 60,
+            },
+            Rule::Yearly {
+                month: 2,
+                day: 30,
+                time: 60,
+            },
             Rule::Goal { per_week: 0 },
             Rule::Goal { per_week: 8 },
         ];
         for r in bad {
             assert!(validate(&r).is_err(), "{r:?}");
         }
-        assert!(validate(&Rule::Interval { every_min: 1440, from_min: 0, to_min: 0, days: 0x7F }).is_ok());
-        assert!(validate(&Rule::Yearly { month: 2, day: 29, time: 0 }).is_ok());
+        assert!(
+            validate(&Rule::Interval {
+                every_min: 1440,
+                from_min: 0,
+                to_min: 0,
+                days: 0x7F
+            })
+            .is_ok()
+        );
+        assert!(
+            validate(&Rule::Yearly {
+                month: 2,
+                day: 29,
+                time: 0
+            })
+            .is_ok()
+        );
     }
 
     #[test]
     fn goal_spreads_over_week() {
         // 2026-11-30 Pazartesi
         assert!(goal_due_today(3, 0, d("2026-11-30"), None, false));
-        assert!(!goal_due_today(3, 1, d("2026-12-01"), Some(d("2026-11-30")), false));
-        assert!(goal_due_today(3, 1, d("2026-12-02"), Some(d("2026-11-30")), false));
+        assert!(!goal_due_today(
+            3,
+            1,
+            d("2026-12-01"),
+            Some(d("2026-11-30")),
+            false
+        ));
+        assert!(goal_due_today(
+            3,
+            1,
+            d("2026-12-02"),
+            Some(d("2026-11-30")),
+            false
+        ));
         // Cumartesi, hiç yapılmadı: kalan 3 ≥ kalan 2 gün → yetişmek için bugün
         assert!(goal_due_today(3, 0, d("2026-12-05"), None, false));
         assert!(!goal_due_today(3, 0, d("2026-12-05"), None, true));
-        assert!(!goal_due_today(3, 3, d("2026-12-03"), Some(d("2026-12-02")), false));
+        assert!(!goal_due_today(
+            3,
+            3,
+            d("2026-12-03"),
+            Some(d("2026-12-02")),
+            false
+        ));
         // Geçen haftadan kalan "son yapılan" bu haftayı engellemez
-        assert!(goal_due_today(1, 0, d("2026-11-30"), Some(d("2026-11-29")), false));
+        assert!(goal_due_today(
+            1,
+            0,
+            d("2026-11-30"),
+            Some(d("2026-11-29")),
+            false
+        ));
     }
 
     #[test]
     fn rule_json_shape_matches_frontend() {
-        let r = Rule::Interval { every_min: 20, from_min: 540, to_min: 1320, days: 127 };
-        assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"type":"interval","everyMin":20,"fromMin":540,"toMin":1320,"days":127}"#);
+        let r = Rule::Interval {
+            every_min: 20,
+            from_min: 540,
+            to_min: 1320,
+            days: 127,
+        };
+        assert_eq!(
+            serde_json::to_string(&r).unwrap(),
+            r#"{"type":"interval","everyMin":20,"fromMin":540,"toMin":1320,"days":127}"#
+        );
         let g: Rule = serde_json::from_str(r#"{"type":"goal","perWeek":3}"#).unwrap();
         assert_eq!(g, Rule::Goal { per_week: 3 });
     }

@@ -21,8 +21,14 @@ const AUTOSTART_ARG: &str = "--autostart";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_main(app, false)))
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_ARG])))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            open_main(app, false)
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![AUTOSTART_ARG]),
+        ))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -34,8 +40,13 @@ pub fn run() {
         )
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
-            let conn = db::open(&dir.join("hadi.db")).map_err(|e| Box::new(std::io::Error::other(e.to_string())))?;
-            app.manage(AppState { db: Mutex::new(conn), core: Mutex::new(SchedulerCore::default()), current_nudge: Mutex::new(None) });
+            let conn = db::open(&dir.join("hadi.db"))
+                .map_err(|e| Box::new(std::io::Error::other(e.to_string())))?;
+            app.manage(AppState {
+                db: Mutex::new(conn),
+                core: Mutex::new(SchedulerCore::default()),
+                current_nudge: Mutex::new(None),
+            });
             runtime::build_tray(app)?;
             let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
             runtime::spawn_scheduler(app.handle().clone());
@@ -72,12 +83,22 @@ pub fn run() {
             commands::popup::popup_close,
             commands::popup::popup_current,
             commands::popup::dev_trigger_now,
+            commands::reminders::reminders_list,
+            commands::reminders::reminder_create,
+            commands::reminders::reminder_update,
+            commands::reminders::reminder_set_paused,
+            commands::reminders::reminder_delete,
+            commands::reminders::reminder_preview,
+            commands::reminders::popup_reminder_action,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hadi");
 
     app.run(|_app, event| {
-        if let RunEvent::ExitRequested { code: None, api, .. } = event {
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = event
+        {
             api.prevent_exit();
         }
     });

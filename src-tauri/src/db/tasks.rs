@@ -17,7 +17,11 @@ fn row_to_task(r: &Row) -> rusqlite::Result<Task> {
         first_step: r.get(4)?,
         why: r.get(5)?,
         when_where: r.get(6)?,
-        status: if status == "done" { TaskStatus::Done } else { TaskStatus::Open },
+        status: if status == "done" {
+            TaskStatus::Done
+        } else {
+            TaskStatus::Open
+        },
         snooze_count: r.get(8)?,
         snoozed_until: r.get(9)?,
         started_at: r.get(10)?,
@@ -41,9 +45,13 @@ fn clean_opt(v: Option<String>) -> Option<String> {
 }
 
 pub fn get(conn: &Connection, id: &str) -> AppResult<Task> {
-    conn.query_row(&format!("SELECT {COLS} FROM tasks WHERE id = ?1 AND deleted_at IS NULL"), [id], row_to_task)
-        .optional()?
-        .ok_or_else(|| AppError::NotFound(id.to_string()))
+    conn.query_row(
+        &format!("SELECT {COLS} FROM tasks WHERE id = ?1 AND deleted_at IS NULL"),
+        [id],
+        row_to_task,
+    )
+    .optional()?
+    .ok_or_else(|| AppError::NotFound(id.to_string()))
 }
 
 /// Tek satırı günceller; görev yoksa veya silinmişse NotFound döner.
@@ -88,20 +96,43 @@ pub fn update(conn: &Connection, id: &str, patch: TaskPatch, now: i64) -> AppRes
         conn,
         id,
         "UPDATE tasks SET title=?2, difficulty=?3, due_at=?4, first_step=?5, why=?6, when_where=?7, updated_at=?8 WHERE id=?1 AND deleted_at IS NULL",
-        &[&id, &t.title, &(t.difficulty as i64), &t.due_at, &t.first_step, &t.why, &t.when_where, &now],
+        &[
+            &id,
+            &t.title,
+            &(t.difficulty as i64),
+            &t.due_at,
+            &t.first_step,
+            &t.why,
+            &t.when_where,
+            &now,
+        ],
     )
 }
 
 pub fn complete(conn: &Connection, id: &str, now: i64) -> AppResult<Task> {
-    exec_on(conn, id, "UPDATE tasks SET status='done', completed_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL", &[&id, &now])
+    exec_on(
+        conn,
+        id,
+        "UPDATE tasks SET status='done', completed_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+        &[&id, &now],
+    )
 }
 
 pub fn reopen(conn: &Connection, id: &str, now: i64) -> AppResult<Task> {
-    exec_on(conn, id, "UPDATE tasks SET status='open', completed_at=NULL, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL", &[&id, &now])
+    exec_on(
+        conn,
+        id,
+        "UPDATE tasks SET status='open', completed_at=NULL, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+        &[&id, &now],
+    )
 }
 
 pub fn soft_delete(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
-    if conn.execute("UPDATE tasks SET deleted_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL", params![id, now])? == 0 {
+    if conn.execute(
+        "UPDATE tasks SET deleted_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+        params![id, now],
+    )? == 0
+    {
         return Err(AppError::NotFound(id.to_string()));
     }
     Ok(())
@@ -117,28 +148,48 @@ pub fn snooze(conn: &Connection, id: &str, until: i64, now: i64) -> AppResult<Ta
 }
 
 pub fn mark_started(conn: &Connection, id: &str, now: i64) -> AppResult<Task> {
-    exec_on(conn, id, "UPDATE tasks SET started_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL", &[&id, &now])
+    exec_on(
+        conn,
+        id,
+        "UPDATE tasks SET started_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+        &[&id, &now],
+    )
 }
 
 pub fn set_first_step(conn: &Connection, id: &str, step: &str, now: i64) -> AppResult<Task> {
     let step = clean_opt(Some(step.to_string()));
-    exec_on(conn, id, "UPDATE tasks SET first_step=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL", &[&id, &step, &now])
+    exec_on(
+        conn,
+        id,
+        "UPDATE tasks SET first_step=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL",
+        &[&id, &step, &now],
+    )
 }
 
 fn query(conn: &Connection, where_sql: &str, p: &[&dyn ToSql]) -> AppResult<Vec<Task>> {
-    let mut stmt = conn.prepare(&format!("SELECT {COLS} FROM tasks WHERE deleted_at IS NULL AND {where_sql}"))?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLS} FROM tasks WHERE deleted_at IS NULL AND {where_sql}"
+    ))?;
     let rows = stmt.query_map(p, row_to_task)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
 pub fn list_open(conn: &Connection) -> AppResult<Vec<Task>> {
-    query(conn, "status='open' ORDER BY due_at IS NULL, due_at, created_at", &[])
+    query(
+        conn,
+        "status='open' ORDER BY due_at IS NULL, due_at, created_at",
+        &[],
+    )
 }
 
 /// Açık görevler ve `day_start`'tan sonra bitenler.
 pub fn list_visible(conn: &Connection, day_start: i64) -> AppResult<Vec<Task>> {
     let mut v = list_open(conn)?;
-    v.extend(query(conn, "status='done' AND completed_at >= ?1 ORDER BY completed_at DESC", &[&day_start])?);
+    v.extend(query(
+        conn,
+        "status='done' AND completed_at >= ?1 ORDER BY completed_at DESC",
+        &[&day_start],
+    )?);
     Ok(v)
 }
 
@@ -152,13 +203,26 @@ mod tests {
     const NOW: i64 = 1_764_000_000;
 
     fn new(title: &str) -> NewTask {
-        NewTask { title: title.into(), difficulty: Difficulty::Medium, due_at: None }
+        NewTask {
+            title: title.into(),
+            difficulty: Difficulty::Medium,
+            due_at: None,
+        }
     }
 
     #[test]
     fn create_trims_and_lists() {
         let c = db::open_in_memory().unwrap();
-        let t = create(&c, NewTask { title: "  Rapor yaz ".into(), difficulty: Difficulty::Hard, due_at: Some(NOW + 3600) }, NOW).unwrap();
+        let t = create(
+            &c,
+            NewTask {
+                title: "  Rapor yaz ".into(),
+                difficulty: Difficulty::Hard,
+                due_at: Some(NOW + 3600),
+            },
+            NOW,
+        )
+        .unwrap();
         assert_eq!(t.title, "Rapor yaz");
         assert_eq!(t.status, TaskStatus::Open);
         assert_eq!(t.snooze_count, 0);
@@ -170,7 +234,10 @@ mod tests {
     #[test]
     fn rejects_blank_title() {
         let c = db::open_in_memory().unwrap();
-        assert!(matches!(create(&c, new("   "), NOW), Err(AppError::Validation(_))));
+        assert!(matches!(
+            create(&c, new("   "), NOW),
+            Err(AppError::Validation(_))
+        ));
     }
 
     #[test]
@@ -220,14 +287,39 @@ mod tests {
         let c = db::open_in_memory().unwrap();
         let t = create(&c, new("Tez"), NOW).unwrap();
         assert_eq!(mark_started(&c, &t.id, NOW).unwrap().started_at, Some(NOW));
-        assert_eq!(set_first_step(&c, &t.id, " Dosyayı aç ", NOW).unwrap().first_step.as_deref(), Some("Dosyayı aç"));
+        assert_eq!(
+            set_first_step(&c, &t.id, " Dosyayı aç ", NOW)
+                .unwrap()
+                .first_step
+                .as_deref(),
+            Some("Dosyayı aç")
+        );
     }
 
     #[test]
     fn update_patch_changes_and_clears_fields() {
         let c = db::open_in_memory().unwrap();
-        let t = create(&c, NewTask { title: "A".into(), difficulty: Difficulty::Easy, due_at: Some(NOW) }, NOW).unwrap();
-        let u = update(&c, &t.id, crate::domain::TaskPatch { title: Some("B".into()), due_at: Some(None), ..Default::default() }, NOW + 1).unwrap();
+        let t = create(
+            &c,
+            NewTask {
+                title: "A".into(),
+                difficulty: Difficulty::Easy,
+                due_at: Some(NOW),
+            },
+            NOW,
+        )
+        .unwrap();
+        let u = update(
+            &c,
+            &t.id,
+            crate::domain::TaskPatch {
+                title: Some("B".into()),
+                due_at: Some(None),
+                ..Default::default()
+            },
+            NOW + 1,
+        )
+        .unwrap();
         assert_eq!(u.title, "B");
         assert_eq!(u.due_at, None);
         assert_eq!(u.difficulty, Difficulty::Easy);
@@ -237,6 +329,9 @@ mod tests {
     #[test]
     fn missing_task_returns_not_found() {
         let c = db::open_in_memory().unwrap();
-        assert!(matches!(complete(&c, "yok", NOW), Err(AppError::NotFound(_))));
+        assert!(matches!(
+            complete(&c, "yok", NOW),
+            Err(AppError::NotFound(_))
+        ));
     }
 }

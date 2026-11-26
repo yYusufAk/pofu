@@ -23,7 +23,13 @@ fn open_main_now(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let cfg = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
+    let cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned();
     if let Some(cfg) = cfg
         && let Ok(builder) = tauri::WebviewWindowBuilder::from_config(app, &cfg)
         && let Ok(w) = builder.build()
@@ -37,8 +43,17 @@ fn popup_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     if let Some(w) = app.get_webview_window("popup") {
         return Some(w);
     }
-    let cfg = app.config().app.windows.iter().find(|w| w.label == "popup").cloned()?;
-    tauri::WebviewWindowBuilder::from_config(app, &cfg).ok()?.build().ok()
+    let cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "popup")
+        .cloned()?;
+    tauri::WebviewWindowBuilder::from_config(app, &cfg)
+        .ok()?
+        .build()
+        .ok()
 }
 
 /// Pop-up'ı ham Win32 ile gösterir/gizler. Tauri'nin `show()` çağrısı pencereyi etkinleştirip odak çalar;
@@ -50,7 +65,10 @@ fn set_popup_visible(w: &tauri::WebviewWindow, visible: bool) {
     if let Ok(h) = w.hwnd() {
         // SAFETY: hwnd Tauri'nin canlı pop-up penceresine ait.
         unsafe {
-            let _ = ShowWindow(HWND(h.0 as _), if visible { SW_SHOWNOACTIVATE } else { SW_HIDE });
+            let _ = ShowWindow(
+                HWND(h.0 as _),
+                if visible { SW_SHOWNOACTIVATE } else { SW_HIDE },
+            );
         }
     }
 }
@@ -62,7 +80,9 @@ fn set_popup_visible(w: &tauri::WebviewWindow, visible: bool) {
 
 /// Pop-up'ı odak çalmadan gösterir.
 pub fn show_popup_no_activate(app: &AppHandle) -> bool {
-    let Some(w) = popup_window(app) else { return false };
+    let Some(w) = popup_window(app) else {
+        return false;
+    };
     let _ = w.center();
     set_popup_visible(&w, true);
     let _ = w.set_always_on_top(true);
@@ -76,4 +96,3 @@ pub fn close_popup(app: &AppHandle) {
         let _ = w.destroy();
     }
 }
-

@@ -17,19 +17,30 @@ pub enum SnoozeChoice {
 }
 
 fn wake_on(date: chrono::NaiveDate, p: &DayProfile) -> NaiveDateTime {
-    date.and_time(NaiveTime::from_hms_opt(u32::from(p.wake_min / 60), u32::from(p.wake_min % 60), 0).unwrap_or_default())
+    date.and_time(
+        NaiveTime::from_hms_opt(u32::from(p.wake_min / 60), u32::from(p.wake_min % 60), 0)
+            .unwrap_or_default(),
+    )
 }
 
 /// `now`'dan sonraki ilk kalkış anı.
 pub fn next_wake(now: NaiveDateTime, p: &DayProfile) -> NaiveDateTime {
     let today = wake_on(now.date(), p);
-    if today > now { today } else { today + Duration::days(1) }
+    if today > now {
+        today
+    } else {
+        today + Duration::days(1)
+    }
 }
 
 /// İçinde bulunulan uyanık günün başladığı kalkış anı (`now`'dan önceki son kalkış).
 pub fn current_wake(now: NaiveDateTime, p: &DayProfile) -> NaiveDateTime {
     let today = wake_on(now.date(), p);
-    if today <= now { today } else { today - Duration::days(1) }
+    if today <= now {
+        today
+    } else {
+        today - Duration::days(1)
+    }
 }
 
 fn offset(p: &DayProfile, w: Window, fallback: u16) -> Duration {
@@ -41,7 +52,8 @@ pub fn snooze_until(c: SnoozeChoice, now: NaiveDateTime, p: &DayProfile) -> Naiv
         SnoozeChoice::Min10 => now + Duration::minutes(10),
         SnoozeChoice::Min30 => now + Duration::minutes(30),
         SnoozeChoice::Evening => {
-            let evening = window_start(p, Window::SecondWind).map(|m| current_wake(now, p) + Duration::minutes(i64::from(m)));
+            let evening = window_start(p, Window::SecondWind)
+                .map(|m| current_wake(now, p) + Duration::minutes(i64::from(m)));
             match evening {
                 Some(t) if t > now => t,
                 _ => now + Duration::hours(2),
@@ -72,24 +84,48 @@ mod tests {
     fn snooze_targets() {
         let pr = p("07:00", "23:00", Chronotype::Neither);
         let now = dt("2026-11-26 10:00");
-        assert_eq!(snooze_until(SnoozeChoice::Min10, now, &pr), dt("2026-11-26 10:10"));
-        assert_eq!(snooze_until(SnoozeChoice::Min30, now, &pr), dt("2026-11-26 10:30"));
-        assert_eq!(snooze_until(SnoozeChoice::Evening, now, &pr), dt("2026-11-26 16:00"));
-        assert_eq!(snooze_until(SnoozeChoice::TomorrowPeak, now, &pr), dt("2026-11-27 09:30"));
-        assert_eq!(snooze_until(SnoozeChoice::NotToday, now, &pr), dt("2026-11-27 08:30"));
+        assert_eq!(
+            snooze_until(SnoozeChoice::Min10, now, &pr),
+            dt("2026-11-26 10:10")
+        );
+        assert_eq!(
+            snooze_until(SnoozeChoice::Min30, now, &pr),
+            dt("2026-11-26 10:30")
+        );
+        assert_eq!(
+            snooze_until(SnoozeChoice::Evening, now, &pr),
+            dt("2026-11-26 16:00")
+        );
+        assert_eq!(
+            snooze_until(SnoozeChoice::TomorrowPeak, now, &pr),
+            dt("2026-11-27 09:30")
+        );
+        assert_eq!(
+            snooze_until(SnoozeChoice::NotToday, now, &pr),
+            dt("2026-11-27 08:30")
+        );
     }
 
     #[test]
     fn evening_fallback_two_hours() {
         let pr = p("07:00", "23:00", Chronotype::Neither);
-        assert_eq!(snooze_until(SnoozeChoice::Evening, dt("2026-11-26 18:00"), &pr), dt("2026-11-26 20:00"));
+        assert_eq!(
+            snooze_until(SnoozeChoice::Evening, dt("2026-11-26 18:00"), &pr),
+            dt("2026-11-26 20:00")
+        );
     }
 
     #[test]
     fn after_midnight_next_wake_is_same_calendar_day() {
         let pr = p("09:00", "01:30", Chronotype::Neither);
-        assert_eq!(snooze_until(SnoozeChoice::TomorrowPeak, dt("2026-11-27 00:30"), &pr), dt("2026-11-27 11:30"));
-        assert_eq!(snooze_until(SnoozeChoice::NotToday, dt("2026-11-27 00:30"), &pr), dt("2026-11-27 10:30"));
+        assert_eq!(
+            snooze_until(SnoozeChoice::TomorrowPeak, dt("2026-11-27 00:30"), &pr),
+            dt("2026-11-27 11:30")
+        );
+        assert_eq!(
+            snooze_until(SnoozeChoice::NotToday, dt("2026-11-27 00:30"), &pr),
+            dt("2026-11-27 10:30")
+        );
     }
 
     #[test]

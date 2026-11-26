@@ -30,7 +30,10 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             &MenuItem::with_id(h, "quit", "Çıkış", true, None::<&str>)?,
         ],
     )?;
-    let mut tray = TrayIconBuilder::with_id("hadi").tooltip("Hadi").menu(&menu).show_menu_on_left_click(false);
+    let mut tray = TrayIconBuilder::with_id("hadi")
+        .tooltip("Hadi")
+        .menu(&menu)
+        .show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
@@ -42,7 +45,10 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             let bed = {
                 let state = app.state::<AppState>();
                 let db = lock(&state.db);
-                profile::get_profile(&db).ok().flatten().map(|p| bedtime_unix(&p))
+                profile::get_profile(&db)
+                    .ok()
+                    .flatten()
+                    .map(|p| bedtime_unix(&p))
             };
             set_quiet_until(app, bed.unwrap_or_else(|| now_unix() + 6 * 3600));
         }
@@ -50,7 +56,12 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         _ => {}
     })
     .on_tray_icon_event(|tray, event| {
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+        if let TrayIconEvent::Click {
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } = event
+        {
             open_main(tray.app_handle(), false);
         }
     })

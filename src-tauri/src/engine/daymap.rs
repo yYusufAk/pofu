@@ -53,15 +53,31 @@ pub fn spans(p: &DayProfile) -> Vec<WindowSpan> {
             continue;
         }
         if a > cursor {
-            out.push(WindowSpan { window: Window::Neutral, start: cursor as u16, end: a as u16 });
+            out.push(WindowSpan {
+                window: Window::Neutral,
+                start: cursor as u16,
+                end: a as u16,
+            });
         }
-        out.push(WindowSpan { window: w, start: a as u16, end: b as u16 });
+        out.push(WindowSpan {
+            window: w,
+            start: a as u16,
+            end: b as u16,
+        });
         cursor = b;
     }
     if cursor < limit {
-        out.push(WindowSpan { window: Window::Neutral, start: cursor as u16, end: limit as u16 });
+        out.push(WindowSpan {
+            window: Window::Neutral,
+            start: cursor as u16,
+            end: limit as u16,
+        });
     }
-    out.push(WindowSpan { window: Window::WindDown, start: limit as u16, end: len as u16 });
+    out.push(WindowSpan {
+        window: Window::WindDown,
+        start: limit as u16,
+        end: len as u16,
+    });
     out
 }
 
@@ -73,12 +89,18 @@ pub fn minutes_since_wake(p: &DayProfile, t: NaiveTime) -> u16 {
 
 pub fn window_at(p: &DayProfile, t: NaiveTime) -> Window {
     let m = minutes_since_wake(p, t);
-    spans(p).into_iter().find(|s| m >= s.start && m < s.end).map_or(Window::Quiet, |s| s.window)
+    spans(p)
+        .into_iter()
+        .find(|s| m >= s.start && m < s.end)
+        .map_or(Window::Quiet, |s| s.window)
 }
 
 /// Pencerenin ilk başladığı dakika (kalkıştan itibaren); haritada yoksa None.
 pub fn window_start(p: &DayProfile, w: Window) -> Option<u16> {
-    spans(p).into_iter().find(|s| s.window == w).map(|s| s.start)
+    spans(p)
+        .into_iter()
+        .find(|s| s.window == w)
+        .map(|s| s.start)
 }
 
 #[cfg(test)]
@@ -93,7 +115,12 @@ pub(crate) mod tests {
     }
 
     pub fn p(wake: &str, sleep: &str, c: Chronotype) -> DayProfile {
-        DayProfile { wake_min: hm(wake), sleep_min: hm(sleep), rmeq_score: 14, chronotype: c }
+        DayProfile {
+            wake_min: hm(wake),
+            sleep_min: hm(sleep),
+            rmeq_score: 14,
+            chronotype: c,
+        }
     }
 
     fn t(s: &str) -> NaiveTime {
@@ -141,20 +168,36 @@ pub(crate) mod tests {
         let s = spans(&pr);
         assert_eq!(s.first().unwrap().start, 0);
         assert_eq!(s.last().unwrap().end, 480);
-        assert!(s.windows(2).all(|w| w[0].end == w[1].start && w[0].start < w[0].end));
+        assert!(
+            s.windows(2)
+                .all(|w| w[0].end == w[1].start && w[0].start < w[0].end)
+        );
         assert_eq!(window_at(&pr, t("14:30")), Window::WindDown);
     }
 
     #[test]
     fn spans_are_contiguous_for_many_profiles() {
-        for (w, sl) in [("05:00", "21:00"), ("10:30", "03:00"), ("07:00", "08:30"), ("06:00", "06:00")] {
-            for c in [Chronotype::DefinitelyMorning, Chronotype::Neither, Chronotype::DefinitelyEvening] {
+        for (w, sl) in [
+            ("05:00", "21:00"),
+            ("10:30", "03:00"),
+            ("07:00", "08:30"),
+            ("06:00", "06:00"),
+        ] {
+            for c in [
+                Chronotype::DefinitelyMorning,
+                Chronotype::Neither,
+                Chronotype::DefinitelyEvening,
+            ] {
                 let pr = p(w, sl, c);
                 let s = spans(&pr);
                 let len = awake_len(&pr);
                 assert_eq!(s.first().map(|x| x.start), Some(0), "{w}-{sl}");
                 assert_eq!(s.last().map(|x| x.end), Some(len), "{w}-{sl}");
-                assert!(s.windows(2).all(|x| x[0].end == x[1].start && x[0].start < x[0].end), "{w}-{sl}");
+                assert!(
+                    s.windows(2)
+                        .all(|x| x[0].end == x[1].start && x[0].start < x[0].end),
+                    "{w}-{sl}"
+                );
             }
         }
     }

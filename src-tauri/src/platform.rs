@@ -21,7 +21,10 @@ impl Default for WindowsSignals {
 
 impl WindowsSignals {
     pub fn new() -> Self {
-        Self { last_fg: None, last_change: None }
+        Self {
+            last_fg: None,
+            last_change: None,
+        }
     }
 }
 
@@ -30,15 +33,18 @@ mod win {
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::Shell::{
-        QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN,
-        SHQueryUserNotificationState,
+        QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME,
+        QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
     };
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
     use crate::engine::delivery::SystemMode;
 
     pub fn idle_secs() -> u64 {
-        let mut info = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        let mut info = LASTINPUTINFO {
+            cbSize: size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
         // SAFETY: info geçerli ve cbSize doğru ayarlı.
         let ok = unsafe { GetLastInputInfo(&mut info) }.as_bool();
         if !ok {
@@ -84,7 +90,11 @@ impl SystemSignals for WindowsSignals {
     #[cfg(not(windows))]
     fn snapshot(&mut self) -> Signals {
         let _ = (&self.last_fg, &self.last_change);
-        Signals { idle_secs: 30, fg_changed_secs_ago: None, mode: crate::engine::delivery::SystemMode::Normal }
+        Signals {
+            idle_secs: 30,
+            fg_changed_secs_ago: None,
+            mode: crate::engine::delivery::SystemMode::Normal,
+        }
     }
 }
 

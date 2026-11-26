@@ -38,7 +38,12 @@ pub fn profile_save(state: State<'_, AppState>, input: ProfileInput) -> AppResul
         return Err(AppError::Validation("wake/sleep".into()));
     }
     let score = rmeq_score(input.rmeq_answers)?;
-    let p = DayProfile { wake_min: input.wake_min, sleep_min: input.sleep_min, rmeq_score: score, chronotype: classify(score) };
+    let p = DayProfile {
+        wake_min: input.wake_min,
+        sleep_min: input.sleep_min,
+        rmeq_score: score,
+        chronotype: classify(score),
+    };
     profile::save_profile(&lock(&state.db), &p, now_unix())?;
     Ok(p)
 }
@@ -47,7 +52,12 @@ pub fn profile_save(state: State<'_, AppState>, input: ProfileInput) -> AppResul
 pub fn daymap_today(state: State<'_, AppState>) -> AppResult<DayMapDto> {
     let p = require_profile(&lock(&state.db))?;
     let t = now_local().time();
-    Ok(DayMapDto { wake_min: p.wake_min, spans: spans(&p), current: window_at(&p, t), minutes_since_wake: minutes_since_wake(&p, t) })
+    Ok(DayMapDto {
+        wake_min: p.wake_min,
+        spans: spans(&p),
+        current: window_at(&p, t),
+        minutes_since_wake: minutes_since_wake(&p, t),
+    })
 }
 
 #[tauri::command]
@@ -62,11 +72,14 @@ pub fn settings_save(state: State<'_, AppState>, settings: Settings) -> AppResul
 
 #[tauri::command]
 pub fn autostart_enable(app: AppHandle) -> AppResult<()> {
-    app.autolaunch().enable().map_err(|e| AppError::Other(e.to_string()))
+    app.autolaunch()
+        .enable()
+        .map_err(|e| AppError::Other(e.to_string()))
 }
 
 #[tauri::command]
 pub fn autostart_is_enabled(app: AppHandle) -> AppResult<bool> {
-    app.autolaunch().is_enabled().map_err(|e| AppError::Other(e.to_string()))
+    app.autolaunch()
+        .is_enabled()
+        .map_err(|e| AppError::Other(e.to_string()))
 }
-

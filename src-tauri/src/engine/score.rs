@@ -48,7 +48,11 @@ pub fn fit(window: Window, d: Difficulty, hours_to_due: Option<f64>) -> f64 {
         (Window::Quiet, _) => 0.0,
     };
     let due_soon = hours_to_due.is_some_and(|h| h < DUE_SOON_HOURS);
-    if window != Window::Quiet && d == Difficulty::Hard && due_soon { base.max(0.7) } else { base }
+    if window != Window::Quiet && d == Difficulty::Hard && due_soon {
+        base.max(0.7)
+    } else {
+        base
+    }
 }
 
 /// Uzun süredir bekleyen işlere küçük bir öncelik (en fazla bir hafta).
@@ -131,7 +135,10 @@ mod tests {
     }
 
     fn c(t: Task) -> Candidate {
-        Candidate { task: t, shown_today: 0 }
+        Candidate {
+            task: t,
+            shown_today: 0,
+        }
     }
 
     #[test]
@@ -161,9 +168,18 @@ mod tests {
 
     #[test]
     fn pick_prefers_hard_in_peak_easy_in_dip() {
-        let cands = [c(task("kolay", Difficulty::Easy)), c(task("zor", Difficulty::Hard))];
-        assert_eq!(pick_task(&cands, Window::Peak, NOW, Intensity::Insistent).as_deref(), Some("zor"));
-        assert_eq!(pick_task(&cands, Window::Dip, NOW, Intensity::Insistent).as_deref(), Some("kolay"));
+        let cands = [
+            c(task("kolay", Difficulty::Easy)),
+            c(task("zor", Difficulty::Hard)),
+        ];
+        assert_eq!(
+            pick_task(&cands, Window::Peak, NOW, Intensity::Insistent).as_deref(),
+            Some("zor")
+        );
+        assert_eq!(
+            pick_task(&cands, Window::Dip, NOW, Intensity::Insistent).as_deref(),
+            Some("kolay")
+        );
     }
 
     #[test]
@@ -172,7 +188,10 @@ mod tests {
         a.due_at = Some(NOW + 72 * 3600);
         let mut b = task("yakin", Difficulty::Medium);
         b.due_at = Some(NOW + 2 * 3600);
-        assert_eq!(pick_task(&[c(a), c(b)], Window::Neutral, NOW, Intensity::Insistent).as_deref(), Some("yakin"));
+        assert_eq!(
+            pick_task(&[c(a), c(b)], Window::Neutral, NOW, Intensity::Insistent).as_deref(),
+            Some("yakin")
+        );
     }
 
     #[test]
@@ -181,8 +200,19 @@ mod tests {
         started.started_at = Some(NOW - 30 * 60);
         let mut snoozed = task("ertelendi", Difficulty::Easy);
         snoozed.snoozed_until = Some(NOW + 600);
-        let capped = Candidate { task: task("doldu", Difficulty::Easy), shown_today: 3 };
-        assert_eq!(pick_task(&[c(started), c(snoozed), capped], Window::Dip, NOW, Intensity::Insistent), None);
+        let capped = Candidate {
+            task: task("doldu", Difficulty::Easy),
+            shown_today: 3,
+        };
+        assert_eq!(
+            pick_task(
+                &[c(started), c(snoozed), capped],
+                Window::Dip,
+                NOW,
+                Intensity::Insistent
+            ),
+            None
+        );
     }
 
     #[test]
@@ -190,7 +220,10 @@ mod tests {
         let mut started = task("eski", Difficulty::Easy);
         started.started_at = Some(NOW - 91 * 60);
         started.snoozed_until = Some(NOW - 1);
-        assert_eq!(pick_task(&[c(started)], Window::Dip, NOW, Intensity::Insistent).as_deref(), Some("eski"));
+        assert_eq!(
+            pick_task(&[c(started)], Window::Dip, NOW, Intensity::Insistent).as_deref(),
+            Some("eski")
+        );
     }
 
     #[test]

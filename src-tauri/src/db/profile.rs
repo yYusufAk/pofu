@@ -7,10 +7,19 @@ use crate::error::{AppError, AppResult};
 
 pub fn get_profile(conn: &Connection) -> AppResult<Option<DayProfile>> {
     Ok(conn
-        .query_row("SELECT wake_min, sleep_min, rmeq_score FROM day_profile WHERE id = 1", [], |r| {
-            let score: u8 = r.get(2)?;
-            Ok(DayProfile { wake_min: r.get(0)?, sleep_min: r.get(1)?, rmeq_score: score, chronotype: classify(score) })
-        })
+        .query_row(
+            "SELECT wake_min, sleep_min, rmeq_score FROM day_profile WHERE id = 1",
+            [],
+            |r| {
+                let score: u8 = r.get(2)?;
+                Ok(DayProfile {
+                    wake_min: r.get(0)?,
+                    sleep_min: r.get(1)?,
+                    rmeq_score: score,
+                    chronotype: classify(score),
+                })
+            },
+        )
         .optional()?)
 }
 
@@ -24,7 +33,13 @@ pub fn save_profile(conn: &Connection, p: &DayProfile, now: i64) -> AppResult<()
 }
 
 pub fn get_settings(conn: &Connection) -> AppResult<Settings> {
-    let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = 'settings'", [], |r| r.get(0)).optional()?;
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT value FROM settings WHERE key = 'settings'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
     match raw {
         Some(s) => serde_json::from_str(&s).map_err(|e| AppError::Other(e.to_string())),
         None => Ok(Settings::default()),
@@ -47,8 +62,16 @@ pub fn log_nudge_shown(conn: &Connection, kind: &str, ref_id: &str, now: i64) ->
     Ok(id)
 }
 
-pub fn log_nudge_action(conn: &Connection, nudge_id: &str, action: &str, now: i64) -> AppResult<()> {
-    conn.execute("UPDATE nudges SET action=?2, action_at=?3, updated_at=?3 WHERE id=?1", params![nudge_id, action, now])?;
+pub fn log_nudge_action(
+    conn: &Connection,
+    nudge_id: &str,
+    action: &str,
+    now: i64,
+) -> AppResult<()> {
+    conn.execute(
+        "UPDATE nudges SET action=?2, action_at=?3, updated_at=?3 WHERE id=?1",
+        params![nudge_id, action, now],
+    )?;
     Ok(())
 }
 
@@ -75,7 +98,15 @@ mod tests {
         assert_eq!(s.intensity, Intensity::Insistent);
         assert!(s.sound_enabled);
         assert_eq!(s.quiet_until, None);
-        save_settings(&c, &Settings { intensity: Intensity::Calm, sound_enabled: false, quiet_until: Some(NOW) }).unwrap();
+        save_settings(
+            &c,
+            &Settings {
+                intensity: Intensity::Calm,
+                sound_enabled: false,
+                quiet_until: Some(NOW),
+            },
+        )
+        .unwrap();
         assert_eq!(get_settings(&c).unwrap().intensity, Intensity::Calm);
     }
 
@@ -83,7 +114,12 @@ mod tests {
     fn profile_roundtrip() {
         let c = db::open_in_memory().unwrap();
         assert_eq!(get_profile(&c).unwrap(), None);
-        let p = DayProfile { wake_min: 420, sleep_min: 1380, rmeq_score: 14, chronotype: Chronotype::Neither };
+        let p = DayProfile {
+            wake_min: 420,
+            sleep_min: 1380,
+            rmeq_score: 14,
+            chronotype: Chronotype::Neither,
+        };
         save_profile(&c, &p, NOW).unwrap();
         save_profile(&c, &p, NOW + 1).unwrap();
         assert_eq!(get_profile(&c).unwrap(), Some(p));

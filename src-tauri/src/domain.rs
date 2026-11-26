@@ -105,7 +105,11 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { intensity: Intensity::Insistent, sound_enabled: true, quiet_until: None }
+        Self {
+            intensity: Intensity::Insistent,
+            sound_enabled: true,
+            quiet_until: None,
+        }
     }
 }
 

@@ -1,23 +1,31 @@
-//! Zamanlayıcı döngüsü: her turda adayları toplar, `SchedulerCore`'u ilerletir, gerekirse pop-up açar.
+//! Zamanlayıcı döngüsü: her turda adayları ve zamanı gelen hatırlatıcıları toplar, `SchedulerCore`'u ilerletir.
 
 use std::time::Duration;
 
+use chrono::{Datelike, NaiveDateTime};
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 
-use super::popup::show_task;
+use super::popup::{show_item, toast_reminder};
 use super::{AppState, day_start_unix, lock, now_local, now_unix};
-use crate::db::{profile, tasks};
+use crate::clock::{LocalClock, SystemClock};
+use crate::db::{profile, reminders, tasks};
 use crate::domain::DayProfile;
-use crate::engine::daymap::window_at;
-use crate::engine::scheduler::{Item, ShowRequest, TickCtx};
+use crate::engine::daymap::{Window, window_at, window_start};
+use crate::engine::recurrence::{Rule, goal_due_today};
+use crate::engine::scheduler::{ReminderDue, ShowRequest, TickCtx};
 use crate::engine::score::Candidate;
+use crate::engine::snooze::current_wake;
 use crate::error::AppResult;
 use crate::platform::{SystemSignals, WindowsSignals};
 
 const FIRST_TICK_DELAY: Duration = Duration::from_secs(8);
 const PENDING_POLL: Duration = Duration::from_secs(5);
-const IDLE_POLL: Duration = Duration::from_secs(30);
+const IDLE_POLL_SECS: i64 = 30;
+/// "Haftada N kez" hedefleri esnektir: hedef saatten sonra en fazla 30 dk uygun an kollanır.
+const GOAL_FLEX_SECS: u64 = 30 * 60;
+/// İkinci dalga haritada yoksa hedef saati: kalkıştan 9 saat sonra.
+const GOAL_FALLBACK_OFFSET_MIN: u16 = 540;
 
 pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Candidate>> {
     let since = day_start_unix(p);
@@ -27,18 +35,69 @@ pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Cand
         .collect()
 }
 
+/// Zamanı gelmiş takvimli hatırlatıcılar + bugün sırası gelen "haftada N kez" hedefleri.
+fn reminder_dues(db: &Connection, prof: &DayProfile, now: i64, now_l: NaiveDateTime) -> AppResult<Vec<ReminderDue>> {
+    let clk = SystemClock;
+    let mut out: Vec<ReminderDue> = reminders::due(db, now)?
+        .into_iter()
+        .map(|r| ReminderDue {
+            fire_at: r.snoozed_until.filter(|s| *s <= now).or(r.next_fire_at).unwrap_or(now),
+            exact: r.flex_min.is_none(),
+            flex_secs: r.flex_min.map_or(0, |m| u64::from(m) * 60),
+            id: r.id,
+        })
+        .collect();
+
+    let wake = current_wake(now_l, prof);
+    let today = wake.date();
+    let week_start = clk.to_unix((today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()))).and_time(chrono::NaiveTime::MIN));
+    let target = wake + chrono::Duration::minutes(i64::from(window_start(prof, Window::SecondWind).unwrap_or(GOAL_FALLBACK_OFFSET_MIN)));
+    let today_key = today.format("%Y-%m-%d").to_string();
+    for g in reminders::active_goals(db)? {
+        let Rule::Goal { per_week } = g.rule else { continue };
+        if g.snoozed_until.is_some_and(|s| s > now) || now_l < target {
+            continue;
+        }
+        let done = reminders::goal_done_since(db, &g.id, week_start)?;
+        let last = reminders::goal_last_done(db, &g.id)?.map(|t| current_wake(clk.to_local(t), prof).date());
+        let skipped = g.skipped_day.as_deref() == Some(today_key.as_str());
+        if goal_due_today(per_week, done, today, last, skipped) {
+            out.push(ReminderDue { id: g.id, fire_at: clk.to_unix(target), exact: false, flex_secs: GOAL_FLEX_SECS });
+        }
+    }
+    Ok(out)
+}
+
+/// Bir sonraki tam saatli hatırlatıcıya kalan süre (en fazla 30 sn), geç kalmamak için.
+fn idle_delay(db: &Connection, now: i64) -> Duration {
+    let soonest = reminders::list(db)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| !r.paused)
+        .filter_map(|r| r.next_fire_at)
+        .filter(|f| *f > now)
+        .min();
+    let secs = soonest.map_or(IDLE_POLL_SECS, |f| (f - now).clamp(1, IDLE_POLL_SECS));
+    Duration::from_secs(secs.unsigned_abs())
+}
+
 fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     let state = app.state::<AppState>();
-    let (prof, settings, cands) = {
+    let now = now_unix();
+    let now_l = now_local();
+    let (prof, settings, cands, dues, idle) = {
         let db = lock(&state.db);
-        let Ok(Some(prof)) = profile::get_profile(&db) else { return IDLE_POLL };
+        let Ok(Some(prof)) = profile::get_profile(&db) else {
+            return Duration::from_secs(IDLE_POLL_SECS.unsigned_abs());
+        };
         let settings = profile::get_settings(&db).unwrap_or_default();
         let cands = candidates(&db, Some(&prof)).unwrap_or_default();
-        (prof, settings, cands)
+        let dues = reminder_dues(&db, &prof, now, now_l).unwrap_or_default();
+        let idle = idle_delay(&db, now);
+        (prof, settings, cands, dues, idle)
     };
-    let now_l = now_local();
     let ctx = TickCtx {
-        now_unix: now_unix(),
+        now_unix: now,
         now_local: now_l,
         window: window_at(&prof, now_l.time()),
         intensity: settings.intensity,
@@ -49,15 +108,21 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     let (req, pending) = {
         let mut core = lock(&state.core);
         core.release_if_stale(ctx.now_unix, popup_alive);
-        let req = core.tick(&ctx, &[], &cands, &snap);
+        let req = core.tick(&ctx, &dues, &cands, &snap);
         (req, core.is_pending())
     };
-    if let Some(ShowRequest::Show(Item::Task(id))) = req
-        && show_task(app, &id).is_err()
-    {
-        lock(&state.core).on_closed(now_unix());
+    match req {
+        Some(ShowRequest::Show(item)) => {
+            if show_item(app, &item).is_err() {
+                lock(&state.core).on_closed(now_unix());
+            }
+        }
+        Some(ShowRequest::Toast(id)) => {
+            let _ = toast_reminder(app, &id);
+        }
+        None => {}
     }
-    if pending { PENDING_POLL } else { IDLE_POLL }
+    if pending || !dues.is_empty() { PENDING_POLL } else { idle }
 }
 
 pub fn spawn_scheduler(app: AppHandle) {
@@ -70,4 +135,3 @@ pub fn spawn_scheduler(app: AppHandle) {
         }
     });
 }
-

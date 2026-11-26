@@ -10,12 +10,14 @@ use crate::engine::recurrence::{Rule, next_after, validate};
 use crate::error::{AppError, AppResult};
 
 const MAX_TITLE: usize = 120;
+const GOAL_HOLD_SECS: i64 = 2 * 3600;
 const COLS: &str = "id, title, rule_json, flex_min, paused, next_fire_at, snoozed_until, skipped_day, created_at, updated_at";
 
 fn row_to_reminder(r: &Row) -> rusqlite::Result<Reminder> {
     let rule_json: String = r.get(2)?;
-    let rule = serde_json::from_str(&rule_json)
-        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(2, rusqlite::types::Type::Text, Box::new(e)))?;
+    let rule = serde_json::from_str(&rule_json).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(2, rusqlite::types::Type::Text, Box::new(e))
+    })?;
     Ok(Reminder {
         id: r.get(0)?,
         title: r.get(1)?,
@@ -48,9 +50,13 @@ fn next_fire(rule: &Rule, after: NaiveDateTime, clk: &dyn LocalClock) -> Option<
 }
 
 pub fn get(conn: &Connection, id: &str) -> AppResult<Reminder> {
-    conn.query_row(&format!("SELECT {COLS} FROM reminders WHERE id = ?1 AND deleted_at IS NULL"), [id], row_to_reminder)
-        .optional()?
-        .ok_or_else(|| AppError::NotFound(id.to_string()))
+    conn.query_row(
+        &format!("SELECT {COLS} FROM reminders WHERE id = ?1 AND deleted_at IS NULL"),
+        [id],
+        row_to_reminder,
+    )
+    .optional()?
+    .ok_or_else(|| AppError::NotFound(id.to_string()))
 }
 
 fn exec_on(conn: &Connection, id: &str, sql: &str, p: &[&dyn ToSql]) -> AppResult<Reminder> {
@@ -61,12 +67,19 @@ fn exec_on(conn: &Connection, id: &str, sql: &str, p: &[&dyn ToSql]) -> AppResul
 }
 
 fn query(conn: &Connection, where_sql: &str, p: &[&dyn ToSql]) -> AppResult<Vec<Reminder>> {
-    let mut stmt = conn.prepare(&format!("SELECT {COLS} FROM reminders WHERE deleted_at IS NULL AND {where_sql}"))?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {COLS} FROM reminders WHERE deleted_at IS NULL AND {where_sql}"
+    ))?;
     let rows = stmt.query_map(p, row_to_reminder)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn create(conn: &Connection, input: NewReminder, clk: &dyn LocalClock, now: i64) -> AppResult<Reminder> {
+pub fn create(
+    conn: &Connection,
+    input: NewReminder,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Reminder> {
     let title = clean_title(&input.title)?;
     validate(&input.rule)?;
     let id = Uuid::now_v7().to_string();
@@ -78,7 +91,13 @@ pub fn create(conn: &Connection, input: NewReminder, clk: &dyn LocalClock, now: 
     get(conn, &id)
 }
 
-pub fn update(conn: &Connection, id: &str, patch: ReminderPatch, clk: &dyn LocalClock, now: i64) -> AppResult<Reminder> {
+pub fn update(
+    conn: &Connection,
+    id: &str,
+    patch: ReminderPatch,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Reminder> {
     let mut r = get(conn, id)?;
     if let Some(t) = patch.title {
         r.title = clean_title(&t)?;
@@ -96,14 +115,32 @@ pub fn update(conn: &Connection, id: &str, patch: ReminderPatch, clk: &dyn Local
         conn,
         id,
         "UPDATE reminders SET title=?2, rule_json=?3, flex_min=?4, next_fire_at=?5, snoozed_until=?6, updated_at=?7 WHERE id=?1 AND deleted_at IS NULL",
-        &[&id, &r.title, &rule_json(&r.rule)?, &r.flex_min, &r.next_fire_at, &r.snoozed_until, &now],
+        &[
+            &id,
+            &r.title,
+            &rule_json(&r.rule)?,
+            &r.flex_min,
+            &r.next_fire_at,
+            &r.snoozed_until,
+            &now,
+        ],
     )
 }
 
 /// Devam ettirilince bir sonraki oluşum şimdiden itibaren yeniden hesaplanır (duraklatma süresince birikenler atılır).
-pub fn set_paused(conn: &Connection, id: &str, paused: bool, clk: &dyn LocalClock, now: i64) -> AppResult<Reminder> {
+pub fn set_paused(
+    conn: &Connection,
+    id: &str,
+    paused: bool,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Reminder> {
     let r = get(conn, id)?;
-    let next = if paused { r.next_fire_at } else { next_fire(&r.rule, clk.to_local(now), clk) };
+    let next = if paused {
+        r.next_fire_at
+    } else {
+        next_fire(&r.rule, clk.to_local(now), clk)
+    };
     exec_on(
         conn,
         id,
@@ -113,32 +150,77 @@ pub fn set_paused(conn: &Connection, id: &str, paused: bool, clk: &dyn LocalCloc
 }
 
 pub fn soft_delete(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
-    if conn.execute("UPDATE reminders SET deleted_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL", params![id, now])? == 0 {
+    if conn.execute(
+        "UPDATE reminders SET deleted_at=?2, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+        params![id, now],
+    )? == 0
+    {
         return Err(AppError::NotFound(id.to_string()));
     }
     Ok(())
 }
 
 pub fn list(conn: &Connection) -> AppResult<Vec<Reminder>> {
-    query(conn, "1=1 ORDER BY paused, next_fire_at IS NULL, next_fire_at, created_at", &[])
+    query(
+        conn,
+        "1=1 ORDER BY paused, next_fire_at IS NULL, next_fire_at, created_at",
+        &[],
+    )
 }
 
-/// Zamanı gelmiş, duraklatılmamış ve ertelenmemiş takvimli hatırlatıcılar (Goal hariç), en erkeni önce.
+/// Gösterilmesi gereken takvimli hatırlatıcılar (Goal hariç), en erkeni önce:
+/// zamanı gelmiş ve ertelenmemiş olanlar + ertelemesi bitmiş olanlar.
 pub fn due(conn: &Connection, now: i64) -> AppResult<Vec<Reminder>> {
     query(
         conn,
-        "paused=0 AND next_fire_at IS NOT NULL AND next_fire_at <= ?1 AND (snoozed_until IS NULL OR snoozed_until <= ?1) ORDER BY next_fire_at",
+        "paused=0 AND rule_json NOT LIKE '%\"type\":\"goal\"%' AND (
+           (next_fire_at IS NOT NULL AND next_fire_at <= ?1 AND (snoozed_until IS NULL OR snoozed_until <= ?1))
+           OR (snoozed_until IS NOT NULL AND snoozed_until <= ?1)
+         ) ORDER BY COALESCE(snoozed_until, next_fire_at)",
         &[&now],
+    )
+}
+
+/// Pop-up/bildirim gösterildiğinde çağrılır.
+/// - Goal: 2 saat bekletilir (eylem gelmezse tekrar sorulmaz; eylem bunu ezer).
+/// - Zamanı gelmiş oluşum: bir sonrakine ilerletilir.
+/// - Ertelemeden dönen gösterim: sadece erteleme temizlenir, oluşum atlanmaz.
+pub fn mark_shown(
+    conn: &Connection,
+    id: &str,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Reminder> {
+    let r = get(conn, id)?;
+    if matches!(r.rule, Rule::Goal { .. }) {
+        return snooze(conn, id, now + GOAL_HOLD_SECS, now);
+    }
+    if r.next_fire_at.is_some_and(|f| f <= now) {
+        return mark_fired(conn, id, clk, now);
+    }
+    exec_on(
+        conn,
+        id,
+        "UPDATE reminders SET snoozed_until=NULL, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+        &[&id, &now],
     )
 }
 
 /// Etkin "haftada N kez" hedefleri.
 pub fn active_goals(conn: &Connection) -> AppResult<Vec<Reminder>> {
-    Ok(query(conn, "paused=0 ORDER BY created_at", &[])?.into_iter().filter(|r| matches!(r.rule, Rule::Goal { .. })).collect())
+    Ok(query(conn, "paused=0 ORDER BY created_at", &[])?
+        .into_iter()
+        .filter(|r| matches!(r.rule, Rule::Goal { .. }))
+        .collect())
 }
 
 /// Gösterildikten sonra: bir sonraki oluşum, şimdiden ve eski planlanan andan sonraki ilk oluşumdur (kaçırılanlar birikmez).
-pub fn mark_fired(conn: &Connection, id: &str, clk: &dyn LocalClock, now: i64) -> AppResult<Reminder> {
+pub fn mark_fired(
+    conn: &Connection,
+    id: &str,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Reminder> {
     let r = get(conn, id)?;
     let after = clk.to_local(r.next_fire_at.map_or(now, |f| f.max(now)));
     let next = next_fire(&r.rule, after, clk);
@@ -151,7 +233,12 @@ pub fn mark_fired(conn: &Connection, id: &str, clk: &dyn LocalClock, now: i64) -
 }
 
 pub fn snooze(conn: &Connection, id: &str, until: i64, now: i64) -> AppResult<Reminder> {
-    exec_on(conn, id, "UPDATE reminders SET snoozed_until=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL", &[&id, &until, &now])
+    exec_on(
+        conn,
+        id,
+        "UPDATE reminders SET snoozed_until=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL",
+        &[&id, &until, &now],
+    )
 }
 
 /// "Bugünlük atla": bugün işaretlenir, takvimli kurallarda sonraki oluşum yarının uyanık gününden itibaren aranır.
@@ -205,10 +292,20 @@ mod tests {
     use chrono::{NaiveDate, NaiveDateTime};
 
     fn u(s: &str) -> i64 {
-        NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap().and_utc().timestamp()
+        NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M")
+            .unwrap()
+            .and_utc()
+            .timestamp()
     }
     fn daily_22() -> NewReminder {
-        NewReminder { title: " İlaç ".into(), rule: Rule::Weekly { days: 0x7F, times: vec![22 * 60] }, flex_min: None }
+        NewReminder {
+            title: " İlaç ".into(),
+            rule: Rule::Weekly {
+                days: 0x7F,
+                times: vec![22 * 60],
+            },
+            flex_min: None,
+        }
     }
 
     #[test]
@@ -224,10 +321,26 @@ mod tests {
     #[test]
     fn invalid_rule_rejected() {
         let c = db::open_in_memory().unwrap();
-        let bad = NewReminder { title: "x".into(), rule: Rule::Weekly { days: 0, times: vec![60] }, flex_min: None };
-        assert!(matches!(create(&c, bad, &UtcClock, u("2026-11-26 10:00")), Err(AppError::Validation(_))));
-        let blank = NewReminder { title: "  ".into(), ..daily_22() };
-        assert!(matches!(create(&c, blank, &UtcClock, u("2026-11-26 10:00")), Err(AppError::Validation(_))));
+        let bad = NewReminder {
+            title: "x".into(),
+            rule: Rule::Weekly {
+                days: 0,
+                times: vec![60],
+            },
+            flex_min: None,
+        };
+        assert!(matches!(
+            create(&c, bad, &UtcClock, u("2026-11-26 10:00")),
+            Err(AppError::Validation(_))
+        ));
+        let blank = NewReminder {
+            title: "  ".into(),
+            ..daily_22()
+        };
+        assert!(matches!(
+            create(&c, blank, &UtcClock, u("2026-11-26 10:00")),
+            Err(AppError::Validation(_))
+        ));
     }
 
     #[test]
@@ -271,7 +384,16 @@ mod tests {
     #[test]
     fn skip_today_moves_to_tomorrow() {
         let c = db::open_in_memory().unwrap();
-        let every_hour = NewReminder { title: "Su".into(), rule: Rule::Interval { every_min: 60, from_min: 9 * 60, to_min: 22 * 60, days: 0x7F }, flex_min: Some(10) };
+        let every_hour = NewReminder {
+            title: "Su".into(),
+            rule: Rule::Interval {
+                every_min: 60,
+                from_min: 9 * 60,
+                to_min: 22 * 60,
+                days: 0x7F,
+            },
+            flex_min: Some(10),
+        };
         let r = create(&c, every_hour, &UtcClock, u("2026-11-26 10:30")).unwrap();
         let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
         let next_day = NaiveDateTime::parse_from_str("2026-11-27 07:00", "%Y-%m-%d %H:%M").unwrap();
@@ -285,7 +407,13 @@ mod tests {
     fn update_rule_recomputes_next_fire() {
         let c = db::open_in_memory().unwrap();
         let r = create(&c, daily_22(), &UtcClock, u("2026-11-26 10:00")).unwrap();
-        let patch = ReminderPatch { rule: Some(Rule::Weekly { days: 0x7F, times: vec![12 * 60] }), ..Default::default() };
+        let patch = ReminderPatch {
+            rule: Some(Rule::Weekly {
+                days: 0x7F,
+                times: vec![12 * 60],
+            }),
+            ..Default::default()
+        };
         let up = update(&c, &r.id, patch, &UtcClock, u("2026-11-26 10:00")).unwrap();
         assert_eq!(up.next_fire_at, Some(u("2026-11-26 12:00")));
     }
@@ -293,7 +421,17 @@ mod tests {
     #[test]
     fn goals_listed_separately_and_counted_this_week_only() {
         let c = db::open_in_memory().unwrap();
-        let g = create(&c, NewReminder { title: "Spor".into(), rule: Rule::Goal { per_week: 3 }, flex_min: None }, &UtcClock, u("2026-11-26 10:00")).unwrap();
+        let g = create(
+            &c,
+            NewReminder {
+                title: "Spor".into(),
+                rule: Rule::Goal { per_week: 3 },
+                flex_min: None,
+            },
+            &UtcClock,
+            u("2026-11-26 10:00"),
+        )
+        .unwrap();
         assert_eq!(g.next_fire_at, None);
         assert!(due(&c, u("2026-11-30 10:00")).unwrap().is_empty());
         assert_eq!(active_goals(&c).unwrap().len(), 1);
@@ -303,15 +441,60 @@ mod tests {
         profile::log_nudge_action(&c, &n1, "done", u("2026-11-30 18:01")).unwrap();
         let n2 = profile::log_nudge_shown(&c, "reminder", &g.id, u("2026-12-01 18:00")).unwrap();
         profile::log_nudge_action(&c, &n2, "snooze", u("2026-12-01 18:01")).unwrap();
-        assert_eq!(goal_done_since(&c, &g.id, u("2026-11-30 00:00")).unwrap(), 1);
-        assert_eq!(goal_last_done(&c, &g.id).unwrap(), Some(u("2026-11-30 18:01")));
+        assert_eq!(
+            goal_done_since(&c, &g.id, u("2026-11-30 00:00")).unwrap(),
+            1
+        );
+        assert_eq!(
+            goal_last_done(&c, &g.id).unwrap(),
+            Some(u("2026-11-30 18:01"))
+        );
+    }
+
+    #[test]
+    fn snoozed_after_fire_reappears_without_skipping_an_occurrence() {
+        let c = db::open_in_memory().unwrap();
+        let r = create(&c, daily_22(), &UtcClock, u("2026-11-26 10:00")).unwrap();
+        let shown = mark_shown(&c, &r.id, &UtcClock, u("2026-11-26 22:00")).unwrap();
+        assert_eq!(shown.next_fire_at, Some(u("2026-11-27 22:00")));
+        snooze(&c, &r.id, u("2026-11-26 22:05"), u("2026-11-26 22:00")).unwrap();
+        assert!(due(&c, u("2026-11-26 22:04")).unwrap().is_empty());
+        assert_eq!(due(&c, u("2026-11-26 22:05")).unwrap().len(), 1);
+        let again = mark_shown(&c, &r.id, &UtcClock, u("2026-11-26 22:05")).unwrap();
+        assert_eq!(again.next_fire_at, Some(u("2026-11-27 22:00")));
+        assert_eq!(again.snoozed_until, None);
+        assert!(due(&c, u("2026-11-26 22:06")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn mark_shown_on_goal_holds_it_for_two_hours() {
+        let c = db::open_in_memory().unwrap();
+        let g = create(
+            &c,
+            NewReminder {
+                title: "Spor".into(),
+                rule: Rule::Goal { per_week: 3 },
+                flex_min: None,
+            },
+            &UtcClock,
+            u("2026-11-30 10:00"),
+        )
+        .unwrap();
+        let s = mark_shown(&c, &g.id, &UtcClock, u("2026-11-30 18:00")).unwrap();
+        assert_eq!(s.snoozed_until, Some(u("2026-11-30 20:00")));
     }
 
     #[test]
     fn missing_reminder_not_found() {
         let c = db::open_in_memory().unwrap();
-        assert!(matches!(mark_fired(&c, "yok", &UtcClock, 0), Err(AppError::NotFound(_))));
-        assert!(matches!(soft_delete(&c, "yok", 0), Err(AppError::NotFound(_))));
+        assert!(matches!(
+            mark_fired(&c, "yok", &UtcClock, 0),
+            Err(AppError::NotFound(_))
+        ));
+        assert!(matches!(
+            soft_delete(&c, "yok", 0),
+            Err(AppError::NotFound(_))
+        ));
     }
 
     #[test]

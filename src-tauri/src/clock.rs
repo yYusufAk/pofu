@@ -12,10 +12,20 @@ pub struct SystemClock;
 
 impl LocalClock for SystemClock {
     fn to_unix(&self, t: NaiveDateTime) -> i64 {
-        Local.from_local_datetime(&t).earliest().map_or_else(|| t.and_utc().timestamp(), |d| d.timestamp())
+        Local
+            .from_local_datetime(&t)
+            .earliest()
+            .map_or_else(|| t.and_utc().timestamp(), |d| d.timestamp())
     }
     fn to_local(&self, unix: i64) -> NaiveDateTime {
-        Local.timestamp_opt(unix, 0).single().map_or_else(|| DateTime::from_timestamp(unix, 0).unwrap_or_default().naive_utc(), |d| d.naive_local())
+        Local.timestamp_opt(unix, 0).single().map_or_else(
+            || {
+                DateTime::from_timestamp(unix, 0)
+                    .unwrap_or_default()
+                    .naive_utc()
+            },
+            |d| d.naive_local(),
+        )
     }
 }
 
@@ -27,6 +37,8 @@ impl LocalClock for UtcClock {
         t.and_utc().timestamp()
     }
     fn to_local(&self, unix: i64) -> NaiveDateTime {
-        DateTime::from_timestamp(unix, 0).unwrap_or_default().naive_utc()
+        DateTime::from_timestamp(unix, 0)
+            .unwrap_or_default()
+            .naive_utc()
     }
 }

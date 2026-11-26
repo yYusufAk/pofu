@@ -16,7 +16,7 @@ use crate::engine::daymap::awake_len;
 use crate::engine::scheduler::SchedulerCore;
 use crate::engine::snooze::current_wake;
 
-pub use popup::{PopupPayload, current_popup, show_task};
+pub use popup::{PopupPayload, current_popup, show_item, show_task};
 pub use scheduler_loop::{candidates, spawn_scheduler};
 pub use tray::build_tray;
 pub use windows::{close_popup, open_main};
@@ -30,6 +30,7 @@ pub struct AppState {
 pub const EV_TASKS_CHANGED: &str = "tasks:changed";
 pub const EV_POPUP_SHOW: &str = "popup:show";
 pub const EV_QUICKADD_FOCUS: &str = "quickadd:focus";
+pub const EV_REMINDERS_CHANGED: &str = "reminders:changed";
 
 pub fn now_unix() -> i64 {
     Utc::now().timestamp()
@@ -40,7 +41,10 @@ pub fn now_local() -> NaiveDateTime {
 }
 
 pub fn local_to_unix(t: NaiveDateTime) -> i64 {
-    Local.from_local_datetime(&t).earliest().map_or_else(|| t.and_utc().timestamp(), |d| d.timestamp())
+    Local
+        .from_local_datetime(&t)
+        .earliest()
+        .map_or_else(|| t.and_utc().timestamp(), |d| d.timestamp())
 }
 
 /// Uyanık günün başlangıcı (son kalkış). Profil yoksa yerel gece yarısı.
@@ -61,7 +65,10 @@ pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+pub fn emit_reminders_changed(app: &AppHandle) {
+    let _ = app.emit(EV_REMINDERS_CHANGED, ());
+}
+
 pub fn emit_tasks_changed(app: &AppHandle) {
     let _ = app.emit(EV_TASKS_CHANGED, ());
 }
-
