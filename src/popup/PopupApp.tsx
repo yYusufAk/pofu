@@ -24,7 +24,10 @@ export default function PopupApp() {
       setTask(t);
     };
     const un = onPopupShow((p) => show(p.task));
-    void popupCurrent().then((p) => p && show(p.task));
+    // İçerik alınamazsa (görev silindi vb.) görünmez pencere ekranda kalmasın.
+    void popupCurrent()
+      .then((p) => (p ? show(p.task) : undefined))
+      .catch(() => void popupClose());
     return () => void un.then((f) => f());
   }, []);
 

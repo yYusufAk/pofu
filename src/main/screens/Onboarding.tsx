@@ -55,24 +55,33 @@ export default function Onboarding() {
   const [answers, setAnswers] = useState<(number | null)[]>([null, null, null, null, null]);
   const [intensity, setIntensity] = useState<Intensity>("insistent");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const total = 4 + QUESTIONS.length;
   const qIndex = step - 3;
   const isQuestion = qIndex >= 0 && qIndex < QUESTIONS.length;
   const isLast = step === total - 1;
-  const canNext = !isQuestion || answers[qIndex] !== null;
+  const sameTimes = step === 2 && toMin(wake) === toMin(sleep);
+  const canNext = (!isQuestion || answers[qIndex] !== null) && !sameTimes;
 
   async function finish() {
     setSaving(true);
-    const profile = await profileSave({
-      wakeMin: toMin(wake),
-      sleepMin: toMin(sleep),
-      rmeqAnswers: answers.map((a) => a ?? 0) as [number, number, number, number, number],
-    });
-    await settingsSave({ intensity, soundEnabled: true, quietUntil: null });
-    await autostartEnable().catch(() => undefined);
-    setProfile(profile);
-    await refresh();
+    setError(null);
+    try {
+      const profile = await profileSave({
+        wakeMin: toMin(wake),
+        sleepMin: toMin(sleep),
+        rmeqAnswers: answers.map((a) => a ?? 0) as [number, number, number, number, number],
+      });
+      await settingsSave({ intensity, soundEnabled: true, quietUntil: null });
+      await autostartEnable().catch(() => undefined);
+      setProfile(profile);
+      await refresh();
+    } catch {
+      setError(t("onboarding.saveError"));
+    } finally {
+      setSaving(false);
+    }
   }
 
   function next() {
@@ -101,6 +110,11 @@ export default function Onboarding() {
       <>
         <h1 className="text-[28px] font-extrabold">{t("onboarding.sleep")}</h1>
         <TimeField value={sleep} onChange={setSleep} label={t("onboarding.sleep")} />
+        {sameTimes && (
+          <p role="alert" className="mt-3 text-sm text-accent-strong">
+            {t("onboarding.sameTimes")}
+          </p>
+        )}
       </>
     );
   } else if (isQuestion) {
@@ -160,6 +174,11 @@ export default function Onboarding() {
             {body}
           </motion.div>
         </AnimatePresence>
+        {error && (
+          <p role="alert" className="mt-6 text-sm text-accent-strong">
+            {error}
+          </p>
+        )}
         <div className="mt-10 flex items-center justify-between">
           {step > 0 ? (
             <button type="button" onClick={() => setStep(step - 1)} className="rounded-full px-4 py-2 text-muted hover:text-ink">

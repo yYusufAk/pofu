@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../shared/types";
+import { enterStartsTask } from "./keys";
 import type { Mode } from "./PopupApp";
 
 interface Props {
@@ -24,7 +25,7 @@ export default function TaskPopup({ task, mode, children, onStarted, onDone, onS
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onEscape();
-      if (e.key === "Enter" && mode === "task") onStarted();
+      if (mode === "task" && enterStartsTask(e.key, e.target)) onStarted();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);

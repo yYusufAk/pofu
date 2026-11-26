@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { devTriggerNow } from "../../shared/api";
+import { awakeDayEnd } from "../../shared/due";
 import { greetingKey } from "../../shared/format";
 import type { Task } from "../../shared/types";
 import DayStrip from "../components/DayStrip";
@@ -9,12 +10,6 @@ import Icon from "../components/Icon";
 import QuickAdd from "../components/QuickAdd";
 import TaskItem from "../components/TaskItem";
 import { useApp } from "../store";
-
-function endOfToday(sleepMin: number): number {
-  const d = new Date();
-  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (sleepMin < 720 ? 1 : 0), Math.floor(sleepMin / 60), sleepMin % 60);
-  return end.getTime() / 1000;
-}
 
 function Section({ title, tasks }: { title: string; tasks: Task[] }) {
   if (tasks.length === 0) return null;
@@ -36,8 +31,9 @@ export default function Today() {
   const { t } = useTranslation();
   const { tasks, daymap, profile } = useApp();
   const [showDone, setShowDone] = useState(false);
+  const wakeMin = profile?.wakeMin ?? 7 * 60;
   const sleepMin = profile?.sleepMin ?? 23 * 60;
-  const eod = endOfToday(sleepMin);
+  const eod = awakeDayEnd(new Date(), wakeMin, sleepMin);
 
   const open = tasks.filter((x) => x.status === "open");
   const done = tasks.filter((x) => x.status === "done");
@@ -61,7 +57,7 @@ export default function Today() {
       </header>
 
       {daymap && <DayStrip map={daymap} />}
-      <QuickAdd sleepMin={sleepMin} />
+      <QuickAdd wakeMin={wakeMin} sleepMin={sleepMin} />
 
       {open.length === 0 && done.length === 0 && <p className="mt-12 text-center text-muted">{t("today.empty")}</p>}
 

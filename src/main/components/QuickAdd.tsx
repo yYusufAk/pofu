@@ -8,7 +8,7 @@ import DifficultyDot from "./DifficultyDot";
 const difficulties: Difficulty[] = ["easy", "medium", "hard"];
 const chips: DueChip[] = ["today", "tomorrow", "thisWeek", "pick"];
 
-export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
+export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleepMin: number }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const datePicker = useRef<HTMLInputElement>(null);
@@ -25,7 +25,7 @@ export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
 
   async function submit() {
     if (!title.trim()) return;
-    const dueAt = chip ? dueFromChip(chip, new Date(), sleepMin, picked) : null;
+    const dueAt = chip ? dueFromChip(chip, new Date(), wakeMin, sleepMin, picked) : null;
     await taskCreate({ title, difficulty, dueAt });
     setTitle("");
     setChip(null);
