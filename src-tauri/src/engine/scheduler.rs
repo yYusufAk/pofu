@@ -31,8 +31,12 @@ struct Pending {
 pub struct SchedulerCore {
     pending: Option<Pending>,
     showing: Option<String>,
+    showing_since: Option<i64>,
     last_closed: Option<i64>,
 }
+
+/// Pop-up penceresi bu kadar süre yoksa "gösteriliyor" durumu bırakılır (pencere oluşturulamadı / kapatıldı).
+const STALE_SHOWING_SECS: i64 = 30;
 
 impl SchedulerCore {
     pub fn is_showing(&self) -> bool {
@@ -49,15 +53,26 @@ impl SchedulerCore {
 
     pub fn on_closed(&mut self, now_unix: i64) {
         self.showing = None;
+        self.showing_since = None;
         self.pending = None;
         self.last_closed = Some(now_unix);
     }
 
     /// Geliştirici tetikleyicisi: kuralları atlayıp hemen göster.
-    pub fn force(&mut self, task_id: String) -> ShowRequest {
+    pub fn force(&mut self, task_id: String, now_unix: i64) -> ShowRequest {
         self.pending = None;
         self.showing = Some(task_id.clone());
+        self.showing_since = Some(now_unix);
         ShowRequest { task_id }
+    }
+
+    /// Gözcü: pop-up "gösteriliyor" sayılırken penceresi yoksa ve en az 30 sn geçtiyse durumu kapatır.
+    pub fn release_if_stale(&mut self, now_unix: i64, window_alive: bool) -> bool {
+        let stale = !window_alive && self.showing_since.is_some_and(|s| now_unix - s >= STALE_SHOWING_SECS);
+        if stale {
+            self.on_closed(now_unix);
+        }
+        stale
     }
 
     pub fn tick(&mut self, ctx: &TickCtx, cands: &[Candidate], s: &Signals) -> Option<ShowRequest> {
@@ -88,6 +103,7 @@ impl SchedulerCore {
             Delivery::ShowNow => {
                 let p = self.pending.take()?;
                 self.showing = Some(p.task_id.clone());
+                self.showing_since = Some(ctx.now_unix);
                 Some(ShowRequest { task_id: p.task_id })
             }
             Delivery::Wait | Delivery::Hold | Delivery::Away => None,
@@ -195,9 +211,21 @@ mod tests {
     }
 
     #[test]
+    fn stale_showing_released_only_when_window_missing_long_enough() {
+        let mut core = SchedulerCore::default();
+        assert!(core.tick(&ctx(T, Window::Dip), &[cand("a")], &SHOW).is_some());
+        assert!(!core.release_if_stale(T + 10, false));
+        assert!(!core.release_if_stale(T + 600, true));
+        assert!(core.is_showing());
+        assert!(core.release_if_stale(T + 31, false));
+        assert!(!core.is_showing());
+        assert!(core.tick(&ctx(T + 31 + 26 * 60, Window::Dip), &[cand("a")], &SHOW).is_some());
+    }
+
+    #[test]
     fn force_shows_immediately_and_close_resets() {
         let mut core = SchedulerCore::default();
-        assert_eq!(core.force("x".into()), ShowRequest { task_id: "x".into() });
+        assert_eq!(core.force("x".into(), T), ShowRequest { task_id: "x".into() });
         assert!(core.is_showing());
         core.on_closed(T);
         assert!(!core.is_showing());

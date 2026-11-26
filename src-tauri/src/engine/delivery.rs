@@ -6,6 +6,8 @@ pub enum SystemMode {
     Fullscreen,
     Presentation,
     QuietHours,
+    /// Ekran kilitli veya kullanıcı değiştirilmiş: kimse göremez.
+    Locked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +31,9 @@ const SHORT_IDLE_SECS: u64 = 20;
 const MAX_WAIT_SECS: u64 = 600;
 
 pub fn decide(s: &Signals, waited_secs: u64) -> Delivery {
+    if s.mode == SystemMode::Locked {
+        return Delivery::Away;
+    }
     if s.mode != SystemMode::Normal {
         return Delivery::Hold;
     }
@@ -79,6 +84,12 @@ mod tests {
     fn waits_while_typing() {
         assert_eq!(decide(&sig(1, Some(120), SystemMode::Normal), 60), Delivery::Wait);
         assert_eq!(decide(&sig(19, Some(16), SystemMode::Normal), 599), Delivery::Wait);
+    }
+
+    #[test]
+    fn locked_screen_is_away() {
+        assert_eq!(decide(&sig(25, Some(1), SystemMode::Locked), 0), Delivery::Away);
+        assert_eq!(decide(&sig(0, None, SystemMode::Locked), 9999), Delivery::Away);
     }
 
     #[test]

@@ -74,7 +74,19 @@ pub fn emit_tasks_changed(app: &AppHandle) {
     let _ = app.emit(EV_TASKS_CHANGED, ());
 }
 
-pub fn open_main(app: &AppHandle) {
+/// Ana pencereyi açar (yoksa yeniden oluşturur). Windows'ta pencere oluşturmak olay işleyicilerinde/senkron
+/// komutlarda kilitlenebildiği için iş her zaman async görevde yapılır.
+pub fn open_main(app: &AppHandle, focus_quick_add: bool) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        open_main_now(&app);
+        if focus_quick_add {
+            let _ = app.emit(EV_QUICKADD_FOCUS, ());
+        }
+    });
+}
+
+fn open_main_now(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -84,9 +96,10 @@ pub fn open_main(app: &AppHandle) {
     let cfg = app.config().app.windows.iter().find(|w| w.label == "main").cloned();
     if let Some(cfg) = cfg
         && let Ok(builder) = tauri::WebviewWindowBuilder::from_config(app, &cfg)
-            && let Ok(w) = builder.build() {
-                let _ = w.set_focus();
-            }
+        && let Ok(w) = builder.build()
+    {
+        let _ = w.set_focus();
+    }
 }
 
 /// Pop-up penceresini döndürür; kapatılmışsa yapılandırmadan yeniden oluşturur.
@@ -118,11 +131,12 @@ fn set_popup_visible(w: &tauri::WebviewWindow, visible: bool) {
 }
 
 /// Pop-up'ı odak çalmadan gösterir.
-pub fn show_popup_no_activate(app: &AppHandle) {
-    let Some(w) = popup_window(app) else { return };
+pub fn show_popup_no_activate(app: &AppHandle) -> bool {
+    let Some(w) = popup_window(app) else { return false };
     let _ = w.center();
     set_popup_visible(&w, true);
     let _ = w.set_always_on_top(true);
+    true
 }
 
 /// Pop-up'ı kapatır ve webview'ını yok eder: hiç pencere kalmayınca WebView2 süreçleri de kapanır (boşta bellek ~0).
@@ -143,7 +157,9 @@ pub fn show_task(app: &AppHandle, task_id: &str) -> AppResult<()> {
         PopupPayload { nudge_id, task }
     };
     *lock(&state.current_nudge) = Some(payload.nudge_id.clone());
-    show_popup_no_activate(app);
+    if !show_popup_no_activate(app) {
+        return Err(AppError::Other("popup window could not be created".into()));
+    }
     app.emit_to("popup", EV_POPUP_SHOW, payload).map_err(|e| AppError::Other(e.to_string()))?;
     Ok(())
 }
@@ -183,8 +199,10 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         quiet_until: settings.quiet_until,
     };
     let snap = signals.snapshot();
+    let popup_alive = app.get_webview_window("popup").is_some();
     let (req, pending) = {
         let mut core = lock(&state.core);
+        core.release_if_stale(ctx.now_unix, popup_alive);
         let req = core.tick(&ctx, &cands, &snap);
         (req, core.is_pending())
     };
@@ -233,11 +251,8 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.on_menu_event(|app, event| match event.id.as_ref() {
-        "quick_add" => {
-            open_main(app);
-            let _ = app.emit(EV_QUICKADD_FOCUS, ());
-        }
-        "today" => open_main(app),
+        "quick_add" => open_main(app, true),
+        "today" => open_main(app, false),
         "quiet_hour" => set_quiet_until(app, now_unix() + 3600),
         "stop_today" => {
             let bed = {
@@ -252,7 +267,7 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     })
     .on_tray_icon_event(|tray, event| {
         if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-            open_main(tray.app_handle());
+            open_main(tray.app_handle(), false);
         }
     })
     .build(app)?;

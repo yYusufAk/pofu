@@ -30,7 +30,8 @@ mod win {
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows::Win32::UI::Shell::{
-        QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
+        QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN,
+        SHQueryUserNotificationState,
     };
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
@@ -59,6 +60,7 @@ mod win {
             Ok(s) if s == QUNS_BUSY || s == QUNS_RUNNING_D3D_FULL_SCREEN => SystemMode::Fullscreen,
             Ok(s) if s == QUNS_PRESENTATION_MODE => SystemMode::Presentation,
             Ok(s) if s == QUNS_QUIET_TIME => SystemMode::QuietHours,
+            Ok(s) if s == QUNS_NOT_PRESENT => SystemMode::Locked,
             _ => SystemMode::Normal,
         }
     }

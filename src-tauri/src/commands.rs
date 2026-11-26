@@ -226,6 +226,6 @@ pub async fn dev_trigger_now(app: AppHandle, state: State<'_, AppState>) -> AppR
         pick_task(&cands, window, now_unix(), settings.intensity).or_else(|| cands.first().map(|c| c.task.id.clone()))
     };
     let Some(id) = id else { return Err(AppError::NotFound("open task".into())) };
-    lock(&state.core).force(id.clone());
+    lock(&state.core).force(id.clone(), now_unix());
     show_task(&app, &id)
 }

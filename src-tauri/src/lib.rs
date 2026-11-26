@@ -8,25 +8,25 @@ pub mod runtime;
 
 use std::sync::Mutex;
 
-use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::engine::scheduler::SchedulerCore;
-use crate::runtime::{AppState, EV_QUICKADD_FOCUS, open_main};
+use crate::runtime::{AppState, open_main};
 
 const QUICK_ADD_SHORTCUT: &str = "ctrl+alt+space";
+const AUTOSTART_ARG: &str = "--autostart";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_main(app)))
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_main(app, false)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_ARG])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        open_main(app);
-                        let _ = app.emit(EV_QUICKADD_FOCUS, ());
+                        open_main(app, true);
                     }
                 })
                 .build(),
@@ -38,6 +38,10 @@ pub fn run() {
             runtime::build_tray(app)?;
             let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
             runtime::spawn_scheduler(app.handle().clone());
+            // Windows açılışında (otomatik başlatma) sadece tray'de sessizce başla; elle açılışta ana pencereyi göster.
+            if !std::env::args().any(|a| a == AUTOSTART_ARG) {
+                open_main(app.handle(), false);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
