@@ -131,7 +131,7 @@ export default function SettingsScreen() {
   const themes: [Theme, string][] = (["system", "light", "dark"] as Theme[]).map((th) => [th, t(`settings.feel.themes.${th}`)]);
 
   return (
-    <div className="mx-auto max-w-[680px] px-8 pb-16 pt-12">
+    <div className="mx-auto max-w-[680px] px-8 pb-16 pt-8">
       <header className="flex items-end justify-between">
         <div>
           <h1 className="text-[30px] font-extrabold leading-tight">{t("settings.title")}</h1>

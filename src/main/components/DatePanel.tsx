@@ -29,12 +29,28 @@ export default function DatePanel({ initial, onPick, onClose }: { initial?: Date
     else setError(t(`datePanel.${result.error}`));
   }
 
-  function field(value: string, set: (v: string) => void, max: number, next?: React.RefObject<HTMLInputElement | null>) {
-    return (e: React.ChangeEvent<HTMLInputElement>) => {
-      const v = e.target.value.replace(/\D/g, "").slice(0, max);
-      set(v);
-      setError(null);
-      if (next && v.length === max && value.length < max) next.current?.focus();
+  /**
+   * Sayı kutusu: iki hane dolunca ya da ilk rakam tek başına anlamlıysa (gün 4–9, ay 2–9) sonraki kutuya geçer.
+   * Nokta, eğik çizgi, tire ve boşluk da sonraki kutuya geçirir.
+   */
+  function field(value: string, set: (v: string) => void, max: number, maxFirstDigit: number, next?: React.RefObject<HTMLInputElement | null>) {
+    return {
+      value,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        const v = e.target.value.replace(/\D/g, "").slice(0, max);
+        set(v);
+        setError(null);
+        const done = v.length === max || (v.length === 1 && Number(v) > maxFirstDigit);
+        if (next && done && v.length > value.length) next.current?.focus();
+      },
+      // Odaklanınca içerik seçilir: yeniden açınca yazılan, eski değerin sonuna eklenmez, yerine geçer.
+      onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.target.select(),
+      onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (next && [".", "/", "-", " "].includes(e.key)) {
+          e.preventDefault();
+          next.current?.focus();
+        }
+      },
     };
   }
 
@@ -59,21 +75,21 @@ export default function DatePanel({ initial, onPick, onClose }: { initial?: Date
       <div className="mx-2 mb-2 mt-1 flex flex-wrap items-end gap-3 rounded-2xl border border-line px-4 py-3" onKeyDown={keys}>
         <label className="flex flex-col gap-1 text-xs text-muted">
           {t("datePanel.day")}
-          <input autoFocus inputMode="numeric" value={day} onChange={field(day, setDay, 2, monthRef)} placeholder={String(now.getDate())} className={`${box} w-14`} />
+          <input autoFocus inputMode="numeric" {...field(day, setDay, 2, 3, monthRef)} placeholder={String(now.getDate())} className={`${box} w-14`} />
         </label>
         <span className="pb-2.5 text-lg text-muted" aria-hidden="true">
           .
         </span>
         <label className="flex flex-col gap-1 text-xs text-muted">
           {t("datePanel.month")}
-          <input ref={monthRef} inputMode="numeric" value={month} onChange={field(month, setMonth, 2, yearRef)} placeholder={String(now.getMonth() + 1)} className={`${box} w-14`} />
+          <input ref={monthRef} inputMode="numeric" {...field(month, setMonth, 2, 1, yearRef)} placeholder={String(now.getMonth() + 1)} className={`${box} w-14`} />
         </label>
         <span className="pb-2.5 text-lg text-muted" aria-hidden="true">
           .
         </span>
         <label className="flex flex-col gap-1 text-xs text-muted">
           {t("datePanel.year")}
-          <input ref={yearRef} inputMode="numeric" value={year} onChange={field(year, setYear, 4)} placeholder={String(now.getFullYear())} className={`${box} w-20`} />
+          <input ref={yearRef} inputMode="numeric" {...field(year, setYear, 4, 9)} placeholder={String(now.getFullYear())} className={`${box} w-20`} />
         </label>
         <div className="ml-auto flex flex-col items-end gap-1.5">
           <p className={`text-sm ${error ? "text-danger" : "text-muted"}`} role={error ? "alert" : undefined} aria-live="polite">
