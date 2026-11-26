@@ -1,5 +1,6 @@
 pub mod cards;
 pub mod profile;
+pub mod progress;
 pub mod reminders;
 pub mod tasks;
 
