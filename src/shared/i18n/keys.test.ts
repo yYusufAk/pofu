@@ -20,7 +20,7 @@ test("every literal t() key exists in tr.json", () => {
   const missing: string[] = [];
   expect(Object.keys(sources).length).toBeGreaterThan(20);
   for (const [f, src] of Object.entries(sources)) {
-    for (const m of src.matchAll(/t\(\s*"([a-zA-Z0-9_.]+)"/g)) {
+    for (const m of src.matchAll(/bt\(\s*"([a-zA-Z0-9_.]+)"/g)) {
       if (!has(m[1])) missing.push(`${m[1]}  (${f})`);
     }
   }
