@@ -1,5 +1,5 @@
 // Tarayıcıda (Tauri olmadan) arayüzü geliştirmek ve ekran görüntüsü almak için bellek içi sahte arka uç.
-import type { DayMap, DayProfile, NewTask, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
+import type { DayMap, DayProfile, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
 
 type Listener = (payload: unknown) => void;
 
@@ -7,6 +7,7 @@ const listeners = new Map<string, Set<Listener>>();
 const now = () => Math.floor(Date.now() / 1000);
 
 let tasks: Task[] = [];
+let reminders: Reminder[] = [];
 let profile: DayProfile | null = null;
 let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null };
 
@@ -115,8 +116,49 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   popup_current: () => null,
   dev_trigger_now: () => {
     const t = tasks.find((x) => x.status === "open");
-    if (t) emit("popup:show", { nudgeId: "fake", task: t });
+    if (t) emit("popup:show", { nudgeId: "fake", item: { kind: "task", task: t } });
   },
+  reminders_list: () => reminders,
+  reminder_create: (a) => {
+    const i = a.input as NewReminder;
+    if (!i.title.trim()) throw new Error("geçersiz: title");
+    const t = now();
+    const r: Reminder = {
+      id: crypto.randomUUID(),
+      title: i.title.trim(),
+      rule: i.rule,
+      flexMin: i.flexMin,
+      paused: false,
+      nextFireAt: i.rule.type === "goal" ? null : t + 3600,
+      snoozedUntil: null,
+      skippedDay: null,
+      createdAt: t,
+      updatedAt: t,
+    };
+    reminders = [...reminders, r];
+    emit("reminders:changed");
+    return r;
+  },
+  reminder_update: (a) => {
+    const r = reminders.find((x) => x.id === a.id);
+    if (!r) throw new Error("bulunamadı");
+    Object.assign(r, a.patch, { updatedAt: now() });
+    emit("reminders:changed");
+    return r;
+  },
+  reminder_set_paused: (a) => {
+    const r = reminders.find((x) => x.id === a.id);
+    if (!r) throw new Error("bulunamadı");
+    r.paused = a.paused as boolean;
+    emit("reminders:changed");
+    return r;
+  },
+  reminder_delete: (a) => {
+    reminders = reminders.filter((x) => x.id !== a.id);
+    emit("reminders:changed");
+  },
+  reminder_preview: (a) => ((a.rule as { type: string }).type === "goal" ? [] : [now() + 3600, now() + 7200, now() + 86400]),
+  popup_reminder_action: () => undefined,
 };
 
 export const fakeBackend = {

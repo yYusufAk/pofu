@@ -2,11 +2,12 @@ import { useEffect } from "react";
 import { onTasksChanged } from "../shared/api";
 import Nav from "./components/Nav";
 import Onboarding from "./screens/Onboarding";
+import Reminders from "./screens/Reminders";
 import Today from "./screens/Today";
 import { useApp } from "./store";
 
 export default function App() {
-  const { loaded, profile, refresh } = useApp();
+  const { loaded, profile, refresh, screen } = useApp();
 
   useEffect(() => {
     void refresh();
@@ -25,7 +26,7 @@ export default function App() {
     <div className="flex h-screen">
       <Nav />
       <main className="flex-1 overflow-y-auto">
-        <Today />
+        {screen === "reminders" ? <Reminders /> : <Today />}
       </main>
     </div>
   );

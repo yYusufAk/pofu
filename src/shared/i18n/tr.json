@@ -1,9 +1,24 @@
 {
-  "nav": { "today": "Bugün", "memory": "Ezber", "reminders": "Hatırlatıcılar", "progress": "İlerleme", "settings": "Ayarlar", "soon": "Yakında geliyor" },
+  "nav": {
+    "today": "Bugün",
+    "memory": "Ezber",
+    "reminders": "Hatırlatıcılar",
+    "progress": "İlerleme",
+    "settings": "Ayarlar",
+    "soon": "Yakında geliyor"
+  },
   "today": {
-    "greeting": { "morning": "Günaydın", "afternoon": "İyi günler", "evening": "İyi akşamlar" },
+    "greeting": {
+      "morning": "Günaydın",
+      "afternoon": "İyi günler",
+      "evening": "İyi akşamlar"
+    },
     "addPlaceholder": "Ne yapman gerekiyor?",
-    "sections": { "today": "Bugün", "soon": "Yakında", "someday": "Ne zaman olursa" },
+    "sections": {
+      "today": "Bugün",
+      "soon": "Yakında",
+      "someday": "Ne zaman olursa"
+    },
     "doneCount": "{{count}} iş bitti",
     "empty": "Liste boş. Aklındaki ilk şeyi yaz, gerisini ben hatırlatırım.",
     "overdue": "Gecikti",
@@ -11,8 +26,17 @@
     "delete": "Sil",
     "devTrigger": "Şimdi tetikle"
   },
-  "difficulty": { "easy": "Kolay", "medium": "Orta", "hard": "Zor" },
-  "due": { "today": "Bugün", "tomorrow": "Yarın", "thisWeek": "Bu hafta", "pick": "Tarih" },
+  "difficulty": {
+    "easy": "Kolay",
+    "medium": "Orta",
+    "hard": "Zor"
+  },
+  "due": {
+    "today": "Bugün",
+    "tomorrow": "Yarın",
+    "thisWeek": "Bu hafta",
+    "pick": "Tarih"
+  },
   "window": {
     "warmUp": "Isınma vakti",
     "peak": "Zirve saatin ☀",
@@ -66,51 +90,196 @@
       "q1": {
         "text": "Tamamen özgür olsan, kaçta kalkmak isterdin?",
         "options": [
-          { "label": "05:00 – 06:30", "points": 5 },
-          { "label": "06:30 – 07:45", "points": 4 },
-          { "label": "07:45 – 09:45", "points": 3 },
-          { "label": "09:45 – 11:00", "points": 2 },
-          { "label": "11:00 – 12:00", "points": 1 }
+          {
+            "label": "05:00 – 06:30",
+            "points": 5
+          },
+          {
+            "label": "06:30 – 07:45",
+            "points": 4
+          },
+          {
+            "label": "07:45 – 09:45",
+            "points": 3
+          },
+          {
+            "label": "09:45 – 11:00",
+            "points": 2
+          },
+          {
+            "label": "11:00 – 12:00",
+            "points": 1
+          }
         ]
       },
       "q2": {
         "text": "Kalktıktan sonraki ilk yarım saatte kendini nasıl hissedersin?",
         "options": [
-          { "label": "Çok yorgun", "points": 1 },
-          { "label": "Biraz yorgun", "points": 2 },
-          { "label": "Oldukça dinç", "points": 3 },
-          { "label": "Çok dinç", "points": 4 }
+          {
+            "label": "Çok yorgun",
+            "points": 1
+          },
+          {
+            "label": "Biraz yorgun",
+            "points": 2
+          },
+          {
+            "label": "Oldukça dinç",
+            "points": 3
+          },
+          {
+            "label": "Çok dinç",
+            "points": 4
+          }
         ]
       },
       "q3": {
         "text": "Tamamen özgür olsan, akşam kaçta yatmak isterdin?",
         "options": [
-          { "label": "20:00 – 21:00", "points": 5 },
-          { "label": "21:00 – 22:15", "points": 4 },
-          { "label": "22:15 – 00:30", "points": 3 },
-          { "label": "00:30 – 01:45", "points": 2 },
-          { "label": "01:45 – 03:00", "points": 1 }
+          {
+            "label": "20:00 – 21:00",
+            "points": 5
+          },
+          {
+            "label": "21:00 – 22:15",
+            "points": 4
+          },
+          {
+            "label": "22:15 – 00:30",
+            "points": 3
+          },
+          {
+            "label": "00:30 – 01:45",
+            "points": 2
+          },
+          {
+            "label": "01:45 – 03:00",
+            "points": 1
+          }
         ]
       },
       "q4": {
         "text": "Günün hangi saatlerinde kendini en iyi hissedersin?",
         "options": [
-          { "label": "05:00 – 08:00", "points": 5 },
-          { "label": "08:00 – 10:00", "points": 4 },
-          { "label": "10:00 – 17:00", "points": 3 },
-          { "label": "17:00 – 22:00", "points": 2 },
-          { "label": "22:00 – 05:00", "points": 1 }
+          {
+            "label": "05:00 – 08:00",
+            "points": 5
+          },
+          {
+            "label": "08:00 – 10:00",
+            "points": 4
+          },
+          {
+            "label": "10:00 – 17:00",
+            "points": 3
+          },
+          {
+            "label": "17:00 – 22:00",
+            "points": 2
+          },
+          {
+            "label": "22:00 – 05:00",
+            "points": 1
+          }
         ]
       },
       "q5": {
         "text": "Kendini nasıl tanımlarsın?",
         "options": [
-          { "label": "Kesinlikle sabah insanı", "points": 6 },
-          { "label": "Daha çok sabahçı", "points": 4 },
-          { "label": "Daha çok akşamcı", "points": 2 },
-          { "label": "Kesinlikle gece kuşu", "points": 0 }
+          {
+            "label": "Kesinlikle sabah insanı",
+            "points": 6
+          },
+          {
+            "label": "Daha çok sabahçı",
+            "points": 4
+          },
+          {
+            "label": "Daha çok akşamcı",
+            "points": 2
+          },
+          {
+            "label": "Kesinlikle gece kuşu",
+            "points": 0
+          }
         ]
       }
     }
+  },
+  "reminders": {
+    "title": "Hatırlatıcılar",
+    "subtitle": "Kendine düzenli hatırlatıcılar kur; zamanı gelince ben söylerim.",
+    "new": "Yeni hatırlatıcı",
+    "empty": "Su içmek, ilaç, esneme molası… İlk hatırlatıcını kur.",
+    "next": "Sonraki: {{when}}",
+    "paused": "Duraklatıldı",
+    "pause": "Duraklat",
+    "resume": "Devam ettir",
+    "delete": "Sil",
+    "goalHint": "Günü ve saati ben seçerim; tutmazsa kalan günlere yayarım.",
+    "builder": {
+      "titlePlaceholder": "ör. Su iç, İlaç al, Esneme molası",
+      "titleLabel": "Ne hatırlatayım?",
+      "kinds": {
+        "interval": "Aralıkla",
+        "weekly": "Belirli saatlerde",
+        "monthly": "Aylık / yıllık",
+        "goal": "Haftada N kez"
+      },
+      "every": "Her",
+      "minutes": "dakikada",
+      "hours": "saatte",
+      "everySuffix": "bir",
+      "between": "arası",
+      "and": "ile",
+      "allDay": "Gün boyu",
+      "days": {
+        "all": "Her gün",
+        "weekdays": "Hafta içi",
+        "weekend": "Hafta sonu"
+      },
+      "dayShort": [
+        "Pzt",
+        "Sal",
+        "Çar",
+        "Per",
+        "Cum",
+        "Cmt",
+        "Paz"
+      ],
+      "addTime": "Saat ekle",
+      "removeTime": "Saati kaldır",
+      "monthlyKinds": {
+        "day": "Ayın belirli günü",
+        "last": "Ayın son günü",
+        "nth": "Ayın belirli haftası",
+        "yearly": "Her yıl"
+      },
+      "dayOfMonth": "Ayın kaçı?",
+      "nth": [
+        "1.",
+        "2.",
+        "3.",
+        "4.",
+        "Son"
+      ],
+      "at": "Saat",
+      "perWeek": "Haftada",
+      "times": "kez",
+      "flex": "Uygun anı kolla",
+      "flexHint": "Yazı yazarken araya girmem; en fazla bu kadar beklerim.",
+      "flexMinutes": "{{n}} dk",
+      "preview": "Sonraki: {{list}}",
+      "save": "Kaydet",
+      "cancel": "Vazgeç",
+      "invalid": "Bu ayarlarla bir zaman bulunamadı; değerleri kontrol et."
+    }
+  },
+  "reminderPopup": {
+    "kicker": "Hatırlatma",
+    "done": "Tamam",
+    "snooze5": "5 dk sonra",
+    "snooze10": "10 dk sonra",
+    "skipToday": "Bugünlük atla"
   }
 }

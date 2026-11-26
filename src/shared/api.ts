@@ -4,8 +4,13 @@ import type {
   NewTask,
   PopupActionKind,
   PopupOutcome,
+  NewReminder,
   PopupPayload,
   ProfileInput,
+  Reminder,
+  ReminderAction,
+  ReminderPatch,
+  Rule,
   Settings,
   SnoozeChoice,
   Task,
@@ -52,8 +57,18 @@ export const popupClose = () => call<void>("popup_close");
 export const popupCurrent = () => call<PopupPayload | null>("popup_current");
 export const devTriggerNow = () => call<void>("dev_trigger_now");
 
+export const remindersList = () => call<Reminder[]>("reminders_list");
+export const reminderCreate = (input: NewReminder) => call<Reminder>("reminder_create", { input });
+export const reminderUpdate = (id: string, patch: ReminderPatch) => call<Reminder>("reminder_update", { id, patch });
+export const reminderSetPaused = (id: string, paused: boolean) => call<Reminder>("reminder_set_paused", { id, paused });
+export const reminderDelete = (id: string) => call<void>("reminder_delete", { id });
+export const reminderPreview = (rule: Rule) => call<number[]>("reminder_preview", { rule });
+export const popupReminderAction = (reminderId: string, action: ReminderAction) =>
+  call<void>("popup_reminder_action", { reminderId, action });
+
 export const onPopupShow = (cb: (p: PopupPayload) => void) => on<PopupPayload>("popup:show", cb);
 export const onTasksChanged = (cb: () => void) => on<null>("tasks:changed", () => cb());
 export const onQuickAddFocus = (cb: () => void) => on<null>("quickadd:focus", () => cb());
+export const onRemindersChanged = (cb: () => void) => on<null>("reminders:changed", () => cb());
 
 export const runningInTauri = isTauri;

@@ -73,9 +73,47 @@ export interface DayMap {
 
 export interface PopupPayload {
   nudgeId: string;
-  task: Task;
+  item: PopupItem;
 }
 
 export interface PopupOutcome {
   offerBreakdown: boolean;
 }
+
+export type Rule =
+  | { type: "interval"; everyMin: number; fromMin: number; toMin: number; days: number }
+  | { type: "weekly"; days: number; times: number[] }
+  | { type: "monthlyDay"; day: number; time: number }
+  | { type: "monthlyLast"; time: number }
+  | { type: "monthlyNthWeekday"; nth: number; weekday: number; time: number }
+  | { type: "yearly"; month: number; day: number; time: number }
+  | { type: "goal"; perWeek: number };
+
+export interface Reminder {
+  id: string;
+  title: string;
+  rule: Rule;
+  flexMin: number | null;
+  paused: boolean;
+  nextFireAt: number | null;
+  snoozedUntil: number | null;
+  skippedDay: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewReminder {
+  title: string;
+  rule: Rule;
+  flexMin: number | null;
+}
+
+export interface ReminderPatch {
+  title?: string;
+  rule?: Rule;
+  flexMin?: number | null;
+}
+
+export type ReminderAction = "done" | "snooze5" | "snooze10" | "skipToday";
+
+export type PopupItem = { kind: "task"; task: Task } | { kind: "reminder"; reminder: Reminder };
