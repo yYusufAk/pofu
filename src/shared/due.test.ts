@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { awakeDayEnd, dueFromChip } from "./due";
+import { awakeDayDate, awakeDayEnd, dueFromChip } from "./due";
 
 const now = new Date(2026, 10, 26, 10, 0); // Perşembe
 const secs = (d: Date) => d.getTime() / 1000;
@@ -43,4 +43,10 @@ test("awakeDayEnd for normal day", () => {
 });
 test("normal sleeper in the small hours: today is the upcoming awake day", () => {
   expect(dueFromChip("today", new Date(2026, 10, 27, 2, 0), W7, 23 * 60)).toBe(secs(new Date(2026, 10, 27, 23, 0)));
+});
+
+test("after midnight but before bedtime, the awake day is still yesterday", () => {
+  // kalkış 08:00, yatış 02:00; saat 01:00 → hâlâ 26 Kasım'ın uyanık günü
+  expect(awakeDayDate(new Date(2026, 10, 27, 1, 0), 480, 120)).toEqual(new Date(2026, 10, 26));
+  expect(awakeDayDate(new Date(2026, 10, 27, 9, 0), 480, 120)).toEqual(new Date(2026, 10, 27));
 });

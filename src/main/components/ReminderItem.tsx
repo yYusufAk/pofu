@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { listItem } from "../../shared/motion";
 import { useTranslation } from "react-i18next";
 import { reminderDelete, reminderSetPaused } from "../../shared/api";
 import { describeRule, formatNext } from "../../shared/rules";
@@ -13,10 +14,9 @@ export default function ReminderItem({ reminder }: { reminder: Reminder }) {
   return (
     <motion.li
       layout
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+      initial={listItem.initial}
+      animate={listItem.animate}
+      exit={listItem.exit}
       className={`group flex items-center gap-4 rounded-2xl px-3 py-3 hover:bg-card ${r.paused ? "opacity-60" : ""}`}
     >
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-soft text-primary" aria-hidden="true">

@@ -32,7 +32,7 @@ export default function Memory() {
   const ready = counts.due + counts.newAvailable;
 
   return (
-    <div className="mx-auto max-w-[720px] px-8 pb-16 pt-12">
+    <div className="mx-auto max-w-[720px] px-8 pb-16 pt-8">
       <header>
         <h1 className="text-[30px] font-extrabold leading-tight">{t("memory.title")}</h1>
         <p className="mt-1 text-muted">{t("memory.subtitle")}</p>

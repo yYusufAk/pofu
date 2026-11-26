@@ -22,7 +22,7 @@ export default function Reminders() {
   }, [refreshReminders]);
 
   return (
-    <div className="mx-auto max-w-[720px] px-8 pb-16 pt-12">
+    <div className="mx-auto max-w-[720px] px-8 pb-16 pt-8">
       <header className="flex items-end justify-between gap-4">
         <div>
           <h1 className="text-[30px] font-extrabold leading-tight">{t("reminders.title")}</h1>

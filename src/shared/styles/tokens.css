@@ -100,3 +100,17 @@ h3,
 ::selection {
   background: color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
+
+/* Saat kutuları: yerel saat seçici penceresi açılmasın; sayıyla yazılır, uygulamanın görünümünde kalır. */
+input[type="time"]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+input[type="time"]::-webkit-datetime-edit-hour-field:focus,
+input[type="time"]::-webkit-datetime-edit-minute-field:focus {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  color: var(--color-ink);
+  border-radius: 6px;
+}

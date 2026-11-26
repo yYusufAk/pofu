@@ -414,5 +414,22 @@
     "Cum",
     "Cmt",
     "Paz"
-  ]
+  ],
+  "datePanel": {
+    "day": "Gün",
+    "month": "Ay",
+    "year": "Yıl (isteğe bağlı)",
+    "hint": "Gün ve ayı yaz, Enter'a bas.",
+    "ok": "Tamam",
+    "cancel": "Vazgeç",
+    "incomplete": "Gün ve ayı sayıyla yaz.",
+    "invalid": "Böyle bir tarih yok.",
+    "past": "Bu tarih geçmişte kaldı."
+  },
+  "titlebar": {
+    "minimize": "Küçült",
+    "maximize": "Büyüt",
+    "restore": "Eski boyutuna getir",
+    "close": "Kapat"
+  }
 }

@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { soft } from "../shared/motion";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +14,7 @@ export default function BreakdownPrompt({ onSave, onStart, onDismiss }: Props) {
   const [step, setStep] = useState("");
 
   return (
-    <motion.div initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
+    <motion.div initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={soft(0.24)}>
       <h1 className="text-[22px] font-extrabold leading-tight">{t("popup.breakdownTitle")}</h1>
       <p className="mt-1 text-[15px] text-muted">{t("popup.breakdownBody")}</p>
       <input

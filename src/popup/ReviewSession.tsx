@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { step } from "../shared/motion";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { reviewAnswer } from "../shared/api";
@@ -115,10 +116,7 @@ export default function ReviewSession({ cards, previews, blurExposure, finished,
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={card.id + String(session.requeued[card.id] ?? 0)}
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ duration: 0.18 }}
+            {...step(14)}
           >
             {exposure ? (
               <div className="flex min-h-[96px] items-center gap-2 rounded-2xl bg-soft px-4 py-4">
@@ -135,7 +133,7 @@ export default function ReviewSession({ cards, previews, blurExposure, finished,
               <motion.div
                 className="grid min-h-[110px] [transform-style:preserve-3d]"
                 animate={{ rotateY: revealed ? 180 : 0 }}
-                transition={{ type: "spring", stiffness: 220, damping: 24 }}
+                transition={{ type: "spring", stiffness: 190, damping: 24 }}
               >
                 <div
                   className="flex max-h-[150px] items-center gap-2 overflow-y-auto rounded-2xl bg-soft px-4 py-3 [backface-visibility:hidden] [grid-area:1/1]"

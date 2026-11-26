@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { soft } from "../../shared/motion";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { reminderPreview } from "../../shared/api";
@@ -180,7 +181,7 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={kind} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }} className="mt-4 space-y-3">
+        <motion.div key={kind} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={soft(0.2)} className="mt-4 space-y-3">
           {kind === "interval" && (
             <>
               <p className="flex flex-wrap items-center gap-2 text-[15px]">

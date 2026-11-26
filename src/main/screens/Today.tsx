@@ -43,7 +43,7 @@ export default function Today() {
   const date = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="mx-auto max-w-[680px] px-8 pb-16 pt-12">
+    <div className="mx-auto max-w-[680px] px-8 pb-28 pt-8">
       <header className="flex items-end justify-between">
         <div className="flex items-center gap-4">
           <div>

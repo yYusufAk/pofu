@@ -1,8 +1,10 @@
+import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { onQuickAddFocus, taskCreate } from "../../shared/api";
 import { type DueChip, dueFromChip } from "../../shared/due";
 import type { Difficulty } from "../../shared/types";
+import DatePanel from "./DatePanel";
 import DifficultyDot from "./DifficultyDot";
 
 const difficulties: Difficulty[] = ["easy", "medium", "hard"];
@@ -11,11 +13,11 @@ const chips: DueChip[] = ["today", "tomorrow", "thisWeek", "pick"];
 export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleepMin: number }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
-  const datePicker = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [chip, setChip] = useState<DueChip | null>(null);
   const [picked, setPicked] = useState<Date | undefined>();
+  const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     input.current?.focus();
@@ -30,6 +32,7 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
     setTitle("");
     setChip(null);
     setPicked(undefined);
+    setPanelOpen(false);
     setDifficulty("medium");
     input.current?.focus();
   }
@@ -41,9 +44,11 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
 
   function pickChip(c: DueChip) {
     if (c === "pick") {
-      datePicker.current?.showPicker();
+      if (panelOpen) input.current?.focus(); // panel kapanırken odak boşa düşmesin
+      setPanelOpen(!panelOpen);
       return;
     }
+    setPanelOpen(false);
     setChip(chip === c ? null : c);
   }
 
@@ -92,6 +97,7 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
               key={c}
               type="button"
               aria-pressed={active}
+              aria-expanded={c === "pick" ? panelOpen : undefined}
               onMouseDown={keepInputFocus}
               onClick={() => pickChip(c)}
               className={`h-8 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
@@ -102,21 +108,26 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
             </button>
           );
         })}
-        <input
-          ref={datePicker}
-          type="date"
-          tabIndex={-1}
-          aria-hidden="true"
-          className="pointer-events-none absolute h-0 w-0 opacity-0"
-          onChange={(e) => {
-            if (!e.target.value) return;
-            const [y, m, d] = e.target.value.split("-").map(Number);
-            setPicked(new Date(y, m - 1, d));
-            setChip("pick");
-            input.current?.focus();
-          }}
-        />
       </div>
+      <AnimatePresence initial={false}>
+        {panelOpen && (
+          <DatePanel
+            initial={picked}
+            wakeMin={wakeMin}
+            sleepMin={sleepMin}
+            onPick={(d) => {
+              setPicked(d);
+              setChip("pick");
+              setPanelOpen(false);
+              input.current?.focus();
+            }}
+            onClose={() => {
+              setPanelOpen(false);
+              input.current?.focus();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </form>
   );
 }
