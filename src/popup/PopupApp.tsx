@@ -5,6 +5,7 @@ import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction
 import type { PopupActionKind, PopupItem, ReminderAction, SnoozeChoice } from "../shared/types";
 import BreakdownPrompt from "./BreakdownPrompt";
 import ReminderPopup from "./ReminderPopup";
+import ReviewSession from "./ReviewSession";
 import SnoozeChips from "./SnoozeChips";
 import TaskPopup from "./TaskPopup";
 
@@ -41,13 +42,13 @@ export default function PopupApp() {
     setItem(null);
   }, []);
 
-  const celebrate = useCallback(() => {
+  const celebrate = useCallback((holdMs = 700) => {
     setMode("celebrating");
     if (confettiCanvas.current) {
       const fire = confetti.create(confettiCanvas.current, { resize: true });
       void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: CONFETTI_COLORS, ticks: 120 });
     }
-    setTimeout(() => leave("fade"), 700);
+    setTimeout(() => leave("fade"), holdMs);
   }, [leave]);
 
   async function act(kind: PopupActionKind, snooze?: SnoozeChoice) {
@@ -95,8 +96,8 @@ export default function PopupApp() {
   }
 
   const exitAnim = exit === "sink" ? { opacity: 0, y: 24 } : { opacity: 0, scale: 0.96 };
-  const key = item ? (item.kind === "task" ? item.task.id + item.task.updatedAt : item.reminder.id + item.reminder.updatedAt) : "";
-  const label = item ? (item.kind === "task" ? item.task.title : item.reminder.title) : "";
+  const key = !item ? "" : item.kind === "task" ? item.task.id + item.task.updatedAt : item.kind === "reminder" ? item.reminder.id + item.reminder.updatedAt : `review-${item.cards[0]?.id}`;
+  const label = !item ? "" : item.kind === "task" ? item.task.title : item.kind === "reminder" ? item.reminder.title : "Tekrar zamanı";
 
   return (
     <div className="grid h-screen w-screen place-items-center">
@@ -114,7 +115,16 @@ export default function PopupApp() {
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
             className="w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
           >
-            {item.kind === "reminder" ? (
+            {item.kind === "review" ? (
+              <ReviewSession
+                cards={item.cards}
+                previews={item.previews}
+                blurExposure={item.blurExposure}
+                finished={mode === "celebrating"}
+                onFinish={() => celebrate(1600)}
+                onQuit={() => leave("sink")}
+              />
+            ) : item.kind === "reminder" ? (
               <ReminderPopup reminder={item.reminder} celebrating={mode === "celebrating"} onAction={(a) => void reminderAct(a)} />
             ) : mode === "breakdown" ? (
               <BreakdownPrompt onSave={(s) => void saveStep(s, false)} onStart={(s) => void saveStep(s, true)} onDismiss={() => leave("sink")} />
