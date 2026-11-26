@@ -33,6 +33,7 @@
 }
 
 html {
+  color-scheme: light dark;
   font-family: var(--font-sans);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;

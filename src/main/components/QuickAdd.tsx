@@ -49,7 +49,7 @@ export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
 
   return (
     <form
-      className="mt-8 rounded-[var(--radius-card)] bg-card p-2 shadow-[var(--shadow-soft)]"
+      className="mt-8 rounded-[var(--radius-card)] bg-card p-2 shadow-[var(--shadow-soft)] ring-accent/50 focus-within:ring-2"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
