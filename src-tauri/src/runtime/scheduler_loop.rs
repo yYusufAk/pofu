@@ -31,17 +31,31 @@ pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Cand
     let since = day_start_unix(p);
     tasks::list_open(db)?
         .into_iter()
-        .map(|task| Ok(Candidate { shown_today: profile::nudges_shown_since(db, &task.id, since)?, task }))
+        .map(|task| {
+            Ok(Candidate {
+                shown_today: profile::nudges_shown_since(db, &task.id, since)?,
+                task,
+            })
+        })
         .collect()
 }
 
 /// Zamanı gelmiş takvimli hatırlatıcılar + bugün sırası gelen "haftada N kez" hedefleri.
-fn reminder_dues(db: &Connection, prof: &DayProfile, now: i64, now_l: NaiveDateTime) -> AppResult<Vec<ReminderDue>> {
+fn reminder_dues(
+    db: &Connection,
+    prof: &DayProfile,
+    now: i64,
+    now_l: NaiveDateTime,
+) -> AppResult<Vec<ReminderDue>> {
     let clk = SystemClock;
     let mut out: Vec<ReminderDue> = reminders::due(db, now)?
         .into_iter()
         .map(|r| ReminderDue {
-            fire_at: r.snoozed_until.filter(|s| *s <= now).or(r.next_fire_at).unwrap_or(now),
+            fire_at: r
+                .snoozed_until
+                .filter(|s| *s <= now)
+                .or(r.next_fire_at)
+                .unwrap_or(now),
             exact: r.flex_min.is_none(),
             flex_secs: r.flex_min.map_or(0, |m| u64::from(m) * 60),
             id: r.id,
@@ -50,19 +64,33 @@ fn reminder_dues(db: &Connection, prof: &DayProfile, now: i64, now_l: NaiveDateT
 
     let wake = current_wake(now_l, prof);
     let today = wake.date();
-    let week_start = clk.to_unix((today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()))).and_time(chrono::NaiveTime::MIN));
-    let target = wake + chrono::Duration::minutes(i64::from(window_start(prof, Window::SecondWind).unwrap_or(GOAL_FALLBACK_OFFSET_MIN)));
+    let week_start = clk.to_unix(
+        (today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday())))
+            .and_time(chrono::NaiveTime::MIN),
+    );
+    let target = wake
+        + chrono::Duration::minutes(i64::from(
+            window_start(prof, Window::SecondWind).unwrap_or(GOAL_FALLBACK_OFFSET_MIN),
+        ));
     let today_key = today.format("%Y-%m-%d").to_string();
     for g in reminders::active_goals(db)? {
-        let Rule::Goal { per_week } = g.rule else { continue };
+        let Rule::Goal { per_week } = g.rule else {
+            continue;
+        };
         if g.snoozed_until.is_some_and(|s| s > now) || now_l < target {
             continue;
         }
         let done = reminders::goal_done_since(db, &g.id, week_start)?;
-        let last = reminders::goal_last_done(db, &g.id)?.map(|t| current_wake(clk.to_local(t), prof).date());
+        let last = reminders::goal_last_done(db, &g.id)?
+            .map(|t| current_wake(clk.to_local(t), prof).date());
         let skipped = g.skipped_day.as_deref() == Some(today_key.as_str());
         if goal_due_today(per_week, done, today, last, skipped) {
-            out.push(ReminderDue { id: g.id, fire_at: clk.to_unix(target), exact: false, flex_secs: GOAL_FLEX_SECS });
+            out.push(ReminderDue {
+                id: g.id,
+                fire_at: clk.to_unix(target),
+                exact: false,
+                flex_secs: GOAL_FLEX_SECS,
+            });
         }
     }
     Ok(out)
@@ -122,7 +150,11 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         }
         None => {}
     }
-    if pending || !dues.is_empty() { PENDING_POLL } else { idle }
+    if pending || !dues.is_empty() {
+        PENDING_POLL
+    } else {
+        idle
+    }
 }
 
 pub fn spawn_scheduler(app: AppHandle) {

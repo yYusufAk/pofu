@@ -268,7 +268,7 @@
       "times": "kez",
       "flex": "Uygun anı kolla",
       "flexHint": "Yazı yazarken araya girmem; en fazla bu kadar beklerim.",
-      "flexMinutes": "{{n}} dk",
+      "flexMinutes": "en fazla {{n}} dk",
       "preview": "Sonraki: {{list}}",
       "save": "Kaydet",
       "cancel": "Vazgeç",

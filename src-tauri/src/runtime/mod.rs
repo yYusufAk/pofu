@@ -7,7 +7,7 @@ pub mod windows;
 
 use std::sync::Mutex;
 
-use chrono::{Local, NaiveDateTime, TimeZone, Utc};
+use chrono::{Local, NaiveDateTime, Utc};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter};
 
@@ -41,10 +41,7 @@ pub fn now_local() -> NaiveDateTime {
 }
 
 pub fn local_to_unix(t: NaiveDateTime) -> i64 {
-    Local
-        .from_local_datetime(&t)
-        .earliest()
-        .map_or_else(|| t.and_utc().timestamp(), |d| d.timestamp())
+    crate::clock::local_to_unix_in(&Local, t)
 }
 
 /// Uyanık günün başlangıcı (son kalkış). Profil yoksa yerel gece yarısı.

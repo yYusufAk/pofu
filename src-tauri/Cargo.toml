@@ -35,3 +35,6 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+chrono-tz = "0.10.4"

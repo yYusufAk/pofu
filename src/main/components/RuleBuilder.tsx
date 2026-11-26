@@ -327,7 +327,7 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
             <select value={flexMin} onChange={(e) => setFlexMin(Number(e.target.value))} className={field} aria-label={t("reminders.builder.flex")}>
               {FLEX_CHOICES.map((m) => (
                 <option key={m} value={m}>
-                  ±{t("reminders.builder.flexMinutes", { n: m })}
+                  {t("reminders.builder.flexMinutes", { n: m })}
                 </option>
               ))}
             </select>

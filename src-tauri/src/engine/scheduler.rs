@@ -116,14 +116,19 @@ impl SchedulerCore {
     ) -> Option<Option<ShowRequest>> {
         let quiet =
             ctx.window == Window::Quiet || ctx.quiet_until.is_some_and(|q| q > ctx.now_unix);
-        let r = reminders
-            .iter()
-            .filter(|r| r.exact || !quiet)
-            .min_by_key(|r| r.fire_at)?;
+        let earliest = |exact: bool| {
+            reminders
+                .iter()
+                .filter(|r| r.exact == exact && (exact || !quiet))
+                .min_by_key(|r| r.fire_at)
+        };
+        // Tam saatliler önce: uygun anı bekleyen esnek bir hatırlatıcı ilacı geciktirmesin.
+        let r = earliest(true).or_else(|| earliest(false))?;
         let waited = u64::try_from(ctx.now_unix - r.fire_at).unwrap_or(0);
         let away = s.mode == SystemMode::Locked || s.idle_secs >= AWAY_SECS;
         if !r.exact && waited < r.flex_secs {
-            return Some(match decide(s, waited) {
+            // Esneklik süresi dolana kadar sadece kırılma noktasında göster (decide'ın 10 dk sınırı burada geçerli değil).
+            return Some(match decide(s, 0) {
                 Delivery::ShowNow => self.show(Item::Reminder(r.id.clone()), ctx.now_unix),
                 _ => None,
             });
@@ -551,5 +556,44 @@ mod tests {
         );
         core.on_closed(T + 10);
         assert_eq!(core.tick(&ctx(T + 11, Window::Dip), &[], &[], &SHOW), None);
+    }
+
+    #[test]
+    fn exact_reminder_not_blocked_by_waiting_flexible() {
+        let mut core = SchedulerCore::default();
+        let rs = [rem("su", T - 300, false), rem("ilac", T, true)];
+        assert_eq!(
+            core.tick(&ctx(T, Window::Peak), &rs, &[], &TYPING),
+            show_rem("ilac")
+        );
+    }
+
+    #[test]
+    fn flexible_window_is_honored_beyond_ten_minutes() {
+        let mut core = SchedulerCore::default();
+        let r = ReminderDue {
+            id: "su".into(),
+            fire_at: T,
+            exact: false,
+            flex_secs: 1800,
+        };
+        assert_eq!(
+            core.tick(
+                &ctx(T + 700, Window::Peak),
+                std::slice::from_ref(&r),
+                &[],
+                &TYPING
+            ),
+            None
+        );
+        assert_eq!(
+            core.tick(
+                &ctx(T + 1800, Window::Peak),
+                std::slice::from_ref(&r),
+                &[],
+                &TYPING
+            ),
+            show_rem("su")
+        );
     }
 }

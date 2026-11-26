@@ -232,6 +232,21 @@ pub fn mark_fired(
     )
 }
 
+/// "Tamam" sonrası: pop-up açıkken sonraki oluşumun vakti geçtiyse ilerletir (aynı hatırlatıcı hemen tekrar çıkmasın).
+pub fn advance_if_past(
+    conn: &Connection,
+    id: &str,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Reminder> {
+    let r = get(conn, id)?;
+    if r.next_fire_at.is_some_and(|f| f <= now) {
+        mark_fired(conn, id, clk, now)
+    } else {
+        Ok(r)
+    }
+}
+
 pub fn snooze(conn: &Connection, id: &str, until: i64, now: i64) -> AppResult<Reminder> {
     exec_on(
         conn,
@@ -505,5 +520,27 @@ mod tests {
         assert!(list(&c).unwrap().is_empty());
         assert!(due(&c, u("2026-11-27 23:00")).unwrap().is_empty());
         assert!(matches!(get(&c, &r.id), Err(AppError::NotFound(_))));
+    }
+
+    #[test]
+    fn done_after_next_occurrence_passed_advances() {
+        let c = db::open_in_memory().unwrap();
+        let every5 = NewReminder {
+            title: "Su".into(),
+            rule: Rule::Interval {
+                every_min: 5,
+                from_min: 0,
+                to_min: 0,
+                days: 0x7F,
+            },
+            flex_min: None,
+        };
+        let r = create(&c, every5, &UtcClock, u("2026-11-26 09:59")).unwrap();
+        mark_shown(&c, &r.id, &UtcClock, u("2026-11-26 10:00")).unwrap();
+        let a = advance_if_past(&c, &r.id, &UtcClock, u("2026-11-26 10:12")).unwrap();
+        assert_eq!(a.next_fire_at, Some(u("2026-11-26 10:15")));
+        assert!(due(&c, u("2026-11-26 10:12")).unwrap().is_empty());
+        let same = advance_if_past(&c, &r.id, &UtcClock, u("2026-11-26 10:13")).unwrap();
+        assert_eq!(same.next_fire_at, Some(u("2026-11-26 10:15")));
     }
 }

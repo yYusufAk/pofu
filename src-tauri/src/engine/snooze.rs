@@ -4,7 +4,7 @@ use chrono::{Duration, NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::DayProfile;
-use crate::engine::daymap::{Window, window_start};
+use crate::engine::daymap::{Window, awake_len, window_start};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +61,21 @@ pub fn snooze_until(c: SnoozeChoice, now: NaiveDateTime, p: &DayProfile) -> Naiv
         }
         SnoozeChoice::TomorrowPeak => next_wake(now, p) + offset(p, Window::Peak, 150),
         SnoozeChoice::NotToday => next_wake(now, p) + Duration::minutes(90),
+    }
+}
+
+/// "Bugünlük atla" için (atlanan gün, ertesi uyanık günün başlangıcı).
+/// Uyku penceresinin ikinci yarısındaysak (erken kalkmış) yeni gün sayılır; ilk yarısındaysak hâlâ dünün günü.
+pub fn skip_bounds(now: NaiveDateTime, p: &DayProfile) -> (chrono::NaiveDate, NaiveDateTime) {
+    let cur = current_wake(now, p);
+    let since = (now - cur).num_minutes();
+    let len = i64::from(awake_len(p));
+    let sleep_len = 1440 - len;
+    if since >= len && since - len >= sleep_len / 2 {
+        let today = cur + Duration::days(1);
+        (today.date(), today + Duration::days(1))
+    } else {
+        (cur.date(), cur + Duration::days(1))
     }
 }
 
@@ -136,5 +151,26 @@ mod tests {
         assert!(!offer_breakdown(2, true));
         assert!(!offer_breakdown(3, false));
         assert!(offer_breakdown(5, false));
+    }
+
+    #[test]
+    fn skip_day_for_early_riser_and_late_sleeper() {
+        // kalkış 08:30, yatış 00:00 — 07:05'te erken kalkmış: gün yeni gün sayılır
+        let pr = p("08:30", "00:00", Chronotype::Neither);
+        let (day, next) = skip_bounds(dt("2026-11-26 07:05"), &pr);
+        assert_eq!(day, dt("2026-11-26 00:00").date());
+        assert_eq!(next, dt("2026-11-27 08:30"));
+        // gece yarısından sonra hâlâ uyanık (yatış 01:30): önceki uyanık gün
+        let late = p("09:00", "01:30", Chronotype::Neither);
+        let (day, next) = skip_bounds(dt("2026-11-27 01:00"), &late);
+        assert_eq!(day, dt("2026-11-26 00:00").date());
+        assert_eq!(next, dt("2026-11-27 09:00"));
+        // normal gündüz
+        let (day, next) = skip_bounds(dt("2026-11-26 14:00"), &pr);
+        assert_eq!(day, dt("2026-11-26 00:00").date());
+        assert_eq!(next, dt("2026-11-27 08:30"));
+        // gece 02:00, yatış 00:00: uyku penceresinin ilk yarısı → hâlâ dünün günü
+        let (day, _) = skip_bounds(dt("2026-11-27 02:00"), &pr);
+        assert_eq!(day, dt("2026-11-26 00:00").date());
     }
 }

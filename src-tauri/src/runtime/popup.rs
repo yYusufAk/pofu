@@ -28,8 +28,12 @@ pub struct PopupPayload {
 
 fn load(db: &rusqlite::Connection, item: &Item) -> AppResult<PopupItem> {
     Ok(match item {
-        Item::Task(id) => PopupItem::Task { task: tasks::get(db, id)? },
-        Item::Reminder(id) => PopupItem::Reminder { reminder: reminders::get(db, id)? },
+        Item::Task(id) => PopupItem::Task {
+            task: tasks::get(db, id)?,
+        },
+        Item::Reminder(id) => PopupItem::Reminder {
+            reminder: reminders::get(db, id)?,
+        },
     })
 }
 
@@ -52,7 +56,10 @@ pub fn show_item(app: &AppHandle, item: &Item) -> AppResult<()> {
         if let Item::Reminder(rid) = item {
             reminders::mark_shown(&db, rid, &SystemClock, now)?;
         }
-        PopupPayload { nudge_id, item: content }
+        PopupPayload {
+            nudge_id,
+            item: content,
+        }
     };
     *lock(&state.current_nudge) = Some(payload.nudge_id.clone());
     if matches!(item, Item::Reminder(_)) {
@@ -61,7 +68,8 @@ pub fn show_item(app: &AppHandle, item: &Item) -> AppResult<()> {
     if !show_popup_no_activate(app) {
         return Err(AppError::Other("popup window could not be created".into()));
     }
-    app.emit_to("popup", EV_POPUP_SHOW, payload).map_err(|e| AppError::Other(e.to_string()))?;
+    app.emit_to("popup", EV_POPUP_SHOW, payload)
+        .map_err(|e| AppError::Other(e.to_string()))?;
     Ok(())
 }
 
@@ -100,5 +108,8 @@ pub fn current_popup(app: &AppHandle) -> AppResult<Option<PopupPayload>> {
         return Ok(None);
     };
     let content = load(&lock(&state.db), &item)?;
-    Ok(Some(PopupPayload { nudge_id, item: content }))
+    Ok(Some(PopupPayload {
+        nudge_id,
+        item: content,
+    }))
 }
