@@ -1,5 +1,5 @@
 import confetti from "canvas-confetti";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
 import type { PopupActionKind, PopupItem, ReminderAction, SnoozeChoice } from "../shared/types";
@@ -17,7 +17,6 @@ export default function PopupApp() {
   const [item, setItem] = useState<PopupItem | null>(null);
   const [mode, setMode] = useState<Mode>("task");
   const [exit, setExit] = useState<Exit>("fade");
-  const reduce = useReducedMotion();
   const confettiCanvas = useRef<HTMLCanvasElement>(null);
   // Bir eylem sürerken (kutlama dahil) ikinci tıklama/Esc yok sayılır: çift erteleme veya bitmiş işi erteleme olmaz.
   const busy = useRef(false);
@@ -44,12 +43,12 @@ export default function PopupApp() {
 
   const celebrate = useCallback(() => {
     setMode("celebrating");
-    if (!reduce && confettiCanvas.current) {
+    if (confettiCanvas.current) {
       const fire = confetti.create(confettiCanvas.current, { resize: true });
       void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: CONFETTI_COLORS, ticks: 120 });
     }
     setTimeout(() => leave("fade"), 700);
-  }, [reduce, leave]);
+  }, [leave]);
 
   async function act(kind: PopupActionKind, snooze?: SnoozeChoice) {
     if (item?.kind !== "task" || busy.current) return;
@@ -95,7 +94,7 @@ export default function PopupApp() {
     }
   }
 
-  const exitAnim = reduce ? { opacity: 0 } : exit === "sink" ? { opacity: 0, y: 24 } : { opacity: 0, scale: 0.96 };
+  const exitAnim = exit === "sink" ? { opacity: 0, y: 24 } : { opacity: 0, scale: 0.96 };
   const key = item ? (item.kind === "task" ? item.task.id + item.task.updatedAt : item.reminder.id + item.reminder.updatedAt) : "";
   const label = item ? (item.kind === "task" ? item.task.title : item.reminder.title) : "";
 
@@ -109,7 +108,7 @@ export default function PopupApp() {
             role="dialog"
             aria-live="polite"
             aria-label={label}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 12 }}
+            initial={{ opacity: 0, scale: 0.92, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ ...exitAnim, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}

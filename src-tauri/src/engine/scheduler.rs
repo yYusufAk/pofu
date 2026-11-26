@@ -114,8 +114,12 @@ impl SchedulerCore {
         reminders: &[ReminderDue],
         s: &Signals,
     ) -> Option<Option<ShowRequest>> {
-        let quiet =
-            ctx.window == Window::Quiet || ctx.quiet_until.is_some_and(|q| q > ctx.now_unix);
+        // Kullanıcının açtığı "1 saat sessiz" / "Bugünlük dur" her şeyi susturur (tam saatliler dahil);
+        // kaçanlar sessizlik bitince gösterilir. Uyku penceresi ise sadece esnekleri susturur.
+        if ctx.quiet_until.is_some_and(|q| q > ctx.now_unix) {
+            return None;
+        }
+        let quiet = ctx.window == Window::Quiet;
         let earliest = |exact: bool| {
             reminders
                 .iter()
@@ -409,10 +413,24 @@ mod tests {
     #[test]
     fn exact_reminder_shows_in_quiet_window() {
         let mut core = SchedulerCore::default();
-        let mut c = ctx(T, Window::Quiet);
-        c.quiet_until = Some(T + 3600);
+        let c = ctx(T, Window::Quiet);
         assert_eq!(
             core.tick(&c, &[rem("ilac", T, true)], &[], &SHOW),
+            show_rem("ilac")
+        );
+    }
+
+    #[test]
+    fn quiet_until_silences_even_exact_reminders_until_it_ends() {
+        let mut core = SchedulerCore::default();
+        let mut c = ctx(T, Window::Peak);
+        c.quiet_until = Some(T + 3600);
+        assert_eq!(core.tick(&c, &[rem("ilac", T, true)], &[], &SHOW), None);
+        assert!(!core.is_showing());
+        let mut later = ctx(T + 3600, Window::Peak);
+        later.quiet_until = Some(T + 3600);
+        assert_eq!(
+            core.tick(&later, &[rem("ilac", T, true)], &[], &SHOW),
             show_rem("ilac")
         );
     }
