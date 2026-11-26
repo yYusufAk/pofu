@@ -206,6 +206,9 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     emit("cards:changed");
   },
   review_start_now: () => undefined,
+  cards_import: () => 0,
+  cards_export_csv: () => "front,back\n",
+  backup_json: () => "{}",
 };
 
 export const fakeBackend = {

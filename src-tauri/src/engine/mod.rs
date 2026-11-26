@@ -1,3 +1,4 @@
+pub mod cardio;
 pub mod chronotype;
 pub mod daymap;
 pub mod delivery;

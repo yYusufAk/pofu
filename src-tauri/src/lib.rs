@@ -98,6 +98,9 @@ pub fn run() {
             commands::cards::card_delete,
             commands::cards::review_answer,
             commands::cards::review_start_now,
+            commands::cards::cards_import,
+            commands::cards::cards_export_csv,
+            commands::cards::backup_json,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hadi");

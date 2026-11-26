@@ -312,7 +312,17 @@
     "exposureTag": "Hatırlatma",
     "delete": "Sil",
     "listen": "Dinle",
-    "importSoon": "CSV ve Anki içe aktarma bir sonraki adımda geliyor."
+    "importSoon": "CSV ve Anki içe aktarma bir sonraki adımda geliyor.",
+    "io": {
+      "importTitle": "Dosyadan içe aktar",
+      "importHint": "CSV (ön,arka) ya da Anki'nin \"Notes in Plain Text\" dışa aktarımı (.txt).",
+      "choose": "Dosya seç",
+      "imported": "{{count}} kart içe aktarıldı",
+      "failed": "İçe aktarılamadı: dosyada uygun satır bulunamadı ya da biçim tanınmadı.",
+      "exportTitle": "Dışa aktar ve yedekle",
+      "exportCsv": "Kartları CSV olarak indir",
+      "backup": "Tam yedek indir (JSON)"
+    }
   },
   "review": {
     "kicker": "Tekrar zamanı",

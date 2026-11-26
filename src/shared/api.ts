@@ -81,6 +81,9 @@ export const cardUpdate = (id: string, front: string, back: string | null) => ca
 export const cardDelete = (id: string) => call<void>("card_delete", { id });
 export const reviewAnswer = (cardId: string, rating: Rating) => call<Card>("review_answer", { cardId, rating });
 export const reviewStartNow = () => call<void>("review_start_now");
+export const cardsImport = (text: string, format: "csv" | "ankiTxt") => call<number>("cards_import", { text, format });
+export const cardsExportCsv = () => call<string>("cards_export_csv");
+export const backupJson = () => call<string>("backup_json");
 export const onCardsChanged = (cb: () => void) => on<null>("cards:changed", () => cb());
 
 export const onRemindersChanged = (cb: () => void) => on<null>("reminders:changed", () => cb());

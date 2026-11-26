@@ -99,3 +99,52 @@ pub async fn review_start_now(app: AppHandle, state: State<'_, AppState>) -> App
     }
     Ok(())
 }
+
+#[derive(serde::Deserialize, Clone, Copy, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum ImportFormat {
+    Csv,
+    AnkiTxt,
+}
+
+/// Dosya içeriğini (metin) içe aktarır; eklenen kart sayısını döndürür. Hepsi ya da hiçbiri.
+#[tauri::command]
+pub fn cards_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    text: String,
+    format: ImportFormat,
+) -> AppResult<u32> {
+    let inputs = match format {
+        ImportFormat::Csv => crate::engine::cardio::parse_csv(&text)?,
+        ImportFormat::AnkiTxt => crate::engine::cardio::parse_anki_txt(&text),
+    };
+    if inputs.is_empty() {
+        return Err(AppError::Validation("no cards".into()));
+    }
+    let n = cards::create_many(&lock(&state.db), inputs, now_unix())?;
+    changed(&app);
+    Ok(n)
+}
+
+#[tauri::command]
+pub fn cards_export_csv(state: State<'_, AppState>) -> AppResult<String> {
+    crate::engine::cardio::export_csv(&cards::list(&lock(&state.db), None)?)
+}
+
+/// Tam yedek: profil, ayarlar, görevler, hatırlatıcılar ve kartlar (JSON).
+#[tauri::command]
+pub fn backup_json(state: State<'_, AppState>) -> AppResult<String> {
+    let db = lock(&state.db);
+    let doc = serde_json::json!({
+        "app": "Hadi",
+        "version": 1,
+        "exportedAt": now_unix(),
+        "profile": profile::get_profile(&db)?,
+        "settings": profile::get_settings(&db)?,
+        "tasks": crate::db::tasks::list_visible(&db, 0)?,
+        "reminders": crate::db::reminders::list(&db)?,
+        "cards": cards::list(&db, None)?,
+    });
+    serde_json::to_string_pretty(&doc).map_err(|e| AppError::Other(e.to_string()))
+}
