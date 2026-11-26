@@ -44,7 +44,8 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
 
   function pickChip(c: DueChip) {
     if (c === "pick") {
-      setPanelOpen((o) => !o);
+      if (panelOpen) input.current?.focus(); // panel kapanırken odak boşa düşmesin
+      setPanelOpen(!panelOpen);
       return;
     }
     setPanelOpen(false);
@@ -112,6 +113,8 @@ export default function QuickAdd({ wakeMin, sleepMin }: { wakeMin: number; sleep
         {panelOpen && (
           <DatePanel
             initial={picked}
+            wakeMin={wakeMin}
+            sleepMin={sleepMin}
             onPick={(d) => {
               setPicked(d);
               setChip("pick");

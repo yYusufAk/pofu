@@ -3,6 +3,7 @@ import { soft } from "../../shared/motion";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { parseDayMonth } from "../../shared/dayMonth";
+import { awakeDayDate } from "../../shared/due";
 
 const box =
   "rounded-xl bg-soft px-2 py-2 text-center font-display text-lg font-bold tabular-nums outline-none transition-shadow placeholder:font-normal placeholder:text-muted/60 focus-visible:ring-2 focus-visible:ring-primary";
@@ -11,9 +12,21 @@ const box =
  * Takvim açmadan, sayıyla tarih girişi: Gün · Ay · (Yıl). İki hane yazınca sonraki kutuya geçer.
  * Enter onaylar, Esc kapatır.
  */
-export default function DatePanel({ initial, onPick, onClose }: { initial?: Date; onPick: (d: Date) => void; onClose: () => void }) {
+export default function DatePanel({
+  initial,
+  wakeMin,
+  sleepMin,
+  onPick,
+  onClose,
+}: {
+  initial?: Date;
+  wakeMin: number;
+  sleepMin: number;
+  onPick: (d: Date) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const now = new Date();
+  const now = awakeDayDate(new Date(), wakeMin, sleepMin);
   const [day, setDay] = useState(initial ? String(initial.getDate()) : "");
   const [month, setMonth] = useState(initial ? String(initial.getMonth() + 1) : "");
   const [year, setYear] = useState(initial && initial.getFullYear() !== now.getFullYear() ? String(initial.getFullYear()) : "");
@@ -55,7 +68,8 @@ export default function DatePanel({ initial, onPick, onClose }: { initial?: Date
   }
 
   function keys(e: React.KeyboardEvent) {
-    if (e.key === "Enter") {
+    // Enter sadece sayı kutularında onaylar; düğmelerde (Vazgeç/Tamam) kendi işini yapsın.
+    if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
       e.preventDefault();
       confirm();
     } else if (e.key === "Escape") {

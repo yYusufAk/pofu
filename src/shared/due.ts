@@ -8,7 +8,7 @@ function awakeLen(wakeMin: number, sleepMin: number): number {
 }
 
 /** İçinde bulunulan uyanık günün takvim tarihi; uyku saatlerindeysek yaklaşan günün tarihi. */
-function awakeDayDate(now: Date, wakeMin: number, sleepMin: number): Date {
+export function awakeDayDate(now: Date, wakeMin: number, sleepMin: number): Date {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const sinceWake = (((nowMin - wakeMin) % DAY_MIN) + DAY_MIN) % DAY_MIN;
   const offsetDays = sinceWake < awakeLen(wakeMin, sleepMin) ? (nowMin < wakeMin ? -1 : 0) : nowMin < wakeMin ? 0 : 1;

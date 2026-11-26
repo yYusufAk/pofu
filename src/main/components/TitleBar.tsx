@@ -46,13 +46,19 @@ export default function TitleBar() {
 
   useEffect(() => {
     let off: (() => void) | undefined;
+    let gone = false;
     void currentWindow().then(async (w) => {
-      if (!w) return;
+      if (!w || gone) return;
       setWin(w);
       setMaximized(await w.isMaximized());
-      off = await w.onResized(() => void w.isMaximized().then(setMaximized));
+      const un = await w.onResized(() => void w.isMaximized().then(setMaximized));
+      if (gone) un();
+      else off = un;
     });
-    return () => off?.();
+    return () => {
+      gone = true;
+      off?.();
+    };
   }, []);
 
   return (

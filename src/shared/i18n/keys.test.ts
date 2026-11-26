@@ -26,3 +26,17 @@ test("every literal t() key exists in tr.json", () => {
   }
   expect(missing).toEqual([]);
 });
+
+// Şablonla üretilen anahtarlar (t(`a.${x}`)) yukarıdaki taramaya görünmez; burada açıkça listelenir.
+test("dynamic keys exist", () => {
+  const dynamic = [
+    ...["incomplete", "invalid", "past"].map((e) => `datePanel.${e}`),
+    ...["easy", "medium", "hard"].map((d) => `difficulty.${d}`),
+    ...["today", "tomorrow", "thisWeek", "pick"].map((c) => `due.${c}`),
+    ...["warmUp", "peak", "neutral", "dip", "secondWind", "windDown", "quiet"].map((w) => `window.${w}`),
+    ...["calm", "balanced", "insistent"].map((i) => `onboarding.${i}`),
+    ...["system", "light", "dark"].map((th) => `settings.feel.themes.${th}`),
+    ...["today", "reminders", "memory", "progress", "settings"].map((n) => `nav.${n}`),
+  ];
+  expect(dynamic.filter((k) => !has(k))).toEqual([]);
+});

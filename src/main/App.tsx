@@ -61,15 +61,18 @@ export default function App() {
               ) : screen === "settings" ? (
                 <SettingsScreen />
               ) : (
-                <Today />
+                <>
+                  <Today />
+                  {/* ekranın içinde: Bugün ile birlikte solup belirir */}
+                  {(settings?.mascotEnabled ?? true) && (
+                    <div className="pointer-events-none fixed inset-x-0 bottom-3 left-[72px] mx-auto max-w-[680px] px-8">
+                      <PofuWalker size={60} />
+                    </div>
+                  )}
+                </>
               )}
             </motion.div>
           </AnimatePresence>
-          {screen === "today" && (settings?.mascotEnabled ?? true) && (
-            <div className="pointer-events-none fixed inset-x-0 bottom-3 left-[72px] mx-auto max-w-[680px] px-8">
-              <PofuWalker size={60} />
-            </div>
-          )}
         </main>
       </div>
     );
