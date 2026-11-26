@@ -89,6 +89,22 @@ pub fn card_previews(card: &Card, now: i64) -> [i64; 4] {
 pub struct PopupPayload {
     pub nudge_id: String,
     pub item: PopupItem,
+    pub sound_enabled: bool,
+    pub mascot_enabled: bool,
+}
+
+fn payload(
+    db: &rusqlite::Connection,
+    nudge_id: String,
+    item: PopupItem,
+) -> AppResult<PopupPayload> {
+    let s = profile::get_settings(db)?;
+    Ok(PopupPayload {
+        nudge_id,
+        item,
+        sound_enabled: s.sound_enabled,
+        mascot_enabled: s.mascot_enabled,
+    })
 }
 
 fn load(db: &rusqlite::Connection, item: &Item) -> AppResult<PopupItem> {
@@ -135,10 +151,7 @@ pub fn show_item(app: &AppHandle, item: &Item) -> AppResult<()> {
         if let Item::Reminder(rid) = item {
             reminders::mark_shown(&db, rid, &SystemClock, now)?;
         }
-        PopupPayload {
-            nudge_id,
-            item: content,
-        }
+        payload(&db, nudge_id, content)?
     };
     *lock(&state.current_nudge) = Some(payload.nudge_id.clone());
     if matches!(item, Item::Reminder(_)) {
@@ -186,11 +199,9 @@ pub fn current_popup(app: &AppHandle) -> AppResult<Option<PopupPayload>> {
     let Some(nudge_id) = lock(&state.current_nudge).clone() else {
         return Ok(None);
     };
-    let content = load(&lock(&state.db), &item)?;
-    Ok(Some(PopupPayload {
-        nudge_id,
-        item: content,
-    }))
+    let db = lock(&state.db);
+    let content = load(&db, &item)?;
+    Ok(Some(payload(&db, nudge_id, content)?))
 }
 
 #[cfg(test)]

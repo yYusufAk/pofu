@@ -2,7 +2,8 @@ import confetti from "canvas-confetti";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
-import type { PopupActionKind, PopupItem, ReminderAction, SnoozeChoice } from "../shared/types";
+import { chime } from "../shared/sound";
+import type { PopupActionKind, PopupItem, PopupPayload, ReminderAction, SnoozeChoice } from "../shared/types";
 import BreakdownPrompt from "./BreakdownPrompt";
 import ReminderPopup from "./ReminderPopup";
 import ReviewSession from "./ReviewSession";
@@ -21,18 +22,22 @@ export default function PopupApp() {
   const confettiCanvas = useRef<HTMLCanvasElement>(null);
   // Bir eylem sürerken (kutlama dahil) ikinci tıklama/Esc yok sayılır: çift erteleme veya bitmiş işi erteleme olmaz.
   const busy = useRef(false);
+  const prefs = useRef({ sound: true, mascot: true });
 
   useEffect(() => {
-    const show = (p: PopupItem) => {
+    const show = (payload: PopupPayload) => {
+      const p = payload.item;
+      prefs.current = { sound: payload.soundEnabled, mascot: payload.mascotEnabled };
+      if (payload.soundEnabled) chime(p.kind);
       busy.current = false;
       setExit("fade");
       setMode("task");
       setItem(p);
     };
-    const un = onPopupShow((p) => show(p.item));
+    const un = onPopupShow(show);
     // İçerik alınamazsa (öğe silindi vb.) görünmez pencere ekranda kalmasın.
     void popupCurrent()
-      .then((p) => (p ? show(p.item) : undefined))
+      .then((p) => (p ? show(p) : undefined))
       .catch(() => void popupClose());
     return () => void un.then((f) => f());
   }, []);
@@ -44,6 +49,7 @@ export default function PopupApp() {
 
   const celebrate = useCallback((holdMs = 700) => {
     setMode("celebrating");
+    if (prefs.current.sound) chime("done");
     if (confettiCanvas.current) {
       const fire = confetti.create(confettiCanvas.current, { resize: true });
       void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: CONFETTI_COLORS, ticks: 120 });

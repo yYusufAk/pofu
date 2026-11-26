@@ -80,6 +80,8 @@ export interface DayMap {
 export interface PopupPayload {
   nudgeId: string;
   item: PopupItem;
+  soundEnabled: boolean;
+  mascotEnabled: boolean;
 }
 
 export interface PopupOutcome {
