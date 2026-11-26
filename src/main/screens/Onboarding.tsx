@@ -167,7 +167,7 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="flex h-screen flex-col items-center justify-center px-8">
+    <div className="flex h-full flex-col items-center justify-center overflow-y-auto px-8 pb-10">
       <div className="w-full max-w-[460px]">
         <div className="mb-10 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
           <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${((step + 1) / total) * 100}%` }} />

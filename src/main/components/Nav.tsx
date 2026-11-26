@@ -14,8 +14,8 @@ export default function Nav() {
   const { t } = useTranslation();
   const { screen, setScreen } = useApp();
   return (
-    <nav className="flex w-16 shrink-0 flex-col items-center gap-2 py-6" aria-label="Gezinme">
-      <CloudMark className="mb-6 h-8 w-11" />
+    <nav className="flex w-16 shrink-0 flex-col items-center gap-2 pb-6 pt-1" aria-label="Gezinme">
+      <CloudMark className="mb-5 h-8 w-11" />
       {items.map(({ key, screen: target }) => {
         const current = target === screen;
         return (
