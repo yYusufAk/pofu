@@ -1,8 +1,8 @@
 import { create } from "zustand";
-import { daymapToday, profileGet, remindersList, tasksList } from "../shared/api";
-import type { DayMap, DayProfile, Reminder, Task } from "../shared/types";
+import { daymapToday, profileGet, remindersList, settingsGet, tasksList } from "../shared/api";
+import type { DayMap, DayProfile, Reminder, Settings, Task } from "../shared/types";
 
-export type Screen = "today" | "reminders" | "memory";
+export type Screen = "today" | "reminders" | "memory" | "progress" | "settings";
 
 interface AppStore {
   loaded: boolean;
@@ -10,7 +10,9 @@ interface AppStore {
   tasks: Task[];
   daymap: DayMap | null;
   reminders: Reminder[];
+  settings: Settings | null;
   screen: Screen;
+  setSettings: (s: Settings) => void;
   refresh: () => Promise<void>;
   refreshReminders: () => Promise<void>;
   setProfile: (p: DayProfile) => void;
@@ -23,13 +25,15 @@ export const useApp = create<AppStore>((set, get) => ({
   tasks: [],
   daymap: null,
   reminders: [],
+  settings: null,
   screen: "today",
+  setSettings: (settings) => set({ settings }),
   refreshReminders: async () => set({ reminders: await remindersList() }),
   setScreen: (screen) => set({ screen }),
   refresh: async () => {
     const profile = get().profile ?? (await profileGet());
-    const [tasks, daymap] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null)]);
-    set({ loaded: true, profile, tasks, daymap });
+    const [tasks, daymap, settings] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null), settingsGet()]);
+    set({ loaded: true, profile, tasks, daymap, settings });
   },
   setProfile: (profile) => set({ profile }),
 }));

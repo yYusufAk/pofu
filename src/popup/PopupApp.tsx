@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
 import { chime } from "../shared/sound";
 import type { PopupActionKind, PopupItem, PopupPayload, ReminderAction, SnoozeChoice } from "../shared/types";
+import Pofu, { type Mood } from "../shared/Pofu";
 import BreakdownPrompt from "./BreakdownPrompt";
 import ReminderPopup from "./ReminderPopup";
 import ReviewSession from "./ReviewSession";
@@ -23,12 +24,17 @@ export default function PopupApp() {
   // Bir eylem sürerken (kutlama dahil) ikinci tıklama/Esc yok sayılır: çift erteleme veya bitmiş işi erteleme olmaz.
   const busy = useRef(false);
   const prefs = useRef({ sound: true, mascot: true });
+  const [mood, setMood] = useState<Mood>("wave");
+  const moodTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     const show = (payload: PopupPayload) => {
       const p = payload.item;
       prefs.current = { sound: payload.soundEnabled, mascot: payload.mascotEnabled };
       if (payload.soundEnabled) chime(p.kind);
+      setMood("wave");
+      clearTimeout(moodTimer.current);
+      moodTimer.current = setTimeout(() => setMood("idle"), 2400);
       busy.current = false;
       setExit("fade");
       setMode("task");
@@ -43,12 +49,14 @@ export default function PopupApp() {
   }, []);
 
   const leave = useCallback((how: Exit = "fade") => {
+    if (how === "sink") setMood("sleepy");
     setExit(how);
     setItem(null);
   }, []);
 
   const celebrate = useCallback((holdMs = 700) => {
     setMode("celebrating");
+    setMood(holdMs > 700 ? "cheer" : "happy");
     if (prefs.current.sound) chime("done");
     if (confettiCanvas.current) {
       const fire = confetti.create(confettiCanvas.current, { resize: true });
@@ -66,6 +74,7 @@ export default function PopupApp() {
         celebrate();
       } else if (kind === "snooze" && out.offerBreakdown) {
         busy.current = false;
+        setMood("sympathetic");
         setMode("breakdown");
       } else {
         leave(kind === "snooze" || kind === "notToday" ? "sink" : "fade");
@@ -119,8 +128,13 @@ export default function PopupApp() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ ...exitAnim, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
-            className="w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
+            className="relative w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
           >
+            {prefs.current.mascot && (
+              <div className="pointer-events-none absolute -top-11 right-5">
+                <Pofu mood={mood} size={72} />
+              </div>
+            )}
             {item.kind === "review" ? (
               <ReviewSession
                 cards={item.cards}

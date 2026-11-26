@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { autostartEnable, profileSave, settingsGet, settingsSave } from "../../shared/api";
 import type { Intensity } from "../../shared/types";
-import CloudMark from "../components/CloudMark";
+import Pofu from "../../shared/Pofu";
 import { useApp } from "../store";
 
 type Option = { label: string; points: number };
@@ -96,7 +96,7 @@ export default function Onboarding() {
   if (step === 0) {
     body = (
       <>
-        <CloudMark className="mx-auto mb-8 h-24 w-32" />
+        <Pofu mood="wave" size={150} className="mx-auto mb-6" />
         <h1 className="text-center text-[34px] font-extrabold">{t("onboarding.welcome")}</h1>
         <p className="mt-3 text-center text-lg text-muted">{t("onboarding.welcomeBody")}</p>
       </>

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { onTasksChanged } from "../shared/api";
 import Nav from "./components/Nav";
+import PofuGallery from "./PofuGallery";
 import Memory from "./screens/Memory";
 import Onboarding from "./screens/Onboarding";
 import Reminders from "./screens/Reminders";
@@ -20,6 +21,7 @@ export default function App() {
     };
   }, [refresh]);
 
+  if (import.meta.env.DEV && window.location.hash === "#pofu") return <PofuGallery />;
   if (!loaded) return null;
   if (!profile) return <Onboarding />;
 
