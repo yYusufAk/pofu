@@ -57,7 +57,8 @@ export default function Onboarding() {
   const [wake, setWake] = useState(existing ? minToHHMM(existing.wakeMin) : "07:30");
   const [sleep, setSleep] = useState(existing ? minToHHMM(existing.sleepMin) : "23:30");
   const [answers, setAnswers] = useState<(number | null)[]>([null, null, null, null, null]);
-  const [intensity, setIntensity] = useState<Intensity>("insistent");
+  const currentIntensity = useApp((s) => s.settings?.intensity);
+  const [intensity, setIntensity] = useState<Intensity>(currentIntensity ?? "insistent");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,9 +79,10 @@ export default function Onboarding() {
         rmeqAnswers: answers.map((a) => a ?? 0) as [number, number, number, number, number],
       });
       // Önceki ayarlar korunur; onboarding sadece yoğunluğu belirler.
+      // Otomatik başlatma sadece ilk kurulumda açılır (sonradan kapattıysa yeniden açılmaz).
       const current = await settingsGet();
-      await settingsSave({ ...current, intensity, quietUntil: null });
-      await autostartEnable().catch(() => undefined);
+      await settingsSave({ ...current, intensity });
+      if (!existing) await autostartEnable().catch(() => undefined);
       setProfile(profile);
       setRedoOnboarding(false);
       await refresh();
@@ -190,6 +192,10 @@ export default function Onboarding() {
           {step > 0 ? (
             <button type="button" onClick={() => setStep(step - 1)} className="rounded-full px-4 py-2 text-muted hover:text-ink">
               {t("onboarding.back")}
+            </button>
+          ) : existing ? (
+            <button type="button" onClick={() => setRedoOnboarding(false)} className="rounded-full px-4 py-2 text-muted hover:text-ink">
+              {t("onboarding.cancel")}
             </button>
           ) : (
             <span />

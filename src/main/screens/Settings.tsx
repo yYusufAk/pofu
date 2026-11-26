@@ -73,10 +73,11 @@ const field = "rounded-xl bg-soft px-3 py-2 text-[15px] tabular-nums outline-non
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
-  const { settings, profile, setSettings, setProfile, setRedoOnboarding, refresh } = useApp();
+  const { settings, profile, setSettings, setProfile, setRedoOnboarding, refresh, beginSettingsSave, endSettingsSave } = useApp();
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [saved, setSaved] = useState(false);
   const [timeError, setTimeError] = useState(false);
+  const [timesKey, setTimesKey] = useState(0);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -91,23 +92,38 @@ export default function SettingsScreen() {
 
   async function update(patch: Partial<Settings>) {
     if (!settings) return;
+    const prev = settings;
     const next = { ...settings, ...patch };
     setSettings(next);
-    await settingsSave(next);
-    flash();
+    beginSettingsSave();
+    try {
+      await settingsSave(next);
+      flash();
+    } catch {
+      setSettings(prev);
+    } finally {
+      endSettingsSave();
+    }
   }
 
   async function setTimes(wake: string, sleep: string) {
+    if (!profile) return;
     const w = toMin(wake);
     const s = toMin(sleep);
+    if (w === profile.wakeMin && s === profile.sleepMin) return;
     if (w === s) {
       setTimeError(true);
+      setTimesKey((k) => k + 1); // geçersiz değeri kayıtlı saate geri döndür
       return;
     }
     setTimeError(false);
-    setProfile(await profileSetTimes(w, s));
-    await refresh();
-    flash();
+    try {
+      setProfile(await profileSetTimes(w, s));
+      await refresh();
+      flash();
+    } catch {
+      setTimesKey((k) => k + 1);
+    }
   }
 
   if (!settings || !profile) return null;
@@ -132,7 +148,7 @@ export default function SettingsScreen() {
 
       <Section title={t("settings.day.title")}>
         <Row label={`${t("settings.day.wake")} / ${t("settings.day.sleep")}`} hint={timeError ? t("settings.day.sameTimes") : undefined}>
-          <span className="flex items-center gap-2">
+          <span key={timesKey} className="flex items-center gap-2">
             <input
               type="time"
               step={900}
@@ -211,7 +227,7 @@ export default function SettingsScreen() {
               label={t("settings.system.autostart")}
               onChange={(on) => {
                 setAutostart(on);
-                void (on ? autostartEnable() : autostartDisable()).then(flash);
+                void (on ? autostartEnable() : autostartDisable()).then(flash, () => setAutostart(!on));
               }}
             />
           )}

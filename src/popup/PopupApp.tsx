@@ -118,7 +118,8 @@ export default function PopupApp() {
   const label = !item ? "" : item.kind === "task" ? item.task.title : item.kind === "reminder" ? item.reminder.title : "Tekrar zamanı";
 
   return (
-    <div className="grid h-screen w-screen place-items-center">
+    // pt-12: kartın üstünde Pofu (ve tezahürat yıldızları) için yer; uzun kartlarda kafası kesilmesin.
+    <div className="grid h-screen w-screen place-items-center pt-12 pb-2">
       <canvas ref={confettiCanvas} className="pointer-events-none fixed inset-0 h-full w-full" />
       <AnimatePresence onExitComplete={() => void popupClose()}>
         {item && (

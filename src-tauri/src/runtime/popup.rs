@@ -99,7 +99,8 @@ fn payload(
     nudge_id: String,
     item: PopupItem,
 ) -> AppResult<PopupPayload> {
-    let s = profile::get_settings(db)?;
+    // Ayarlar okunamasa bile pop-up gösterilsin (olay zaten "gösterildi" diye işlendi).
+    let s = profile::get_settings(db).unwrap_or_default();
     Ok(PopupPayload {
         nudge_id,
         item,

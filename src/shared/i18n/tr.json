@@ -204,7 +204,8 @@
           }
         ]
       }
-    }
+    },
+    "cancel": "Vazgeç"
   },
   "reminders": {
     "title": "Hatırlatıcılar",
@@ -400,7 +401,10 @@
     "retention": "Hatırlama oranı (30 gün)",
     "reviews": "{{count}} tekrar (30 gün)",
     "cards": "{{count}} kart",
-    "noReviews": "İlk tekrarlarından sonra burada hatırlama oranın görünecek."
+    "noReviews": "İlk tekrarlarından sonra burada hatırlama oranın görünecek.",
+    "peakHour": "En yoğun: {{a}}",
+    "dayActive": "aktif",
+    "dayEmpty": "boş"
   },
   "weekdaysShort": [
     "Pzt",

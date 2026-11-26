@@ -46,6 +46,13 @@ pub fn get_settings(conn: &Connection) -> AppResult<Settings> {
     }
 }
 
+/// Arayüzden gelen ayarları kaydeder ama sessiz süreyi (`quiet_until`) DB'dekiyle korur:
+/// sessizliği sadece tepsi yönetir, arayüzdeki kopya eskimiş olabilir.
+pub fn save_settings_from_ui(conn: &Connection, s: &Settings) -> AppResult<()> {
+    let quiet_until = get_settings(conn).map(|cur| cur.quiet_until).unwrap_or(s.quiet_until);
+    save_settings(conn, &Settings { quiet_until, ..s.clone() })
+}
+
 pub fn save_settings(conn: &Connection, s: &Settings) -> AppResult<()> {
     let json = serde_json::to_string(s).map_err(|e| AppError::Other(e.to_string()))?;
     conn.execute("INSERT INTO settings (key, value) VALUES ('settings', ?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [json])?;
@@ -135,6 +142,21 @@ mod tests {
         log_nudge_shown(&c, "task", "t2", NOW + 30).unwrap();
         log_nudge_action(&c, &id, "done", NOW + 40).unwrap();
         assert_eq!(nudges_shown_since(&c, "t1", NOW).unwrap(), 2);
+    }
+
+    #[test]
+    fn saving_from_the_ui_keeps_the_quiet_period() {
+        let c = db::open_in_memory().unwrap();
+        let mut s = get_settings(&c).unwrap();
+        s.quiet_until = Some(5_000);
+        save_settings(&c, &s).unwrap(); // tepsi: "1 saat sessiz"
+        let mut stale = s.clone();
+        stale.quiet_until = None;
+        stale.sound_enabled = false;
+        save_settings_from_ui(&c, &stale).unwrap(); // ayarlar ekranındaki eski kopya
+        let got = get_settings(&c).unwrap();
+        assert_eq!(got.quiet_until, Some(5_000));
+        assert!(!got.sound_enabled);
     }
 
     #[test]

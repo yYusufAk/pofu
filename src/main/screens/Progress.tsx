@@ -23,7 +23,7 @@ function HourStrip({ hours }: { hours: number[] }) {
   const max = Math.max(...hours, 1);
   const total = hours.reduce((a, b) => a + b, 0);
   if (total < MIN_HOUR_SAMPLES) return <p className="text-sm text-muted">{t("progress.hoursEmpty")}</p>;
-  const top = [...hours.keys()].sort((a, b) => hours[b] - hours[a]).slice(0, 2).sort((a, b) => a - b);
+  const top = [...hours.keys()].filter((h) => hours[h] > 0).sort((a, b) => hours[b] - hours[a]).slice(0, 2).sort((a, b) => a - b);
 
   return (
     <div>
@@ -55,7 +55,9 @@ function HourStrip({ hours }: { hours: number[] }) {
         <span>18</span>
         <span>23</span>
       </div>
-      <p className="mt-3 text-sm">{t("progress.peakHours", { a: pad(top[0]), b: pad(top[1]) })}</p>
+      <p className="mt-3 text-sm">
+        {top.length > 1 ? t("progress.peakHours", { a: pad(top[0]), b: pad(top[1]) }) : t("progress.peakHour", { a: pad(top[0]) })}
+      </p>
       <table className="sr-only">
         <caption>{t("progress.hoursTitle")}</caption>
         <tbody>
@@ -116,6 +118,7 @@ export default function Progress() {
             <li key={d} className="flex flex-col items-center gap-1.5">
               <span className={`h-9 w-9 rounded-full ${(p.activeDaysMask & (1 << i)) !== 0 ? "bg-sun" : "bg-soft"}`} aria-hidden="true" />
               <span className="text-xs text-muted">{d}</span>
+              <span className="sr-only">{(p.activeDaysMask & (1 << i)) !== 0 ? t("progress.dayActive") : t("progress.dayEmpty")}</span>
             </li>
           ))}
         </ol>

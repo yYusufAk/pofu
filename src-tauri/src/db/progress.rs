@@ -40,7 +40,7 @@ fn times(conn: &Connection, sql: &str, since: i64) -> AppResult<Vec<i64>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Yapılan işlerin anları (tamamlanan görevler + "Başladım"/"Tamam"/"Yaptım" eylemleri) — `since`'ten beri.
+/// Yapılan işlerin anları (tamamlanan görevler + "Başladım" + hatırlatıcı "Tamam") — `since`'ten beri.
 fn activity(conn: &Connection, since: i64) -> AppResult<Vec<i64>> {
     let mut v = times(
         conn,
@@ -49,7 +49,8 @@ fn activity(conn: &Connection, since: i64) -> AppResult<Vec<i64>> {
     )?;
     v.extend(times(
         conn,
-        "SELECT action_at FROM nudges WHERE deleted_at IS NULL AND action IN ('done','started') AND action_at >= ?1",
+        // Görev "Yaptım"ı zaten completed_at ile sayıldı; buradan sadece "Başladım" ve hatırlatıcı "Tamam".
+        "SELECT action_at FROM nudges WHERE deleted_at IS NULL AND (action='started' OR (action='done' AND kind='reminder')) AND action_at >= ?1",
         since,
     )?);
     Ok(v)
@@ -231,6 +232,21 @@ mod tests {
         assert_eq!(s.hours[10], 2);
         assert_eq!(s.hours[14], 1);
         assert_eq!(s.hours[9], 0);
+    }
+
+    #[test]
+    fn task_done_from_popup_counts_once() {
+        let c = db::open_in_memory().unwrap();
+        // pop-up'tan "Yaptım": görev tamamlanır VE nudge 'done' kaydı düşer — tek iş.
+        done_task(&c, u("2026-11-25 16:10"));
+        let n = profile::log_nudge_shown(&c, "task", "t", u("2026-11-25 16:09")).unwrap();
+        profile::log_nudge_action(&c, &n, "done", u("2026-11-25 16:10")).unwrap();
+        // hatırlatıcıda "Tamam" ise sayılır
+        let r = profile::log_nudge_shown(&c, "reminder", "r", u("2026-11-25 17:00")).unwrap();
+        profile::log_nudge_action(&c, &r, "done", u("2026-11-25 17:01")).unwrap();
+        let s = summarize(&c, &UtcClock, &prof(), u(NOW)).unwrap();
+        assert_eq!(s.hours[16], 1);
+        assert_eq!(s.hours[17], 1);
     }
 
     #[test]

@@ -67,7 +67,7 @@ pub fn settings_get(state: State<'_, AppState>) -> AppResult<Settings> {
 
 #[tauri::command]
 pub fn settings_save(state: State<'_, AppState>, settings: Settings) -> AppResult<()> {
-    profile::save_settings(&lock(&state.db), &settings)
+    profile::save_settings_from_ui(&lock(&state.db), &settings)
 }
 
 #[tauri::command]

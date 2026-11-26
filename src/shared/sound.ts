@@ -34,6 +34,7 @@ const MELODIES: Record<ChimeKind, Note[]> = {
 };
 
 const PEAK_GAIN = 0.08;
+const RESUME_GRACE_MS = 400;
 
 let shared: AudioContext | null | undefined;
 
@@ -47,8 +48,23 @@ function defaultContext(): AudioContext | null {
 /** Türe göre kısa (< 0,6 sn), alçak sesli bir ton çalar. Ses yoksa ya da hata olursa sessizce geçer. */
 export function chime(kind: ChimeKind, ctx: AudioContext | null = defaultContext()): void {
   if (!ctx) return;
+  if (ctx.state === "suspended") {
+    // Odaksız pop-up'ta bağlam askıda başlayabilir. Hemen açılırsa çal; geç açılırsa o sesi atla
+    // (yoksa notalar birikip sonradan "Yaptım" sesiyle üst üste çalar).
+    const asked = Date.now();
+    ctx
+      .resume()
+      .then(() => {
+        if (Date.now() - asked < RESUME_GRACE_MS) play(kind, ctx);
+      })
+      .catch(() => undefined);
+    return;
+  }
+  play(kind, ctx);
+}
+
+function play(kind: ChimeKind, ctx: AudioContext): void {
   try {
-    if (ctx.state === "suspended") void ctx.resume();
     const t0 = ctx.currentTime + 0.01;
     for (const n of MELODIES[kind]) {
       const gain = ctx.createGain();
