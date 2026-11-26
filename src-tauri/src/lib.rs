@@ -2,6 +2,7 @@ pub mod db;
 pub mod domain;
 pub mod engine;
 pub mod error;
+pub mod platform;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
