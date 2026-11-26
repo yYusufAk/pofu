@@ -1,4 +1,5 @@
 import Pofu, { type Mood } from "../shared/Pofu";
+import PofuWalker from "../shared/PofuWalker";
 
 const MOODS: Mood[] = ["idle", "wave", "happy", "sympathetic", "sleepy", "cheer"];
 
@@ -12,6 +13,13 @@ export default function PofuGallery() {
           <figcaption className="text-sm text-muted">{m}</figcaption>
         </figure>
       ))}
+      <figure className="flex flex-col items-center gap-2">
+        <Pofu mood="idle" size={140} walking />
+        <figcaption className="text-sm text-muted">walking</figcaption>
+      </figure>
+      <div className="col-span-3 w-full">
+        <PofuWalker size={70} />
+      </div>
     </div>
   );
 }

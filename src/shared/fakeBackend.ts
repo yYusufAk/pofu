@@ -9,7 +9,9 @@ const now = () => Math.floor(Date.now() / 1000);
 let tasks: Task[] = [];
 let reminders: Reminder[] = [];
 let cards: Card[] = [];
-let profile: DayProfile | null = null;
+// Tarayıcı önizlemesinde ?demo ile onboarding atlanır (sadece sahte arka uç).
+let profile: DayProfile | null =
+  typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither" } : null;
 let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true, mascotEnabled: true, theme: "system" };
 
 function emit(event: string, payload: unknown = null) {

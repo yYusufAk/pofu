@@ -26,6 +26,7 @@ export default function PopupApp() {
   const busy = useRef(false);
   const prefs = useRef({ sound: true, mascot: true });
   const [mood, setMood] = useState<Mood>("wave");
+  const [arriving, setArriving] = useState(true);
   const moodTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -34,9 +35,9 @@ export default function PopupApp() {
       prefs.current = { sound: payload.soundEnabled, mascot: payload.mascotEnabled };
       applyTheme(payload.theme);
       if (payload.soundEnabled) chime(p.kind);
-      setMood("wave");
+      setArriving(true);
+      setMood("idle");
       clearTimeout(moodTimer.current);
-      moodTimer.current = setTimeout(() => setMood("idle"), 2400);
       busy.current = false;
       setExit("fade");
       setMode("task");
@@ -133,9 +134,23 @@ export default function PopupApp() {
             className="relative w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
           >
             {prefs.current.mascot && (
-              <div className="pointer-events-none absolute -top-11 right-5">
-                <Pofu mood={mood} size={72} />
-              </div>
+              <motion.div
+                className="pointer-events-none absolute -top-11 right-5"
+                initial={{ x: 150, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ x: { duration: 1, ease: "linear" }, opacity: { duration: 0.2 } }}
+                onAnimationComplete={() => {
+                  if (!arriving) return;
+                  setArriving(false);
+                  setMood((m) => (m === "idle" ? "wave" : m));
+                  moodTimer.current = setTimeout(() => setMood((m) => (m === "wave" ? "idle" : m)), 2400);
+                }}
+              >
+                {/* sağdan sola yürürken yüzü gittiği yöne döner */}
+                <div style={{ transform: `scaleX(${arriving ? -1 : 1})` }}>
+                  <Pofu mood={mood} size={72} walking={arriving} />
+                </div>
+              </motion.div>
             )}
             {item.kind === "review" ? (
               <ReviewSession

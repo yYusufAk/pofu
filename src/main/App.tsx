@@ -3,6 +3,7 @@ import { onTasksChanged } from "../shared/api";
 import { applyTheme } from "../shared/theme";
 import Nav from "./components/Nav";
 import PofuGallery from "./PofuGallery";
+import PofuWalker from "../shared/PofuWalker";
 import Memory from "./screens/Memory";
 import Onboarding from "./screens/Onboarding";
 import Progress from "./screens/Progress";
@@ -43,7 +44,14 @@ export default function App() {
         ) : screen === "settings" ? (
           <SettingsScreen />
         ) : (
-          <Today />
+          <>
+            <Today />
+            {(settings?.mascotEnabled ?? true) && (
+              <div className="pointer-events-none fixed inset-x-0 bottom-3 left-[72px] mx-auto max-w-[680px] px-8">
+                <PofuWalker size={60} />
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
