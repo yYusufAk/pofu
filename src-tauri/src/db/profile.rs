@@ -1,3 +1,64 @@
+use rusqlite::{Connection, OptionalExtension, params};
+use uuid::Uuid;
+
+use crate::domain::{DayProfile, Settings};
+use crate::engine::chronotype::classify;
+use crate::error::{AppError, AppResult};
+
+pub fn get_profile(conn: &Connection) -> AppResult<Option<DayProfile>> {
+    Ok(conn
+        .query_row("SELECT wake_min, sleep_min, rmeq_score FROM day_profile WHERE id = 1", [], |r| {
+            let score: u8 = r.get(2)?;
+            Ok(DayProfile { wake_min: r.get(0)?, sleep_min: r.get(1)?, rmeq_score: score, chronotype: classify(score) })
+        })
+        .optional()?)
+}
+
+pub fn save_profile(conn: &Connection, p: &DayProfile, now: i64) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO day_profile (id, wake_min, sleep_min, rmeq_score, updated_at) VALUES (1, ?1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET wake_min=excluded.wake_min, sleep_min=excluded.sleep_min, rmeq_score=excluded.rmeq_score, updated_at=excluded.updated_at",
+        params![p.wake_min, p.sleep_min, p.rmeq_score, now],
+    )?;
+    Ok(())
+}
+
+pub fn get_settings(conn: &Connection) -> AppResult<Settings> {
+    let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = 'settings'", [], |r| r.get(0)).optional()?;
+    match raw {
+        Some(s) => serde_json::from_str(&s).map_err(|e| AppError::Other(e.to_string())),
+        None => Ok(Settings::default()),
+    }
+}
+
+pub fn save_settings(conn: &Connection, s: &Settings) -> AppResult<()> {
+    let json = serde_json::to_string(s).map_err(|e| AppError::Other(e.to_string()))?;
+    conn.execute("INSERT INTO settings (key, value) VALUES ('settings', ?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [json])?;
+    Ok(())
+}
+
+pub fn log_nudge_shown(conn: &Connection, task_id: &str, now: i64) -> AppResult<String> {
+    let id = Uuid::now_v7().to_string();
+    conn.execute(
+        "INSERT INTO nudges (id, kind, ref_id, shown_at, created_at, updated_at) VALUES (?1, 'task', ?2, ?3, ?3, ?3)",
+        params![id, task_id, now],
+    )?;
+    Ok(id)
+}
+
+pub fn log_nudge_action(conn: &Connection, nudge_id: &str, action: &str, now: i64) -> AppResult<()> {
+    conn.execute("UPDATE nudges SET action=?2, action_at=?3, updated_at=?3 WHERE id=?1", params![nudge_id, action, now])?;
+    Ok(())
+}
+
+pub fn nudges_shown_since(conn: &Connection, task_id: &str, since: i64) -> AppResult<u32> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM nudges WHERE ref_id=?1 AND shown_at >= ?2 AND deleted_at IS NULL",
+        params![task_id, since],
+        |r| r.get(0),
+    )?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,2 +1,47 @@
 pub mod profile;
 pub mod tasks;
+
+use std::path::Path;
+
+use rusqlite::Connection;
+use rusqlite_migration::{M, Migrations};
+
+use crate::error::{AppError, AppResult};
+
+const MIGRATION_1: &str = "
+CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, difficulty INTEGER NOT NULL DEFAULT 2 CHECK (difficulty BETWEEN 1 AND 3),
+  due_at INTEGER, first_step TEXT, why TEXT, when_where TEXT, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done')),
+  snooze_count INTEGER NOT NULL DEFAULT 0, snoozed_until INTEGER, started_at INTEGER, parent_id TEXT REFERENCES tasks(id), list_id TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, completed_at INTEGER, deleted_at INTEGER);
+CREATE INDEX idx_tasks_open ON tasks(status, deleted_at);
+CREATE TABLE nudges (id TEXT PRIMARY KEY, kind TEXT NOT NULL, ref_id TEXT NOT NULL, shown_at INTEGER NOT NULL, action TEXT, action_at INTEGER,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER);
+CREATE INDEX idx_nudges_ref ON nudges(ref_id, shown_at);
+CREATE TABLE day_profile (id INTEGER PRIMARY KEY CHECK (id = 1), wake_min INTEGER NOT NULL, sleep_min INTEGER NOT NULL, rmeq_score INTEGER NOT NULL,
+  learned_json TEXT, updated_at INTEGER NOT NULL);
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+";
+
+fn migrate(conn: &mut Connection) -> AppResult<()> {
+    Migrations::new(vec![M::up(MIGRATION_1)])
+        .to_latest(conn)
+        .map_err(|e| AppError::Other(format!("migration: {e}")))
+}
+
+pub fn open(path: &Path) -> AppResult<Connection> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| AppError::Other(e.to_string()))?;
+    }
+    let mut conn = Connection::open(path)?;
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    migrate(&mut conn)?;
+    Ok(conn)
+}
+
+pub fn open_in_memory() -> AppResult<Connection> {
+    let mut conn = Connection::open_in_memory()?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    migrate(&mut conn)?;
+    Ok(conn)
+}
