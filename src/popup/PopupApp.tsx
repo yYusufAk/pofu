@@ -2,7 +2,10 @@ import confetti from "canvas-confetti";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
-import type { PopupActionKind, PopupItem, ReminderAction, SnoozeChoice } from "../shared/types";
+import { chime } from "../shared/sound";
+import { applyTheme } from "../shared/theme";
+import type { PopupActionKind, PopupItem, PopupPayload, ReminderAction, SnoozeChoice } from "../shared/types";
+import Pofu, { type Mood } from "../shared/Pofu";
 import BreakdownPrompt from "./BreakdownPrompt";
 import ReminderPopup from "./ReminderPopup";
 import ReviewSession from "./ReviewSession";
@@ -21,29 +24,43 @@ export default function PopupApp() {
   const confettiCanvas = useRef<HTMLCanvasElement>(null);
   // Bir eylem sürerken (kutlama dahil) ikinci tıklama/Esc yok sayılır: çift erteleme veya bitmiş işi erteleme olmaz.
   const busy = useRef(false);
+  const prefs = useRef({ sound: true, mascot: true });
+  const [mood, setMood] = useState<Mood>("wave");
+  const [arriving, setArriving] = useState(true);
+  const moodTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    const show = (p: PopupItem) => {
+    const show = (payload: PopupPayload) => {
+      const p = payload.item;
+      prefs.current = { sound: payload.soundEnabled, mascot: payload.mascotEnabled };
+      applyTheme(payload.theme);
+      if (payload.soundEnabled) chime(p.kind);
+      setArriving(true);
+      setMood("idle");
+      clearTimeout(moodTimer.current);
       busy.current = false;
       setExit("fade");
       setMode("task");
       setItem(p);
     };
-    const un = onPopupShow((p) => show(p.item));
+    const un = onPopupShow(show);
     // İçerik alınamazsa (öğe silindi vb.) görünmez pencere ekranda kalmasın.
     void popupCurrent()
-      .then((p) => (p ? show(p.item) : undefined))
+      .then((p) => (p ? show(p) : undefined))
       .catch(() => void popupClose());
     return () => void un.then((f) => f());
   }, []);
 
   const leave = useCallback((how: Exit = "fade") => {
+    if (how === "sink") setMood("sleepy");
     setExit(how);
     setItem(null);
   }, []);
 
   const celebrate = useCallback((holdMs = 700) => {
     setMode("celebrating");
+    setMood(holdMs > 700 ? "cheer" : "happy");
+    if (prefs.current.sound) chime("done");
     if (confettiCanvas.current) {
       const fire = confetti.create(confettiCanvas.current, { resize: true });
       void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: CONFETTI_COLORS, ticks: 120 });
@@ -60,6 +77,7 @@ export default function PopupApp() {
         celebrate();
       } else if (kind === "snooze" && out.offerBreakdown) {
         busy.current = false;
+        setMood("sympathetic");
         setMode("breakdown");
       } else {
         leave(kind === "snooze" || kind === "notToday" ? "sink" : "fade");
@@ -100,7 +118,8 @@ export default function PopupApp() {
   const label = !item ? "" : item.kind === "task" ? item.task.title : item.kind === "reminder" ? item.reminder.title : "Tekrar zamanı";
 
   return (
-    <div className="grid h-screen w-screen place-items-center">
+    // pt-12: kartın üstünde Pofu (ve tezahürat yıldızları) için yer; uzun kartlarda kafası kesilmesin.
+    <div className="grid h-screen w-screen place-items-center pt-12 pb-2">
       <canvas ref={confettiCanvas} className="pointer-events-none fixed inset-0 h-full w-full" />
       <AnimatePresence onExitComplete={() => void popupClose()}>
         {item && (
@@ -113,8 +132,27 @@ export default function PopupApp() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ ...exitAnim, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
-            className="w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
+            className="relative w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
           >
+            {prefs.current.mascot && (
+              <motion.div
+                className="pointer-events-none absolute -top-11 right-5"
+                initial={{ x: 150, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ x: { duration: 1, ease: "linear" }, opacity: { duration: 0.2 } }}
+                onAnimationComplete={() => {
+                  if (!arriving) return;
+                  setArriving(false);
+                  setMood((m) => (m === "idle" ? "wave" : m));
+                  moodTimer.current = setTimeout(() => setMood((m) => (m === "wave" ? "idle" : m)), 2400);
+                }}
+              >
+                {/* sağdan sola yürürken yüzü gittiği yöne döner */}
+                <div style={{ transform: `scaleX(${arriving ? -1 : 1})` }}>
+                  <Pofu mood={mood} size={72} walking={arriving} />
+                </div>
+              </motion.div>
+            )}
             {item.kind === "review" ? (
               <ReviewSession
                 cards={item.cards}

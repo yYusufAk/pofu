@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { autostartEnable, profileSave, settingsSave } from "../../shared/api";
+import { autostartEnable, profileSave, settingsGet, settingsSave } from "../../shared/api";
+import { minToHHMM } from "../../shared/format";
 import type { Intensity } from "../../shared/types";
-import CloudMark from "../components/CloudMark";
+import Pofu from "../../shared/Pofu";
 import { useApp } from "../store";
 
 type Option = { label: string; points: number };
@@ -49,12 +50,15 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
 export default function Onboarding() {
   const { t } = useTranslation();
   const setProfile = useApp((s) => s.setProfile);
+  const existing = useApp((s) => s.profile);
+  const setRedoOnboarding = useApp((s) => s.setRedoOnboarding);
   const refresh = useApp((s) => s.refresh);
   const [step, setStep] = useState(0);
-  const [wake, setWake] = useState("07:30");
-  const [sleep, setSleep] = useState("23:30");
+  const [wake, setWake] = useState(existing ? minToHHMM(existing.wakeMin) : "07:30");
+  const [sleep, setSleep] = useState(existing ? minToHHMM(existing.sleepMin) : "23:30");
   const [answers, setAnswers] = useState<(number | null)[]>([null, null, null, null, null]);
-  const [intensity, setIntensity] = useState<Intensity>("insistent");
+  const currentIntensity = useApp((s) => s.settings?.intensity);
+  const [intensity, setIntensity] = useState<Intensity>(currentIntensity ?? "insistent");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,9 +78,13 @@ export default function Onboarding() {
         sleepMin: toMin(sleep),
         rmeqAnswers: answers.map((a) => a ?? 0) as [number, number, number, number, number],
       });
-      await settingsSave({ intensity, soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true });
-      await autostartEnable().catch(() => undefined);
+      // Önceki ayarlar korunur; onboarding sadece yoğunluğu belirler.
+      // Otomatik başlatma sadece ilk kurulumda açılır (sonradan kapattıysa yeniden açılmaz).
+      const current = await settingsGet();
+      await settingsSave({ ...current, intensity });
+      if (!existing) await autostartEnable().catch(() => undefined);
       setProfile(profile);
+      setRedoOnboarding(false);
       await refresh();
     } catch {
       setError(t("onboarding.saveError"));
@@ -94,7 +102,7 @@ export default function Onboarding() {
   if (step === 0) {
     body = (
       <>
-        <CloudMark className="mx-auto mb-8 h-24 w-32" />
+        <Pofu mood="wave" size={150} className="mx-auto mb-6" />
         <h1 className="text-center text-[34px] font-extrabold">{t("onboarding.welcome")}</h1>
         <p className="mt-3 text-center text-lg text-muted">{t("onboarding.welcomeBody")}</p>
       </>
@@ -184,6 +192,10 @@ export default function Onboarding() {
           {step > 0 ? (
             <button type="button" onClick={() => setStep(step - 1)} className="rounded-full px-4 py-2 text-muted hover:text-ink">
               {t("onboarding.back")}
+            </button>
+          ) : existing ? (
+            <button type="button" onClick={() => setRedoOnboarding(false)} className="rounded-full px-4 py-2 text-muted hover:text-ink">
+              {t("onboarding.cancel")}
             </button>
           ) : (
             <span />

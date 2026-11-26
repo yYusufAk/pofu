@@ -6,7 +6,9 @@ use super::require_profile;
 use crate::db::profile;
 use crate::domain::{DayProfile, Settings};
 use crate::engine::chronotype::{classify, rmeq_score};
-use crate::engine::daymap::{Window, WindowSpan, minutes_since_wake, spans, window_at};
+use crate::engine::daymap::{
+    Window, WindowSpan, minutes_since_wake, spans, validate_times, window_at,
+};
 use crate::error::{AppError, AppResult};
 use crate::runtime::{AppState, lock, now_local, now_unix};
 
@@ -34,9 +36,7 @@ pub fn profile_get(state: State<'_, AppState>) -> AppResult<Option<DayProfile>> 
 
 #[tauri::command]
 pub fn profile_save(state: State<'_, AppState>, input: ProfileInput) -> AppResult<DayProfile> {
-    if input.wake_min >= 1440 || input.sleep_min >= 1440 || input.wake_min == input.sleep_min {
-        return Err(AppError::Validation("wake/sleep".into()));
-    }
+    validate_times(input.wake_min, input.sleep_min)?;
     let score = rmeq_score(input.rmeq_answers)?;
     let p = DayProfile {
         wake_min: input.wake_min,
@@ -67,7 +67,7 @@ pub fn settings_get(state: State<'_, AppState>) -> AppResult<Settings> {
 
 #[tauri::command]
 pub fn settings_save(state: State<'_, AppState>, settings: Settings) -> AppResult<()> {
-    profile::save_settings(&lock(&state.db), &settings)
+    profile::save_settings_from_ui(&lock(&state.db), &settings)
 }
 
 #[tauri::command]
@@ -81,5 +81,28 @@ pub fn autostart_enable(app: AppHandle) -> AppResult<()> {
 pub fn autostart_is_enabled(app: AppHandle) -> AppResult<bool> {
     app.autolaunch()
         .is_enabled()
+        .map_err(|e| AppError::Other(e.to_string()))
+}
+
+/// Sadece kalkış/yatış saatlerini değiştirir; kronotip skoru korunur.
+#[tauri::command]
+pub fn profile_set_times(
+    state: State<'_, AppState>,
+    wake_min: u16,
+    sleep_min: u16,
+) -> AppResult<DayProfile> {
+    validate_times(wake_min, sleep_min)?;
+    let db = lock(&state.db);
+    let mut p = require_profile(&db)?;
+    p.wake_min = wake_min;
+    p.sleep_min = sleep_min;
+    profile::save_profile(&db, &p, now_unix())?;
+    Ok(p)
+}
+
+#[tauri::command]
+pub fn autostart_disable(app: AppHandle) -> AppResult<()> {
+    app.autolaunch()
+        .disable()
         .map_err(|e| AppError::Other(e.to_string()))
 }

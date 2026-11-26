@@ -107,6 +107,20 @@ pub struct Settings {
     /// Hatırlatma kartları önce bulanık mı gösterilsin.
     #[serde(default = "default_true")]
     pub blur_exposure: bool,
+    /// Pofu maskotu gösterilsin mi.
+    #[serde(default = "default_true")]
+    pub mascot_enabled: bool,
+    #[serde(default)]
+    pub theme: Theme,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
 }
 
 fn default_new_per_day() -> u8 {
@@ -125,6 +139,8 @@ impl Default for Settings {
             quiet_until: None,
             new_per_day: default_new_per_day(),
             blur_exposure: true,
+            mascot_enabled: true,
+            theme: Theme::System,
         }
     }
 }

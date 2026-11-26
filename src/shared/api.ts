@@ -10,6 +10,7 @@ import type {
   PopupOutcome,
   NewReminder,
   PopupPayload,
+  ProgressSummary,
   ProfileInput,
   Reminder,
   ReminderAction,
@@ -53,6 +54,8 @@ export const settingsGet = () => call<Settings>("settings_get");
 export const settingsSave = (settings: Settings) => call<void>("settings_save", { settings });
 export const autostartEnable = () => call<void>("autostart_enable");
 export const autostartIsEnabled = () => call<boolean>("autostart_is_enabled");
+export const autostartDisable = () => call<void>("autostart_disable");
+export const profileSetTimes = (wakeMin: number, sleepMin: number) => call<DayProfile>("profile_set_times", { wakeMin, sleepMin });
 
 export const popupAction = (taskId: string, action: PopupActionKind, snooze?: SnoozeChoice) =>
   call<PopupOutcome>("popup_action", { taskId, action, snooze: snooze ?? null });
@@ -85,6 +88,7 @@ export const reviewStartNow = () => call<void>("review_start_now");
 export const cardsImport = (text: string, format: "csv" | "ankiTxt") => call<number>("cards_import", { text, format });
 export const cardsExportCsv = () => call<string>("cards_export_csv");
 export const backupJson = () => call<string>("backup_json");
+export const progressSummary = () => call<ProgressSummary>("progress_summary");
 export const onCardsChanged = (cb: () => void) => on<null>("cards:changed", () => cb());
 
 export const onRemindersChanged = (cb: () => void) => on<null>("reminders:changed", () => cb());

@@ -3,6 +3,7 @@
 pub mod cards;
 pub mod popup;
 pub mod profile;
+pub mod progress;
 pub mod reminders;
 pub mod tasks;
 

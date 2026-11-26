@@ -204,7 +204,8 @@
           }
         ]
       }
-    }
+    },
+    "cancel": "Vazgeç"
   },
   "reminders": {
     "title": "Hatırlatıcılar",
@@ -340,5 +341,78 @@
     "finished": "Harika, {{count}} kart tamam!",
     "listen": "Dinle",
     "quit": "Bırak"
-  }
+  },
+  "settings": {
+    "title": "Ayarlar",
+    "subtitle": "Değişiklikler hemen kaydedilir.",
+    "saved": "Kaydedildi",
+    "day": {
+      "title": "Günün",
+      "wake": "Kalkış",
+      "sleep": "Yatış",
+      "sameTimes": "Kalkış ve yatış aynı olamaz.",
+      "retake": "Kronotip testini yeniden yap",
+      "retakeHint": "Zirve saatlerin bu teste göre belirlenir.",
+      "retakeButton": "Testi başlat"
+    },
+    "reminding": {
+      "title": "Hatırlatma",
+      "intensity": "Ne kadar ısrarcı olayım?"
+    },
+    "memory": {
+      "title": "Ezber",
+      "newPerDay": "Günde en fazla yeni kart",
+      "blur": "Hatırlatma kartlarını bulanık başlat",
+      "blurHint": "Önce hatırlamaya çalışırsın, sonra açarsın."
+    },
+    "feel": {
+      "title": "Görünüm ve his",
+      "theme": "Tema",
+      "themes": {
+        "system": "Sistem",
+        "light": "Açık",
+        "dark": "Koyu"
+      },
+      "mascot": "Pofu'yu göster",
+      "sound": "Sesler",
+      "tryChime": "Sesi dene"
+    },
+    "system": {
+      "title": "Sistem",
+      "autostart": "Windows açılışında başlat",
+      "autostartHint": "Pencere açmadan, sessizce tray'de başlar.",
+      "shortcut": "Hızlı ekleme kısayolu",
+      "backup": "Tam yedek indir (JSON)"
+    }
+  },
+  "progress": {
+    "title": "İlerleme",
+    "subtitle": "Kendini kimseyle kıyaslamadan, sadece neler yaptığına bak.",
+    "headline": "Bu hafta {{tasks}} iş, {{cards}} kart",
+    "fresh": "Yeni bir hafta, temiz sayfa",
+    "reminders": "{{count}} hatırlatıcıya \"Tamam\" dedin",
+    "activeDays": "Bu hafta {{count}} gün bir şeyler yaptın",
+    "greatWeek": "Harika bir hafta!",
+    "hoursTitle": "En verimli saatlerin",
+    "hoursHint": "Son 4 haftada işleri en çok bu saatlerde hallettin.",
+    "hoursEmpty": "Birkaç gün sonra burada saatlerin belirecek.",
+    "peakHours": "En yoğun: {{a}} ve {{b}}",
+    "memoryTitle": "Ezber",
+    "retention": "Hatırlama oranı (30 gün)",
+    "reviews": "{{count}} tekrar (30 gün)",
+    "cards": "{{count}} kart",
+    "noReviews": "İlk tekrarlarından sonra burada hatırlama oranın görünecek.",
+    "peakHour": "En yoğun: {{a}}",
+    "dayActive": "aktif",
+    "dayEmpty": "boş"
+  },
+  "weekdaysShort": [
+    "Pzt",
+    "Sal",
+    "Çar",
+    "Per",
+    "Cum",
+    "Cmt",
+    "Paz"
+  ]
 }

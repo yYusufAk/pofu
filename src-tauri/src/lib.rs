@@ -78,6 +78,8 @@ pub fn run() {
             commands::profile::settings_save,
             commands::profile::autostart_enable,
             commands::profile::autostart_is_enabled,
+            commands::profile::autostart_disable,
+            commands::profile::profile_set_times,
             commands::popup::popup_action,
             commands::popup::popup_save_first_step,
             commands::popup::popup_close,
@@ -101,6 +103,7 @@ pub fn run() {
             commands::cards::cards_import,
             commands::cards::cards_export_csv,
             commands::cards::backup_json,
+            commands::progress::progress_summary,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hadi");
