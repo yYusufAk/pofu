@@ -9,11 +9,11 @@ use tauri::{AppHandle, Manager};
 use super::popup::{show_item, toast_reminder};
 use super::{AppState, day_start_unix, lock, now_local, now_unix};
 use crate::clock::{LocalClock, SystemClock};
-use crate::db::{profile, reminders, tasks};
+use crate::db::{cards, profile, reminders, tasks};
 use crate::domain::DayProfile;
 use crate::engine::daymap::{Window, window_at, window_start};
 use crate::engine::recurrence::{Rule, goal_due_today};
-use crate::engine::scheduler::{ReminderDue, ShowRequest, TickCtx};
+use crate::engine::scheduler::{ReminderDue, ReviewDue, ShowRequest, TickCtx};
 use crate::engine::score::Candidate;
 use crate::engine::snooze::current_wake;
 use crate::error::AppResult;
@@ -113,7 +113,7 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     let state = app.state::<AppState>();
     let now = now_unix();
     let now_l = now_local();
-    let (prof, settings, cands, dues, idle) = {
+    let (prof, settings, cands, dues, idle, review) = {
         let db = lock(&state.db);
         let Ok(Some(prof)) = profile::get_profile(&db) else {
             return Duration::from_secs(IDLE_POLL_SECS.unsigned_abs());
@@ -121,8 +121,13 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         let settings = profile::get_settings(&db).unwrap_or_default();
         let cands = candidates(&db, Some(&prof)).unwrap_or_default();
         let dues = reminder_dues(&db, &prof, now, now_l).unwrap_or_default();
+        let review = cards::counts(&db, now, day_start_unix(Some(&prof)), settings.new_per_day)
+            .map(|k| ReviewDue {
+                cards_ready: k.due + k.new_available,
+            })
+            .ok();
         let idle = idle_delay(&db, now);
-        (prof, settings, cands, dues, idle)
+        (prof, settings, cands, dues, idle, review)
     };
     let ctx = TickCtx {
         now_unix: now,
@@ -136,7 +141,7 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     let (req, pending) = {
         let mut core = lock(&state.core);
         core.release_if_stale(ctx.now_unix, popup_alive);
-        let req = core.tick(&ctx, &dues, &cands, &snap);
+        let req = core.tick_with_review(&ctx, &dues, review.as_ref(), &cands, &snap);
         (req, core.is_pending())
     };
     match req {

@@ -7,16 +7,69 @@ use tauri_plugin_notification::NotificationExt;
 use super::windows::show_popup_no_activate;
 use super::{AppState, EV_POPUP_SHOW, emit_reminders_changed, lock, now_unix};
 use crate::clock::SystemClock;
-use crate::db::{profile, reminders, tasks};
-use crate::domain::{Reminder, Task};
+use crate::db::{cards, profile, reminders, tasks};
+use crate::domain::{Card, Reminder, Task};
+use crate::engine::fsrs::{CardState, Memory, preview};
 use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
 
 #[derive(Serialize, Clone, Debug)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum PopupItem {
-    Task { task: Task },
-    Reminder { reminder: Reminder },
+    Task {
+        task: Task,
+    },
+    Reminder {
+        reminder: Reminder,
+    },
+    /// Tekrar oturumu: kartlar ve her kart için Again/Hard/Good/Easy sonrası süreler (saniye).
+    Review {
+        cards: Vec<Card>,
+        previews: Vec<[i64; 4]>,
+        blur_exposure: bool,
+    },
+}
+
+/// Oturumdaki en fazla kart sayısı.
+pub const SESSION_SIZE: u32 = 5;
+
+/// Oturum kartları: önce vadesi gelmişler (en gecikmiş önce), yer kalırsa günlük sınır dahilinde yeni kartlar.
+pub fn build_session(db: &rusqlite::Connection, now: i64) -> AppResult<(Vec<Card>, bool)> {
+    let settings = profile::get_settings(db)?;
+    let prof = profile::get_profile(db)?;
+    let mut session = cards::due_review(db, now, SESSION_SIZE)?;
+    let room = SESSION_SIZE.saturating_sub(u32::try_from(session.len()).unwrap_or(SESSION_SIZE));
+    if room > 0 {
+        let left = cards::counts(
+            db,
+            now,
+            super::day_start_unix(prof.as_ref()),
+            settings.new_per_day,
+        )?
+        .new_available;
+        session.extend(cards::new_cards(db, room.min(left))?);
+    }
+    Ok((session, settings.blur_exposure))
+}
+
+/// Kart için düğme altı ipuçları (saniye).
+pub fn card_previews(card: &Card, now: i64) -> [i64; 4] {
+    let mem = match (card.state, card.stability, card.difficulty) {
+        (CardState::New, _, _) => None,
+        (_, Some(stability), Some(difficulty)) => Some(Memory {
+            stability,
+            difficulty,
+        }),
+        _ => None,
+    };
+    let elapsed = card
+        .last_review_at
+        .map_or(0.0, |l| (now - l).max(0) as f64 / 86_400.0);
+    preview(mem, elapsed, card.state).map(|d| d.num_seconds())
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -34,6 +87,19 @@ fn load(db: &rusqlite::Connection, item: &Item) -> AppResult<PopupItem> {
         Item::Reminder(id) => PopupItem::Reminder {
             reminder: reminders::get(db, id)?,
         },
+        Item::Review => {
+            let now = now_unix();
+            let (cards, blur_exposure) = build_session(db, now)?;
+            if cards.is_empty() {
+                return Err(AppError::NotFound("review cards".into()));
+            }
+            let previews = cards.iter().map(|c| card_previews(c, now)).collect();
+            PopupItem::Review {
+                cards,
+                previews,
+                blur_exposure,
+            }
+        }
     })
 }
 
@@ -41,6 +107,7 @@ fn kind_and_id(item: &Item) -> (&'static str, &str) {
     match item {
         Item::Task(id) => ("task", id),
         Item::Reminder(id) => ("reminder", id),
+        Item::Review => ("review", "session"),
     }
 }
 

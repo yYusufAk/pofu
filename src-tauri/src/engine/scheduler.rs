@@ -21,7 +21,20 @@ pub struct TickCtx {
 pub enum Item {
     Task(String),
     Reminder(String),
+    /// Ezber tekrar oturumu (içerik gösterim anında seçilir).
+    Review,
 }
+
+/// Tekrar için hazır kart sayısı (vadesi gelmiş + günlük sınır dahilindeki yeni kartlar).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReviewDue {
+    pub cards_ready: u32,
+}
+
+/// İki tekrar oturumu arasında en az bu kadar süre olur.
+pub const REVIEW_GAP_SECS: i64 = 75 * 60;
+/// Israrcı modda bu kadar kart birikmişse pencere fark etmeksizin oturum açılır (Sessiz hariç).
+const REVIEW_BACKLOG: u32 = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShowRequest {
@@ -52,6 +65,8 @@ pub struct SchedulerCore {
     showing_since: Option<i64>,
     /// Sadece görev pop-up'ları kapanınca güncellenir; hatırlatıcılar görev aralığını sıfırlamaz.
     last_closed: Option<i64>,
+    /// Son tekrar oturumunun kapandığı an.
+    last_review_closed: Option<i64>,
 }
 
 /// Pop-up penceresi bu kadar süre yoksa "gösteriliyor" durumu bırakılır (pencere oluşturulamadı / kapatıldı).
@@ -71,9 +86,13 @@ impl SchedulerCore {
     }
 
     pub fn on_closed(&mut self, now_unix: i64) {
-        if matches!(self.showing, Some(Item::Task(_))) {
-            self.last_closed = Some(now_unix);
-            self.pending = None;
+        match self.showing {
+            Some(Item::Task(_)) => {
+                self.last_closed = Some(now_unix);
+                self.pending = None;
+            }
+            Some(Item::Review) => self.last_review_closed = Some(now_unix),
+            _ => {}
         }
         self.showing = None;
         self.showing_since = None;
@@ -153,6 +172,34 @@ impl SchedulerCore {
         cands: &[Candidate],
         s: &Signals,
     ) -> Option<ShowRequest> {
+        self.tick_with_review(ctx, reminders, None, cands, s)
+    }
+
+    /// Tekrar oturumu: kart hazırsa, uygun pencerede (düşüş/ikinci dalga/yavaşlama ya da Israrcı birikim),
+    /// son oturumdan 75 dk sonra ve bir kırılma noktasında.
+    fn review_ready(&self, ctx: &TickCtx, review: Option<&ReviewDue>, s: &Signals) -> bool {
+        let Some(r) = review.filter(|r| r.cards_ready > 0) else {
+            return false;
+        };
+        let window_ok = matches!(
+            ctx.window,
+            Window::Dip | Window::SecondWind | Window::WindDown
+        ) || (ctx.intensity == Intensity::Insistent
+            && r.cards_ready >= REVIEW_BACKLOG);
+        let gap_ok = self
+            .last_review_closed
+            .is_none_or(|l| ctx.now_unix - l >= REVIEW_GAP_SECS);
+        window_ok && gap_ok && decide(s, 0) == Delivery::ShowNow
+    }
+
+    pub fn tick_with_review(
+        &mut self,
+        ctx: &TickCtx,
+        reminders: &[ReminderDue],
+        review: Option<&ReviewDue>,
+        cands: &[Candidate],
+        s: &Signals,
+    ) -> Option<ShowRequest> {
         if self.showing.is_some() {
             return None;
         }
@@ -162,6 +209,9 @@ impl SchedulerCore {
         if ctx.window == Window::Quiet || ctx.quiet_until.is_some_and(|q| q > ctx.now_unix) {
             self.pending = None;
             return None;
+        }
+        if self.review_ready(ctx, review, s) {
+            return self.show(Item::Review, ctx.now_unix);
         }
         if let Some(p) = &self.pending
             && !cands.iter().any(|c| c.task.id == p.task_id)
@@ -612,6 +662,165 @@ mod tests {
                 &TYPING
             ),
             show_rem("su")
+        );
+    }
+
+    fn review(n: u32) -> ReviewDue {
+        ReviewDue { cards_ready: n }
+    }
+    const REVIEW: Option<ShowRequest> = Some(ShowRequest::Show(Item::Review));
+
+    #[test]
+    fn review_session_in_dip_when_cards_ready() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Dip), &[], Some(&review(5)), &[], &SHOW),
+            REVIEW
+        );
+        let mut empty = SchedulerCore::default();
+        assert_eq!(
+            empty.tick_with_review(&ctx(T, Window::Dip), &[], Some(&review(0)), &[], &SHOW),
+            None
+        );
+    }
+
+    #[test]
+    fn no_review_in_peak_unless_insistent_backlog() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Peak), &[], Some(&review(5)), &[], &SHOW),
+            None
+        );
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Peak), &[], Some(&review(12)), &[], &SHOW),
+            REVIEW
+        );
+        let mut calm = SchedulerCore::default();
+        let mut c = ctx(T, Window::Peak);
+        c.intensity = Intensity::Balanced;
+        assert_eq!(
+            calm.tick_with_review(&c, &[], Some(&review(12)), &[], &SHOW),
+            None
+        );
+    }
+
+    #[test]
+    fn review_waits_for_breakpoint() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Dip), &[], Some(&review(5)), &[], &TYPING),
+            None
+        );
+    }
+
+    #[test]
+    fn review_gap_75_min() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Dip), &[], Some(&review(5)), &[], &SHOW),
+            REVIEW
+        );
+        core.on_closed(T);
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T + 60 * 60, Window::Dip),
+                &[],
+                Some(&review(5)),
+                &[],
+                &SHOW
+            ),
+            None
+        );
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T + 76 * 60, Window::Dip),
+                &[],
+                Some(&review(5)),
+                &[],
+                &SHOW
+            ),
+            REVIEW
+        );
+    }
+
+    #[test]
+    fn review_close_does_not_reset_task_gap() {
+        let mut core = SchedulerCore::default();
+        core.force(Item::Task("önceki".into()), T - 60);
+        core.on_closed(T);
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T + 5 * 60, Window::Dip),
+                &[],
+                Some(&review(5)),
+                &[cand("a")],
+                &SHOW
+            ),
+            REVIEW
+        );
+        core.on_closed(T + 8 * 60);
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T + 26 * 60, Window::Dip),
+                &[],
+                Some(&review(5)),
+                &[cand("a")],
+                &SHOW
+            ),
+            Some(ShowRequest::Show(Item::Task("a".into())))
+        );
+    }
+
+    #[test]
+    fn reminder_beats_review_beats_task() {
+        let mut core = SchedulerCore::default();
+        let rs = [rem("ilac", T, true)];
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T, Window::Dip),
+                &rs,
+                Some(&review(5)),
+                &[cand("a")],
+                &SHOW
+            ),
+            show_rem("ilac")
+        );
+        core.on_closed(T + 5);
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T + 6, Window::Dip),
+                &[],
+                Some(&review(5)),
+                &[cand("a")],
+                &SHOW
+            ),
+            REVIEW
+        );
+        core.on_closed(T + 60);
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(T + 61, Window::Dip),
+                &[],
+                Some(&review(5)),
+                &[cand("a")],
+                &SHOW
+            ),
+            Some(ShowRequest::Show(Item::Task("a".into())))
+        );
+    }
+
+    #[test]
+    fn quiet_until_blocks_review() {
+        let mut core = SchedulerCore::default();
+        let mut c = ctx(T, Window::Dip);
+        c.quiet_until = Some(T + 600);
+        assert_eq!(
+            core.tick_with_review(&c, &[], Some(&review(30)), &[], &SHOW),
+            None
+        );
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Quiet), &[], Some(&review(30)), &[], &SHOW),
+            None
         );
     }
 }
