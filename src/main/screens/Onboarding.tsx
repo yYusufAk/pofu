@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { autostartEnable, profileSave, settingsGet, settingsSave } from "../../shared/api";
+import { minToHHMM } from "../../shared/format";
 import type { Intensity } from "../../shared/types";
 import Pofu from "../../shared/Pofu";
 import { useApp } from "../store";
@@ -49,10 +50,12 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
 export default function Onboarding() {
   const { t } = useTranslation();
   const setProfile = useApp((s) => s.setProfile);
+  const existing = useApp((s) => s.profile);
+  const setRedoOnboarding = useApp((s) => s.setRedoOnboarding);
   const refresh = useApp((s) => s.refresh);
   const [step, setStep] = useState(0);
-  const [wake, setWake] = useState("07:30");
-  const [sleep, setSleep] = useState("23:30");
+  const [wake, setWake] = useState(existing ? minToHHMM(existing.wakeMin) : "07:30");
+  const [sleep, setSleep] = useState(existing ? minToHHMM(existing.sleepMin) : "23:30");
   const [answers, setAnswers] = useState<(number | null)[]>([null, null, null, null, null]);
   const [intensity, setIntensity] = useState<Intensity>("insistent");
   const [saving, setSaving] = useState(false);
@@ -79,6 +82,7 @@ export default function Onboarding() {
       await settingsSave({ ...current, intensity, quietUntil: null });
       await autostartEnable().catch(() => undefined);
       setProfile(profile);
+      setRedoOnboarding(false);
       await refresh();
     } catch {
       setError(t("onboarding.saveError"));

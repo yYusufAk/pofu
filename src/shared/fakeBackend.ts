@@ -135,6 +135,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   autostart_enable: () => undefined,
   autostart_is_enabled: () => false,
+  autostart_disable: () => undefined,
+  profile_set_times: (a) => {
+    if (!profile) throw new Error("bulunamadı: profil");
+    profile = { ...profile, wakeMin: a.wakeMin as number, sleepMin: a.sleepMin as number };
+    return profile;
+  },
   popup_action: () => ({ offerBreakdown: false }),
   popup_save_first_step: () => undefined,
   popup_close: () => undefined,
@@ -209,6 +215,17 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   cards_import: () => 0,
   cards_export_csv: () => "front,back\n",
   backup_json: () => "{}",
+  progress_summary: () => ({
+    weekTasksDone: tasks.filter((t) => t.status === "done").length + 12,
+    weekRemindersDone: 9,
+    weekReviews: 86,
+    activeDaysWeek: 5,
+    activeDaysMask: 0b0011011,
+    hours: [0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 9, 7, 3, 2, 2, 4, 5, 6, 4, 3, 2, 1, 0, 0],
+    retention30d: 0.87,
+    reviews30d: 312,
+    cardsTotal: cards.length + 140,
+  }),
 };
 
 export const fakeBackend = {

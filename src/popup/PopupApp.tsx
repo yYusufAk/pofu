@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
 import { chime } from "../shared/sound";
+import { applyTheme } from "../shared/theme";
 import type { PopupActionKind, PopupItem, PopupPayload, ReminderAction, SnoozeChoice } from "../shared/types";
 import Pofu, { type Mood } from "../shared/Pofu";
 import BreakdownPrompt from "./BreakdownPrompt";
@@ -31,6 +32,7 @@ export default function PopupApp() {
     const show = (payload: PopupPayload) => {
       const p = payload.item;
       prefs.current = { sound: payload.soundEnabled, mascot: payload.mascotEnabled };
+      applyTheme(payload.theme);
       if (payload.soundEnabled) chime(p.kind);
       setMood("wave");
       clearTimeout(moodTimer.current);

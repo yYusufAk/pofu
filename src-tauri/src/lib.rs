@@ -78,6 +78,8 @@ pub fn run() {
             commands::profile::settings_save,
             commands::profile::autostart_enable,
             commands::profile::autostart_is_enabled,
+            commands::profile::autostart_disable,
+            commands::profile::profile_set_times,
             commands::popup::popup_action,
             commands::popup::popup_save_first_step,
             commands::popup::popup_close,

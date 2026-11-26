@@ -7,7 +7,7 @@ const items: { key: IconName; screen: Screen | null }[] = [
   { key: "today", screen: "today" },
   { key: "reminders", screen: "reminders" },
   { key: "memory", screen: "memory" },
-  { key: "progress", screen: null },
+  { key: "progress", screen: "progress" },
 ];
 
 export default function Nav() {
@@ -42,9 +42,12 @@ export default function Nav() {
       <div className="flex-1" />
       <button
         type="button"
-        disabled
-        title={`${t("nav.settings")} (${t("nav.soon")})`}
-        className="grid h-11 w-11 cursor-not-allowed place-items-center rounded-2xl text-muted/50"
+        aria-current={screen === "settings" ? "page" : undefined}
+        onClick={() => setScreen("settings")}
+        title={t("nav.settings")}
+        className={`grid h-11 w-11 place-items-center rounded-2xl transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+          screen === "settings" ? "bg-card text-primary shadow-[var(--shadow-soft)]" : "text-muted hover:bg-card/60 hover:text-ink"
+        }`}
       >
         <Icon name="settings" />
         <span className="sr-only">{t("nav.settings")}</span>

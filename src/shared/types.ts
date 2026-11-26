@@ -82,6 +82,7 @@ export interface PopupPayload {
   item: PopupItem;
   soundEnabled: boolean;
   mascotEnabled: boolean;
+  theme: Theme;
 }
 
 export interface PopupOutcome {
@@ -163,3 +164,15 @@ export type PopupItem =
   | { kind: "task"; task: Task }
   | { kind: "reminder"; reminder: Reminder }
   | { kind: "review"; cards: Card[]; previews: [number, number, number, number][]; blurExposure: boolean };
+
+export interface ProgressSummary {
+  weekTasksDone: number;
+  weekRemindersDone: number;
+  weekReviews: number;
+  activeDaysWeek: number;
+  activeDaysMask: number;
+  hours: number[];
+  retention30d: number | null;
+  reviews30d: number;
+  cardsTotal: number;
+}

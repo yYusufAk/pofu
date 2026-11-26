@@ -11,7 +11,9 @@ interface AppStore {
   daymap: DayMap | null;
   reminders: Reminder[];
   settings: Settings | null;
+  redoOnboarding: boolean;
   screen: Screen;
+  setRedoOnboarding: (v: boolean) => void;
   setSettings: (s: Settings) => void;
   refresh: () => Promise<void>;
   refreshReminders: () => Promise<void>;
@@ -26,7 +28,9 @@ export const useApp = create<AppStore>((set, get) => ({
   daymap: null,
   reminders: [],
   settings: null,
+  redoOnboarding: false,
   screen: "today",
+  setRedoOnboarding: (redoOnboarding) => set({ redoOnboarding }),
   setSettings: (settings) => set({ settings }),
   refreshReminders: async () => set({ reminders: await remindersList() }),
   setScreen: (screen) => set({ screen }),

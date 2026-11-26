@@ -29,6 +29,14 @@ pub struct WindowSpan {
 
 const WIND_DOWN: i32 = 120;
 
+/// Kalkış/yatış saatleri geçerli mi: ikisi de gün içinde ve birbirinden farklı.
+pub fn validate_times(wake_min: u16, sleep_min: u16) -> crate::error::AppResult<()> {
+    if wake_min >= 1440 || sleep_min >= 1440 || wake_min == sleep_min {
+        return Err(crate::error::AppError::Validation("wake/sleep".into()));
+    }
+    Ok(())
+}
+
 /// Uyanık kalınan süre (dakika). Kalkış = yatış girilirse 24 saat kabul edilir.
 pub fn awake_len(p: &DayProfile) -> u16 {
     let len = (p.sleep_min as i32 - p.wake_min as i32).rem_euclid(1440);
@@ -125,6 +133,15 @@ pub(crate) mod tests {
 
     fn t(s: &str) -> NaiveTime {
         NaiveTime::parse_from_str(s, "%H:%M").unwrap()
+    }
+
+    #[test]
+    fn validate_times_rejects_equal_and_out_of_range() {
+        assert!(validate_times(420, 1380).is_ok());
+        assert!(validate_times(540, 90).is_ok());
+        assert!(validate_times(420, 420).is_err());
+        assert!(validate_times(1440, 60).is_err());
+        assert!(validate_times(60, 1500).is_err());
     }
 
     #[test]

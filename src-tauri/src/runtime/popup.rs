@@ -91,6 +91,7 @@ pub struct PopupPayload {
     pub item: PopupItem,
     pub sound_enabled: bool,
     pub mascot_enabled: bool,
+    pub theme: crate::domain::Theme,
 }
 
 fn payload(
@@ -103,6 +104,7 @@ fn payload(
         nudge_id,
         item,
         sound_enabled: s.sound_enabled,
+        theme: s.theme,
         mascot_enabled: s.mascot_enabled,
     })
 }
