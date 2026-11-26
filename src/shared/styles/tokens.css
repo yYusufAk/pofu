@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --color-bg: #fbf7f2;
+  --color-card: #ffffff;
+  --color-accent: #f4a383;
+  --color-accent-strong: #e8865f;
+  --color-success: #8db596;
+  --color-ink: #3d3a36;
+  --color-muted: #8a847c;
+  --color-line: #efe7dd;
+  --color-soft: #f6efe7;
+  --radius-card: 20px;
+  --font-display: "Nunito Variable", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --shadow-soft: 0 1px 2px rgb(61 58 54 / 0.04), 0 8px 24px rgb(61 58 54 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(61 58 54 / 0.06), 0 20px 48px rgb(61 58 54 / 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #1f1c1a;
+    --color-card: #2a2623;
+    --color-ink: #f3ede6;
+    --color-muted: #a39b91;
+    --color-line: #3a3530;
+    --color-soft: #332e2a;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 48px rgb(0 0 0 / 0.5);
+  }
+}
+
+html {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.app {
+  margin: 0;
+  background: var(--color-bg);
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

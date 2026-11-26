@@ -1,0 +1,114 @@
+{
+  "nav": { "today": "Bugün", "memory": "Ezber", "reminders": "Hatırlatıcılar", "progress": "İlerleme", "settings": "Ayarlar", "soon": "Yakında geliyor" },
+  "today": {
+    "greeting": { "morning": "Günaydın", "afternoon": "İyi günler", "evening": "İyi akşamlar" },
+    "addPlaceholder": "Ne yapman gerekiyor?",
+    "sections": { "today": "Bugün", "soon": "Yakında", "someday": "Ne zaman olursa" },
+    "doneCount": "{{count}} iş bitti",
+    "empty": "Liste boş. Aklındaki ilk şeyi yaz, gerisini ben hatırlatırım.",
+    "overdue": "Gecikti",
+    "dueIn": "{{time}} kaldı",
+    "delete": "Sil",
+    "devTrigger": "Şimdi tetikle"
+  },
+  "difficulty": { "easy": "Kolay", "medium": "Orta", "hard": "Zor" },
+  "due": { "today": "Bugün", "tomorrow": "Yarın", "thisWeek": "Bu hafta", "pick": "Tarih" },
+  "window": {
+    "warmUp": "Isınma vakti",
+    "peak": "Zirve saatin ☀",
+    "neutral": "Sakin akış",
+    "dip": "Hafif tempo saati",
+    "secondWind": "İkinci dalga",
+    "windDown": "Yavaşlama vakti",
+    "quiet": "Dinlenme zamanı"
+  },
+  "popup": {
+    "hello": "Selam!",
+    "firstStep": "Sadece ilk adım: {{step}}",
+    "nudge": "Küçük bir başlangıç yeter.",
+    "started": "Başladım",
+    "done": "Yaptım",
+    "snooze": "Ertele",
+    "min10": "10 dk",
+    "min30": "30 dk",
+    "evening": "Akşam",
+    "tomorrowPeak": "Yarın zirvede",
+    "notToday": "Bugün değil",
+    "delete": "Sil",
+    "more": "Diğer seçenekler",
+    "great": "Harika!",
+    "breakdownTitle": "Bu iş büyük mü geliyor?",
+    "breakdownBody": "İlk küçük adımı yazalım mı?",
+    "breakdownPlaceholder": "ör. Dosyayı aç ve başlığı yaz",
+    "save": "Kaydet",
+    "twoMinutes": "Sadece 2 dakika başla",
+    "notNow": "Şimdi değil"
+  },
+  "onboarding": {
+    "welcome": "Selam, ben Hadi!",
+    "welcomeBody": "İşlerini en uygun anda, nazikçe hatırlatacağım.",
+    "wake": "Genelde kaçta kalkıyorsun?",
+    "sleep": "Genelde kaçta yatıyorsun?",
+    "rmeqIntro": "Beynin günün hangi saatinde parladığını bulmak için 5 kısa soru.",
+    "intensity": "Ne kadar ısrarcı olayım?",
+    "calm": "Sakin",
+    "calmBody": "Günde birkaç nazik hatırlatma",
+    "balanced": "Dengeli",
+    "balancedBody": "Saatte bir kadar",
+    "insistent": "Israrcı",
+    "insistentBody": "Son tarih yaklaştıkça 20-30 dakikada bir",
+    "next": "Devam",
+    "back": "Geri",
+    "start": "Başlayalım",
+    "rmeq": {
+      "q1": {
+        "text": "Tamamen özgür olsan, kaçta kalkmak isterdin?",
+        "options": [
+          { "label": "05:00 – 06:30", "points": 5 },
+          { "label": "06:30 – 07:45", "points": 4 },
+          { "label": "07:45 – 09:45", "points": 3 },
+          { "label": "09:45 – 11:00", "points": 2 },
+          { "label": "11:00 – 12:00", "points": 1 }
+        ]
+      },
+      "q2": {
+        "text": "Kalktıktan sonraki ilk yarım saatte kendini nasıl hissedersin?",
+        "options": [
+          { "label": "Çok yorgun", "points": 1 },
+          { "label": "Biraz yorgun", "points": 2 },
+          { "label": "Oldukça dinç", "points": 3 },
+          { "label": "Çok dinç", "points": 4 }
+        ]
+      },
+      "q3": {
+        "text": "Tamamen özgür olsan, akşam kaçta yatmak isterdin?",
+        "options": [
+          { "label": "20:00 – 21:00", "points": 5 },
+          { "label": "21:00 – 22:15", "points": 4 },
+          { "label": "22:15 – 00:30", "points": 3 },
+          { "label": "00:30 – 01:45", "points": 2 },
+          { "label": "01:45 – 03:00", "points": 1 }
+        ]
+      },
+      "q4": {
+        "text": "Günün hangi saatlerinde kendini en iyi hissedersin?",
+        "options": [
+          { "label": "05:00 – 08:00", "points": 5 },
+          { "label": "08:00 – 10:00", "points": 4 },
+          { "label": "10:00 – 17:00", "points": 3 },
+          { "label": "17:00 – 22:00", "points": 2 },
+          { "label": "22:00 – 05:00", "points": 1 }
+        ]
+      },
+      "q5": {
+        "text": "Kendini nasıl tanımlarsın?",
+        "options": [
+          { "label": "Kesinlikle sabah insanı", "points": 6 },
+          { "label": "Daha çok sabahçı", "points": 4 },
+          { "label": "Daha çok akşamcı", "points": 2 },
+          { "label": "Kesinlikle gece kuşu", "points": 0 }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+export type Difficulty = "easy" | "medium" | "hard";
+export type TaskStatus = "open" | "done";
+export type Intensity = "calm" | "balanced" | "insistent";
+export type Chronotype = "definitelyMorning" | "moderatelyMorning" | "neither" | "moderatelyEvening" | "definitelyEvening";
+export type Window = "warmUp" | "peak" | "neutral" | "dip" | "secondWind" | "windDown" | "quiet";
+export type SnoozeChoice = "min10" | "min30" | "evening" | "tomorrowPeak" | "notToday";
+export type PopupActionKind = "done" | "started" | "snooze" | "notToday" | "delete";
+
+export interface Task {
+  id: string;
+  title: string;
+  difficulty: Difficulty;
+  dueAt: number | null;
+  firstStep: string | null;
+  why: string | null;
+  whenWhere: string | null;
+  status: TaskStatus;
+  snoozeCount: number;
+  snoozedUntil: number | null;
+  startedAt: number | null;
+  parentId: string | null;
+  createdAt: number;
+  updatedAt: number;
+  completedAt: number | null;
+}
+
+export interface NewTask {
+  title: string;
+  difficulty: Difficulty;
+  dueAt: number | null;
+}
+
+export interface TaskPatch {
+  title?: string;
+  difficulty?: Difficulty;
+  dueAt?: number | null;
+  firstStep?: string | null;
+  why?: string | null;
+  whenWhere?: string | null;
+}
+
+export interface DayProfile {
+  wakeMin: number;
+  sleepMin: number;
+  rmeqScore: number;
+  chronotype: Chronotype;
+}
+
+export interface ProfileInput {
+  wakeMin: number;
+  sleepMin: number;
+  rmeqAnswers: [number, number, number, number, number];
+}
+
+export interface Settings {
+  intensity: Intensity;
+  soundEnabled: boolean;
+  quietUntil: number | null;
+}
+
+export interface WindowSpan {
+  window: Window;
+  start: number;
+  end: number;
+}
+
+export interface DayMap {
+  wakeMin: number;
+  spans: WindowSpan[];
+  current: Window;
+  minutesSinceWake: number;
+}
+
+export interface PopupPayload {
+  nudgeId: string;
+  task: Task;
+}
+
+export interface PopupOutcome {
+  offerBreakdown: boolean;
+}

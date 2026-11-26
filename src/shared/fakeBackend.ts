@@ -1,0 +1,133 @@
+// Tarayıcıda (Tauri olmadan) arayüzü geliştirmek ve ekran görüntüsü almak için bellek içi sahte arka uç.
+import type { DayMap, DayProfile, NewTask, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
+
+type Listener = (payload: unknown) => void;
+
+const listeners = new Map<string, Set<Listener>>();
+const now = () => Math.floor(Date.now() / 1000);
+
+let tasks: Task[] = [];
+let profile: DayProfile | null = null;
+let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null };
+
+function emit(event: string, payload: unknown = null) {
+  listeners.get(event)?.forEach((l) => l(payload));
+}
+
+function makeTask(input: NewTask): Task {
+  const t = now();
+  return {
+    id: crypto.randomUUID(),
+    title: input.title.trim().slice(0, 300),
+    difficulty: input.difficulty,
+    dueAt: input.dueAt,
+    firstStep: null,
+    why: null,
+    whenWhere: null,
+    status: "open",
+    snoozeCount: 0,
+    snoozedUntil: null,
+    startedAt: null,
+    parentId: null,
+    createdAt: t,
+    updatedAt: t,
+    completedAt: null,
+  };
+}
+
+function find(id: string): Task {
+  const t = tasks.find((x) => x.id === id);
+  if (!t) throw new Error(`bulunamadı: ${id}`);
+  return t;
+}
+
+function fakeDayMap(p: DayProfile): DayMap {
+  const len = (p.sleepMin - p.wakeMin + 1440) % 1440;
+  const raw: [Window, number, number][] = [
+    ["warmUp", 0, 90],
+    ["neutral", 90, 150],
+    ["peak", 150, 330],
+    ["neutral", 330, 420],
+    ["dip", 420, 540],
+    ["secondWind", 540, 720],
+    ["neutral", 720, len - 120],
+    ["windDown", len - 120, len],
+  ];
+  const spans: WindowSpan[] = raw.filter(([, s, e]) => e > s).map(([window, start, end]) => ({ window, start, end }));
+  const d = new Date();
+  const since = (d.getHours() * 60 + d.getMinutes() - p.wakeMin + 1440) % 1440;
+  const current = spans.find((s) => since >= s.start && since < s.end)?.window ?? "quiet";
+  return { wakeMin: p.wakeMin, spans, current, minutesSinceWake: since };
+}
+
+const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  tasks_list: () => tasks.filter((t) => t.status === "open" || (t.completedAt ?? 0) > now() - 86400),
+  task_create: (a) => {
+    const input = a.input as NewTask;
+    if (!input.title.trim()) throw new Error("geçersiz: title");
+    const t = makeTask(input);
+    tasks = [...tasks, t];
+    emit("tasks:changed");
+    return t;
+  },
+  task_update: (a) => {
+    const t = find(a.id as string);
+    Object.assign(t, a.patch as TaskPatch, { updatedAt: now() });
+    emit("tasks:changed");
+    return t;
+  },
+  task_complete: (a) => {
+    const t = find(a.id as string);
+    Object.assign(t, { status: "done", completedAt: now() });
+    emit("tasks:changed");
+    return t;
+  },
+  task_reopen: (a) => {
+    const t = find(a.id as string);
+    Object.assign(t, { status: "open", completedAt: null });
+    emit("tasks:changed");
+    return t;
+  },
+  task_delete: (a) => {
+    tasks = tasks.filter((t) => t.id !== a.id);
+    emit("tasks:changed");
+  },
+  profile_get: () => profile,
+  profile_save: (a) => {
+    const i = a.input as { wakeMin: number; sleepMin: number; rmeqAnswers: number[] };
+    const score = i.rmeqAnswers.reduce((x, y) => x + y, 0);
+    profile = { wakeMin: i.wakeMin, sleepMin: i.sleepMin, rmeqScore: score, chronotype: "neither" };
+    return profile;
+  },
+  daymap_today: () => {
+    if (!profile) throw new Error("bulunamadı: profil");
+    return fakeDayMap(profile);
+  },
+  settings_get: () => settings,
+  settings_save: (a) => {
+    settings = a.settings as Settings;
+  },
+  autostart_enable: () => undefined,
+  autostart_is_enabled: () => false,
+  popup_action: () => ({ offerBreakdown: false }),
+  popup_save_first_step: () => undefined,
+  popup_close: () => undefined,
+  dev_trigger_now: () => {
+    const t = tasks.find((x) => x.status === "open");
+    if (t) emit("popup:show", { nudgeId: "fake", task: t });
+  },
+};
+
+export const fakeBackend = {
+  async invoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+    const h = handlers[cmd];
+    if (!h) throw new Error(`fake: bilinmeyen komut ${cmd}`);
+    return h(args) as T;
+  },
+  listen<T>(event: string, cb: (payload: T) => void): () => void {
+    const set = listeners.get(event) ?? new Set();
+    set.add(cb as Listener);
+    listeners.set(event, set);
+    return () => set.delete(cb as Listener);
+  },
+};

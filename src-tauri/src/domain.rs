@@ -1,0 +1,110 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Difficulty {
+    Easy = 1,
+    Medium = 2,
+    Hard = 3,
+}
+
+impl Difficulty {
+    pub fn from_i64(v: i64) -> Self {
+        match v {
+            1 => Self::Easy,
+            3 => Self::Hard,
+            _ => Self::Medium,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TaskStatus {
+    Open,
+    Done,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Intensity {
+    Calm,
+    Balanced,
+    Insistent,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Chronotype {
+    DefinitelyMorning,
+    ModeratelyMorning,
+    Neither,
+    ModeratelyEvening,
+    DefinitelyEvening,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    pub title: String,
+    pub difficulty: Difficulty,
+    pub due_at: Option<i64>,
+    pub first_step: Option<String>,
+    pub why: Option<String>,
+    pub when_where: Option<String>,
+    pub status: TaskStatus,
+    pub snooze_count: u32,
+    pub snoozed_until: Option<i64>,
+    pub started_at: Option<i64>,
+    pub parent_id: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub completed_at: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewTask {
+    pub title: String,
+    pub difficulty: Difficulty,
+    pub due_at: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskPatch {
+    pub title: Option<String>,
+    pub difficulty: Option<Difficulty>,
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    pub due_at: Option<Option<i64>>,
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    pub first_step: Option<Option<String>>,
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    pub why: Option<Option<String>>,
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    pub when_where: Option<Option<String>>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DayProfile {
+    pub wake_min: u16,
+    pub sleep_min: u16,
+    pub rmeq_score: u8,
+    pub chronotype: Chronotype,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub intensity: Intensity,
+    pub sound_enabled: bool,
+    pub quiet_until: Option<i64>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { intensity: Intensity::Insistent, sound_enabled: true, quiet_until: None }
+    }
+}
