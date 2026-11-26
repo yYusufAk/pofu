@@ -281,5 +281,54 @@
     "snooze5": "5 dk sonra",
     "snooze10": "10 dk sonra",
     "skipToday": "Bugünlük atla"
+  },
+  "memory": {
+    "title": "Ezber",
+    "subtitle": "Kelimeler, formüller, ders notları… Unutmadan önce sana sorarım.",
+    "todayCount": "Bugün {{count}} kart",
+    "todayNone": "Şimdilik tekrar edecek kart yok",
+    "dueNew": "{{due}} tekrar, {{fresh}} yeni",
+    "studyNow": "Şimdi çalış",
+    "total": "Toplam {{count}} kart",
+    "tabs": {
+      "single": "Tek kart",
+      "bulk": "Toplu yapıştır",
+      "import": "İçe aktar"
+    },
+    "front": "Ön yüz",
+    "frontPlaceholder": "ör. procrastinate",
+    "back": "Arka yüz",
+    "backPlaceholder": "ör. ertelemek (boş bırakırsan hatırlatma kartı olur)",
+    "reverse": "Ters yönü de ekle",
+    "add": "Ekle",
+    "bulkPlaceholder": "Her satıra bir kart:\napple - elma\nbook: kitap\nMitokondri hücrenin enerji santralidir.",
+    "bulkSummary": "{{qa}} soru-cevap, {{exposure}} hatırlatma kartı",
+    "bulkAdd": "Hepsini ekle",
+    "added": "{{count}} kart eklendi",
+    "search": "Kartlarda ara",
+    "empty": "Henüz kart yok. İlk kartını ekle; zamanı gelince sana sorarım.",
+    "next": "Sonraki: {{when}}",
+    "isNew": "Yeni",
+    "exposureTag": "Hatırlatma",
+    "delete": "Sil",
+    "listen": "Dinle",
+    "importSoon": "CSV ve Anki içe aktarma bir sonraki adımda geliyor."
+  },
+  "review": {
+    "kicker": "Tekrar zamanı",
+    "progress": "{{done}}/{{total}}",
+    "show": "Cevabı göster",
+    "reveal": "Göster",
+    "ratings": {
+      "again": "Tekrar",
+      "hard": "Zor",
+      "good": "İyi",
+      "easy": "Kolay"
+    },
+    "inMind": "Aklımda",
+    "showAgain": "Tekrar göster",
+    "finished": "Harika, {{count}} kart tamam!",
+    "listen": "Dinle",
+    "quit": "Bırak"
   }
 }

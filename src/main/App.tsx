@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { onTasksChanged } from "../shared/api";
 import Nav from "./components/Nav";
+import Memory from "./screens/Memory";
 import Onboarding from "./screens/Onboarding";
 import Reminders from "./screens/Reminders";
 import Today from "./screens/Today";
@@ -26,7 +27,7 @@ export default function App() {
     <div className="flex h-screen">
       <Nav />
       <main className="flex-1 overflow-y-auto">
-        {screen === "reminders" ? <Reminders /> : <Today />}
+        {screen === "reminders" ? <Reminders /> : screen === "memory" ? <Memory /> : <Today />}
       </main>
     </div>
   );

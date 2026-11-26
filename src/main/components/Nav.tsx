@@ -6,7 +6,7 @@ import Icon, { type IconName } from "./Icon";
 const items: { key: IconName; screen: Screen | null }[] = [
   { key: "today", screen: "today" },
   { key: "reminders", screen: "reminders" },
-  { key: "memory", screen: null },
+  { key: "memory", screen: "memory" },
   { key: "progress", screen: null },
 ];
 

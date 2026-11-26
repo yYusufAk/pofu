@@ -1,5 +1,5 @@
 // Tarayıcıda (Tauri olmadan) arayüzü geliştirmek ve ekran görüntüsü almak için bellek içi sahte arka uç.
-import type { DayMap, DayProfile, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
+import type { Card, DayMap, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
 
 type Listener = (payload: unknown) => void;
 
@@ -8,8 +8,9 @@ const now = () => Math.floor(Date.now() / 1000);
 
 let tasks: Task[] = [];
 let reminders: Reminder[] = [];
+let cards: Card[] = [];
 let profile: DayProfile | null = null;
-let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null };
+let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true };
 
 function emit(event: string, payload: unknown = null) {
   listeners.get(event)?.forEach((l) => l(payload));
@@ -59,6 +60,30 @@ function fakeDayMap(p: DayProfile): DayMap {
   const since = (d.getHours() * 60 + d.getMinutes() - p.wakeMin + 1440) % 1440;
   const current = spans.find((s) => since >= s.start && since < s.end)?.window ?? "quiet";
   return { wakeMin: p.wakeMin, spans, current, minutesSinceWake: since };
+}
+
+function fakeCards(i: NewCard): Card[] {
+  const t = now();
+  const base = (front: string, back: string | null): Card => ({
+    id: crypto.randomUUID(),
+    kind: back ? "qa" : "exposure",
+    front,
+    back,
+    pairId: null,
+    deck: "Genel",
+    state: "new",
+    stability: null,
+    difficulty: null,
+    dueAt: null,
+    lastReviewAt: null,
+    reps: 0,
+    lapses: 0,
+    createdAt: t,
+    updatedAt: t,
+  });
+  const back = i.back?.trim() ? i.back.trim() : null;
+  const first = base(i.front.trim(), back);
+  return i.reverse && back ? [first, base(back, i.front.trim())] : [first];
 }
 
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
@@ -159,6 +184,28 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   reminder_preview: (a) => ((a.rule as { type: string }).type === "goal" ? [] : [now() + 3600, now() + 7200, now() + 86400]),
   popup_reminder_action: () => undefined,
+  cards_list: (a) => {
+    const q = ((a.query as string | null) ?? "").toLowerCase();
+    return cards.filter((c) => !q || c.front.toLowerCase().includes(q) || (c.back ?? "").toLowerCase().includes(q));
+  },
+  cards_counts: () => ({ due: 0, newAvailable: Math.min(15, cards.filter((c) => c.state === "new").length), total: cards.length }),
+  card_create: (a) => {
+    const made = fakeCards(a.input as NewCard);
+    cards = [...made, ...cards];
+    emit("cards:changed");
+    return made;
+  },
+  cards_create_many: (a) => {
+    const made = (a.inputs as NewCard[]).flatMap(fakeCards);
+    cards = [...made, ...cards];
+    emit("cards:changed");
+    return made.length;
+  },
+  card_delete: (a) => {
+    cards = cards.filter((c) => c.id !== a.id);
+    emit("cards:changed");
+  },
+  review_start_now: () => undefined,
 };
 
 export const fakeBackend = {

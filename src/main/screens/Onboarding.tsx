@@ -74,7 +74,7 @@ export default function Onboarding() {
         sleepMin: toMin(sleep),
         rmeqAnswers: answers.map((a) => a ?? 0) as [number, number, number, number, number],
       });
-      await settingsSave({ intensity, soundEnabled: true, quietUntil: null });
+      await settingsSave({ intensity, soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true });
       await autostartEnable().catch(() => undefined);
       setProfile(profile);
       await refresh();

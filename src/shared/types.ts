@@ -56,6 +56,8 @@ export interface Settings {
   intensity: Intensity;
   soundEnabled: boolean;
   quietUntil: number | null;
+  newPerDay: number;
+  blurExposure: boolean;
 }
 
 export interface WindowSpan {
@@ -116,4 +118,42 @@ export interface ReminderPatch {
 
 export type ReminderAction = "done" | "snooze5" | "snooze10" | "skipToday";
 
-export type PopupItem = { kind: "task"; task: Task } | { kind: "reminder"; reminder: Reminder };
+export type CardKind = "qa" | "exposure";
+export type CardState = "new" | "learning" | "review" | "relearning";
+export type Rating = "again" | "hard" | "good" | "easy";
+
+export interface Card {
+  id: string;
+  kind: CardKind;
+  front: string;
+  back: string | null;
+  pairId: string | null;
+  deck: string;
+  state: CardState;
+  stability: number | null;
+  difficulty: number | null;
+  dueAt: number | null;
+  lastReviewAt: number | null;
+  reps: number;
+  lapses: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewCard {
+  kind: CardKind;
+  front: string;
+  back: string | null;
+  reverse: boolean;
+}
+
+export interface DeckCounts {
+  due: number;
+  newAvailable: number;
+  total: number;
+}
+
+export type PopupItem =
+  | { kind: "task"; task: Task }
+  | { kind: "reminder"; reminder: Reminder }
+  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][]; blurExposure: boolean };

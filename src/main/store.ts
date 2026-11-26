@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { daymapToday, profileGet, remindersList, tasksList } from "../shared/api";
 import type { DayMap, DayProfile, Reminder, Task } from "../shared/types";
 
-export type Screen = "today" | "reminders";
+export type Screen = "today" | "reminders" | "memory";
 
 interface AppStore {
   loaded: boolean;

@@ -1,0 +1,101 @@
+use tauri::{AppHandle, Emitter, State};
+
+use crate::db::{cards, profile};
+use crate::domain::{Card, DeckCounts, NewCard};
+use crate::engine::fsrs::Rating;
+use crate::engine::scheduler::Item;
+use crate::error::{AppError, AppResult};
+use crate::runtime::{AppState, day_start_unix, lock, now_unix, show_item};
+
+pub const EV_CARDS_CHANGED: &str = "cards:changed";
+
+fn changed(app: &AppHandle) {
+    let _ = app.emit(EV_CARDS_CHANGED, ());
+}
+
+#[tauri::command]
+pub fn cards_list(state: State<'_, AppState>, query: Option<String>) -> AppResult<Vec<Card>> {
+    cards::list(&lock(&state.db), query.as_deref())
+}
+
+#[tauri::command]
+pub fn cards_counts(state: State<'_, AppState>) -> AppResult<DeckCounts> {
+    let db = lock(&state.db);
+    let settings = profile::get_settings(&db)?;
+    let prof = profile::get_profile(&db)?;
+    cards::counts(
+        &db,
+        now_unix(),
+        day_start_unix(prof.as_ref()),
+        settings.new_per_day,
+    )
+}
+
+#[tauri::command]
+pub fn card_create(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: NewCard,
+) -> AppResult<Vec<Card>> {
+    let v = cards::create(&lock(&state.db), input, now_unix())?;
+    changed(&app);
+    Ok(v)
+}
+
+#[tauri::command]
+pub fn cards_create_many(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    inputs: Vec<NewCard>,
+) -> AppResult<u32> {
+    let n = cards::create_many(&lock(&state.db), inputs, now_unix())?;
+    changed(&app);
+    Ok(n)
+}
+
+#[tauri::command]
+pub fn card_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    front: String,
+    back: Option<String>,
+) -> AppResult<Card> {
+    let c = cards::update_text(&lock(&state.db), &id, &front, back.as_deref(), now_unix())?;
+    changed(&app);
+    Ok(c)
+}
+
+#[tauri::command]
+pub fn card_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+    cards::soft_delete(&lock(&state.db), &id, now_unix())?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn review_answer(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    card_id: String,
+    rating: Rating,
+) -> AppResult<Card> {
+    let c = cards::apply_review(&lock(&state.db), &card_id, rating, now_unix())?;
+    changed(&app);
+    Ok(c)
+}
+
+/// "Şimdi çalış": zamanlamayı atlayıp tekrar oturumunu pop-up'ta açar.
+/// Pencere oluşturma ana iş parçacığını beklediği için async.
+#[tauri::command]
+pub async fn review_start_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    if lock(&state.core).is_showing() {
+        return Err(AppError::Other("popup busy".into()));
+    }
+    lock(&state.core).force(Item::Review, now_unix());
+    if let Err(e) = show_item(&app, &Item::Review) {
+        lock(&state.core).on_closed(now_unix());
+        return Err(e);
+    }
+    Ok(())
+}

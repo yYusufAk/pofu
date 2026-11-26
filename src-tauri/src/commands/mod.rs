@@ -1,5 +1,6 @@
 //! Arayüzün çağırdığı Tauri komutları, alana göre bölünmüş.
 
+pub mod cards;
 pub mod popup;
 pub mod profile;
 pub mod reminders;

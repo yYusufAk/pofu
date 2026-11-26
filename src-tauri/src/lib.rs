@@ -90,6 +90,14 @@ pub fn run() {
             commands::reminders::reminder_delete,
             commands::reminders::reminder_preview,
             commands::reminders::popup_reminder_action,
+            commands::cards::cards_list,
+            commands::cards::cards_counts,
+            commands::cards::card_create,
+            commands::cards::cards_create_many,
+            commands::cards::card_update,
+            commands::cards::card_delete,
+            commands::cards::review_answer,
+            commands::cards::review_start_now,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hadi");

@@ -1,5 +1,9 @@
 import type {
+  Card,
   DayMap,
+  DeckCounts,
+  NewCard,
+  Rating,
   DayProfile,
   NewTask,
   PopupActionKind,
@@ -69,6 +73,16 @@ export const popupReminderAction = (reminderId: string, action: ReminderAction) 
 export const onPopupShow = (cb: (p: PopupPayload) => void) => on<PopupPayload>("popup:show", cb);
 export const onTasksChanged = (cb: () => void) => on<null>("tasks:changed", () => cb());
 export const onQuickAddFocus = (cb: () => void) => on<null>("quickadd:focus", () => cb());
+export const cardsList = (query?: string) => call<Card[]>("cards_list", { query: query ?? null });
+export const cardsCounts = () => call<DeckCounts>("cards_counts");
+export const cardCreate = (input: NewCard) => call<Card[]>("card_create", { input });
+export const cardsCreateMany = (inputs: NewCard[]) => call<number>("cards_create_many", { inputs });
+export const cardUpdate = (id: string, front: string, back: string | null) => call<Card>("card_update", { id, front, back });
+export const cardDelete = (id: string) => call<void>("card_delete", { id });
+export const reviewAnswer = (cardId: string, rating: Rating) => call<Card>("review_answer", { cardId, rating });
+export const reviewStartNow = () => call<void>("review_start_now");
+export const onCardsChanged = (cb: () => void) => on<null>("cards:changed", () => cb());
+
 export const onRemindersChanged = (cb: () => void) => on<null>("reminders:changed", () => cb());
 
 export const runningInTauri = isTauri;
