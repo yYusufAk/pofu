@@ -1,53 +1,65 @@
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { onPopupShow, popupAction, popupClose, popupCurrent, popupSaveFirstStep } from "../shared/api";
-import type { PopupActionKind, SnoozeChoice, Task } from "../shared/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
+import type { PopupActionKind, PopupItem, ReminderAction, SnoozeChoice } from "../shared/types";
 import BreakdownPrompt from "./BreakdownPrompt";
+import ReminderPopup from "./ReminderPopup";
 import SnoozeChips from "./SnoozeChips";
 import TaskPopup from "./TaskPopup";
 
 export type Mode = "task" | "snoozeChips" | "breakdown" | "celebrating";
 type Exit = "fade" | "sink";
 
+const CONFETTI_COLORS = ["#4F6BF5", "#FFC83D", "#2FBF8A", "#B9C6FF"];
+
 export default function PopupApp() {
-  const [task, setTask] = useState<Task | null>(null);
+  const [item, setItem] = useState<PopupItem | null>(null);
   const [mode, setMode] = useState<Mode>("task");
   const [exit, setExit] = useState<Exit>("fade");
   const reduce = useReducedMotion();
   const confettiCanvas = useRef<HTMLCanvasElement>(null);
+  // Bir eylem sürerken (kutlama dahil) ikinci tıklama/Esc yok sayılır: çift erteleme veya bitmiş işi erteleme olmaz.
+  const busy = useRef(false);
 
   useEffect(() => {
-    const show = (t: Task) => {
+    const show = (p: PopupItem) => {
+      busy.current = false;
       setExit("fade");
       setMode("task");
-      setTask(t);
+      setItem(p);
     };
-    const un = onPopupShow((p) => show(p.task));
-    // İçerik alınamazsa (görev silindi vb.) görünmez pencere ekranda kalmasın.
+    const un = onPopupShow((p) => show(p.item));
+    // İçerik alınamazsa (öğe silindi vb.) görünmez pencere ekranda kalmasın.
     void popupCurrent()
-      .then((p) => (p ? show(p.task) : undefined))
+      .then((p) => (p ? show(p.item) : undefined))
       .catch(() => void popupClose());
     return () => void un.then((f) => f());
   }, []);
 
-  function leave(how: Exit = "fade") {
+  const leave = useCallback((how: Exit = "fade") => {
     setExit(how);
-    setTask(null);
-  }
+    setItem(null);
+  }, []);
+
+  const celebrate = useCallback(() => {
+    setMode("celebrating");
+    if (!reduce && confettiCanvas.current) {
+      const fire = confetti.create(confettiCanvas.current, { resize: true });
+      void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: CONFETTI_COLORS, ticks: 120 });
+    }
+    setTimeout(() => leave("fade"), 700);
+  }, [reduce, leave]);
 
   async function act(kind: PopupActionKind, snooze?: SnoozeChoice) {
-    if (!task) return;
+    if (item?.kind !== "task" || busy.current) return;
+    busy.current = true;
     try {
-      const out = await popupAction(task.id, kind, snooze);
+      const out = await popupAction(item.task.id, kind, snooze);
       if (kind === "done") {
-        setMode("celebrating");
-        if (!reduce && confettiCanvas.current) {
-          const fire = confetti.create(confettiCanvas.current, { resize: true });
-          void fire({ particleCount: 40, spread: 70, startVelocity: 28, origin: { x: 0.5, y: 0.55 }, colors: ["#4F6BF5", "#FFC83D", "#2FBF8A", "#B9C6FF"], ticks: 120 });
-        }
-        setTimeout(() => leave("fade"), 700);
+        celebrate();
       } else if (kind === "snooze" && out.offerBreakdown) {
+        busy.current = false;
         setMode("breakdown");
       } else {
         leave(kind === "snooze" || kind === "notToday" ? "sink" : "fade");
@@ -57,39 +69,59 @@ export default function PopupApp() {
     }
   }
 
+  const reminderAct = useCallback(
+    async (a: ReminderAction) => {
+      if (item?.kind !== "reminder" || busy.current) return;
+      busy.current = true;
+      try {
+        await popupReminderAction(item.reminder.id, a);
+        if (a === "done") celebrate();
+        else leave("sink");
+      } catch {
+        leave("fade");
+      }
+    },
+    [item, celebrate, leave],
+  );
+
   async function saveStep(step: string, startNow: boolean) {
-    if (!task) return;
+    if (item?.kind !== "task" || busy.current) return;
+    busy.current = true;
     try {
-      if (step.trim()) await popupSaveFirstStep(task.id, step);
-      if (startNow) await popupAction(task.id, "started");
+      if (step.trim()) await popupSaveFirstStep(item.task.id, step);
+      if (startNow) await popupAction(item.task.id, "started");
     } finally {
       leave("fade");
     }
   }
 
   const exitAnim = reduce ? { opacity: 0 } : exit === "sink" ? { opacity: 0, y: 24 } : { opacity: 0, scale: 0.96 };
+  const key = item ? (item.kind === "task" ? item.task.id + item.task.updatedAt : item.reminder.id + item.reminder.updatedAt) : "";
+  const label = item ? (item.kind === "task" ? item.task.title : item.reminder.title) : "";
 
   return (
     <div className="grid h-screen w-screen place-items-center">
       <canvas ref={confettiCanvas} className="pointer-events-none fixed inset-0 h-full w-full" />
       <AnimatePresence onExitComplete={() => void popupClose()}>
-        {task && (
+        {item && (
           <motion.div
-            key={task.id + task.updatedAt}
+            key={key}
             role="dialog"
             aria-live="polite"
-            aria-label={task.title}
+            aria-label={label}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ ...exitAnim, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
             className="w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
           >
-            {mode === "breakdown" ? (
+            {item.kind === "reminder" ? (
+              <ReminderPopup reminder={item.reminder} celebrating={mode === "celebrating"} onAction={(a) => void reminderAct(a)} />
+            ) : mode === "breakdown" ? (
               <BreakdownPrompt onSave={(s) => void saveStep(s, false)} onStart={(s) => void saveStep(s, true)} onDismiss={() => leave("sink")} />
             ) : (
               <TaskPopup
-                task={task}
+                task={item.task}
                 mode={mode}
                 onStarted={() => void act("started")}
                 onDone={() => void act("done")}
