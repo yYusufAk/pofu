@@ -7,6 +7,7 @@ use super::windows::show_popup_no_activate;
 use super::{AppState, EV_POPUP_SHOW, lock, now_unix};
 use crate::db::{profile, tasks};
 use crate::domain::Task;
+use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
 
 #[derive(Serialize, Clone, Debug)]
@@ -36,7 +37,7 @@ pub fn show_task(app: &AppHandle, task_id: &str) -> AppResult<()> {
 /// Şu an gösterilen pop-up (pop-up sayfası geç yüklenirse içeriği buradan alır).
 pub fn current_popup(app: &AppHandle) -> AppResult<Option<PopupPayload>> {
     let state = app.state::<AppState>();
-    let Some(task_id) = lock(&state.core).showing_task().map(str::to_owned) else { return Ok(None) };
+    let Some(Item::Task(task_id)) = lock(&state.core).showing_item().cloned() else { return Ok(None) };
     let Some(nudge_id) = lock(&state.current_nudge).clone() else { return Ok(None) };
     let task = tasks::get(&lock(&state.db), &task_id)?;
     Ok(Some(PopupPayload { nudge_id, task }))

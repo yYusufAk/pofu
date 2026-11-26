@@ -4,6 +4,7 @@ use tauri::{AppHandle, State};
 use super::require_profile;
 use crate::db::{profile, tasks};
 use crate::engine::daymap::{Window, window_at};
+use crate::engine::scheduler::Item;
 use crate::engine::score::pick_task;
 use crate::engine::snooze::{SnoozeChoice, offer_breakdown, snooze_until};
 use crate::error::{AppError, AppResult};
@@ -116,6 +117,6 @@ pub async fn dev_trigger_now(app: AppHandle, state: State<'_, AppState>) -> AppR
         pick_task(&cands, window, now_unix(), settings.intensity).or_else(|| cands.first().map(|c| c.task.id.clone()))
     };
     let Some(id) = id else { return Err(AppError::NotFound("open task".into())) };
-    lock(&state.core).force(id.clone(), now_unix());
+    lock(&state.core).force(Item::Task(id.clone()), now_unix());
     show_task(&app, &id)
 }

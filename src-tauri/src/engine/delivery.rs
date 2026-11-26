@@ -25,7 +25,7 @@ pub enum Delivery {
     Away,
 }
 
-const AWAY_SECS: u64 = 300;
+pub const AWAY_SECS: u64 = 300;
 const SWITCH_WINDOW_SECS: u64 = 15;
 const SHORT_IDLE_SECS: u64 = 20;
 const MAX_WAIT_SECS: u64 = 600;

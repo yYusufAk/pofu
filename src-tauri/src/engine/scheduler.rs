@@ -1,10 +1,10 @@
-//! Saf zamanlayıcı durum makinesi: hangi görev, ne zaman, aynı anda en fazla bir pop-up.
+//! Saf zamanlayıcı durum makinesi: hatırlatıcılar ve görevler, aynı anda en fazla bir pop-up.
 
 use chrono::NaiveDateTime;
 
 use crate::domain::Intensity;
 use crate::engine::daymap::Window;
-use crate::engine::delivery::{Delivery, Signals, decide};
+use crate::engine::delivery::{AWAY_SECS, Delivery, Signals, SystemMode, decide};
 use crate::engine::score::{Candidate, hours_to_due, min_gap_min, pick_task};
 
 #[derive(Clone, Debug)]
@@ -16,9 +16,27 @@ pub struct TickCtx {
     pub quiet_until: Option<i64>,
 }
 
+/// Pop-up'ta gösterilen şey.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShowRequest {
-    pub task_id: String,
+pub enum Item {
+    Task(String),
+    Reminder(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShowRequest {
+    Show(Item),
+    /// Tam ekran/sunum sırasında tam saatli hatırlatıcı: pop-up yerine köşe bildirimi.
+    Toast(String),
+}
+
+/// Zamanı gelmiş bir hatırlatıcı. `exact`: tam saatinde; değilse `flex_secs` kadar uygun an kollanır.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReminderDue {
+    pub id: String,
+    pub fire_at: i64,
+    pub exact: bool,
+    pub flex_secs: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -30,8 +48,9 @@ struct Pending {
 #[derive(Default, Debug)]
 pub struct SchedulerCore {
     pending: Option<Pending>,
-    showing: Option<String>,
+    showing: Option<Item>,
     showing_since: Option<i64>,
+    /// Sadece görev pop-up'ları kapanınca güncellenir; hatırlatıcılar görev aralığını sıfırlamaz.
     last_closed: Option<i64>,
 }
 
@@ -47,23 +66,27 @@ impl SchedulerCore {
         self.pending.is_some()
     }
 
-    pub fn showing_task(&self) -> Option<&str> {
-        self.showing.as_deref()
+    pub fn showing_item(&self) -> Option<&Item> {
+        self.showing.as_ref()
     }
 
     pub fn on_closed(&mut self, now_unix: i64) {
+        if matches!(self.showing, Some(Item::Task(_))) {
+            self.last_closed = Some(now_unix);
+            self.pending = None;
+        }
         self.showing = None;
         self.showing_since = None;
-        self.pending = None;
-        self.last_closed = Some(now_unix);
     }
 
     /// Geliştirici tetikleyicisi: kuralları atlayıp hemen göster.
-    pub fn force(&mut self, task_id: String, now_unix: i64) -> ShowRequest {
-        self.pending = None;
-        self.showing = Some(task_id.clone());
+    pub fn force(&mut self, item: Item, now_unix: i64) -> ShowRequest {
+        if matches!(item, Item::Task(_)) {
+            self.pending = None;
+        }
+        self.showing = Some(item.clone());
         self.showing_since = Some(now_unix);
-        ShowRequest { task_id }
+        ShowRequest::Show(item)
     }
 
     /// Gözcü: pop-up "gösteriliyor" sayılırken penceresi yoksa ve en az 30 sn geçtiyse durumu kapatır.
@@ -75,19 +98,50 @@ impl SchedulerCore {
         stale
     }
 
-    pub fn tick(&mut self, ctx: &TickCtx, cands: &[Candidate], s: &Signals) -> Option<ShowRequest> {
+    fn show(&mut self, item: Item, now_unix: i64) -> Option<ShowRequest> {
+        self.showing = Some(item.clone());
+        self.showing_since = Some(now_unix);
+        Some(ShowRequest::Show(item))
+    }
+
+    /// Hatırlatıcı kararı. `Some(r)` → karar verildi (gösterim/bildirim ya da bekle); `None` → hatırlatıcı yok, görevlere geç.
+    fn tick_reminders(&mut self, ctx: &TickCtx, reminders: &[ReminderDue], s: &Signals) -> Option<Option<ShowRequest>> {
+        let quiet = ctx.window == Window::Quiet || ctx.quiet_until.is_some_and(|q| q > ctx.now_unix);
+        let r = reminders.iter().filter(|r| r.exact || !quiet).min_by_key(|r| r.fire_at)?;
+        let waited = u64::try_from(ctx.now_unix - r.fire_at).unwrap_or(0);
+        let away = s.mode == SystemMode::Locked || s.idle_secs >= AWAY_SECS;
+        if !r.exact && waited < r.flex_secs {
+            return Some(match decide(s, waited) {
+                Delivery::ShowNow => self.show(Item::Reminder(r.id.clone()), ctx.now_unix),
+                _ => None,
+            });
+        }
+        Some(if away {
+            None
+        } else if matches!(s.mode, SystemMode::Fullscreen | SystemMode::Presentation) {
+            Some(ShowRequest::Toast(r.id.clone()))
+        } else {
+            self.show(Item::Reminder(r.id.clone()), ctx.now_unix)
+        })
+    }
+
+    pub fn tick(&mut self, ctx: &TickCtx, reminders: &[ReminderDue], cands: &[Candidate], s: &Signals) -> Option<ShowRequest> {
         if self.showing.is_some() {
             return None;
+        }
+        if let Some(decision) = self.tick_reminders(ctx, reminders, s) {
+            return decision;
         }
         if ctx.window == Window::Quiet || ctx.quiet_until.is_some_and(|q| q > ctx.now_unix) {
             self.pending = None;
             return None;
         }
         if let Some(p) = &self.pending
-            && !cands.iter().any(|c| c.task.id == p.task_id) {
-                self.pending = None;
-                return None;
-            }
+            && !cands.iter().any(|c| c.task.id == p.task_id)
+        {
+            self.pending = None;
+            return None;
+        }
         if self.pending.is_none() {
             let id = pick_task(cands, ctx.window, ctx.now_unix, ctx.intensity)?;
             let task = &cands.iter().find(|c| c.task.id == id)?.task;
@@ -102,9 +156,7 @@ impl SchedulerCore {
         match decide(s, waited) {
             Delivery::ShowNow => {
                 let p = self.pending.take()?;
-                self.showing = Some(p.task_id.clone());
-                self.showing_since = Some(ctx.now_unix);
-                Some(ShowRequest { task_id: p.task_id })
+                self.show(Item::Task(p.task_id), ctx.now_unix)
             }
             Delivery::Wait | Delivery::Hold | Delivery::Away => None,
         }
@@ -161,17 +213,18 @@ mod tests {
     #[test]
     fn respects_min_gap() {
         let mut core = SchedulerCore::default();
+        core.force(Item::Task("önceki".into()), T - 60);
         core.on_closed(T);
-        assert_eq!(core.tick(&ctx(T + 10 * 60, Window::Dip), &[cand("a")], &SHOW), None);
-        assert_eq!(core.tick(&ctx(T + 26 * 60, Window::Dip), &[cand("a")], &SHOW), Some(ShowRequest { task_id: "a".into() }));
+        assert_eq!(core.tick(&ctx(T + 10 * 60, Window::Dip), &[], &[cand("a")], &SHOW), None);
+        assert_eq!(core.tick(&ctx(T + 26 * 60, Window::Dip), &[], &[cand("a")], &SHOW), Some(ShowRequest::Show(Item::Task("a".into()))));
     }
 
     #[test]
     fn one_popup_at_a_time() {
         let mut core = SchedulerCore::default();
-        assert!(core.tick(&ctx(T, Window::Dip), &[cand("a"), cand("b")], &SHOW).is_some());
+        assert!(core.tick(&ctx(T, Window::Dip), &[], &[cand("a"), cand("b")], &SHOW).is_some());
         assert!(core.is_showing());
-        assert_eq!(core.tick(&ctx(T + 3600, Window::Dip), &[cand("a"), cand("b")], &SHOW), None);
+        assert_eq!(core.tick(&ctx(T + 3600, Window::Dip), &[], &[cand("a"), cand("b")], &SHOW), None);
     }
 
     #[test]
@@ -180,54 +233,136 @@ mod tests {
         core.on_closed(T);
         let cands: Vec<_> = ["a", "b", "c", "d", "e"].into_iter().map(cand).collect();
         let later = T + 8 * 3600;
-        assert!(core.tick(&ctx(later, Window::Dip), &cands, &SHOW).is_some());
-        assert_eq!(core.tick(&ctx(later + 5, Window::Dip), &cands, &SHOW), None);
+        assert!(core.tick(&ctx(later, Window::Dip), &[], &cands, &SHOW).is_some());
+        assert_eq!(core.tick(&ctx(later + 5, Window::Dip), &[], &cands, &SHOW), None);
     }
 
     #[test]
     fn waits_for_breakpoint_then_shows() {
         let mut core = SchedulerCore::default();
-        assert_eq!(core.tick(&ctx(T, Window::Dip), &[cand("a")], &TYPING), None);
+        assert_eq!(core.tick(&ctx(T, Window::Dip), &[], &[cand("a")], &TYPING), None);
         assert!(core.is_pending());
-        assert_eq!(core.tick(&ctx(T + 600, Window::Dip), &[cand("a")], &TYPING), Some(ShowRequest { task_id: "a".into() }));
+        assert_eq!(core.tick(&ctx(T + 600, Window::Dip), &[], &[cand("a")], &TYPING), Some(ShowRequest::Show(Item::Task("a".into()))));
     }
 
     #[test]
     fn pending_dropped_when_task_disappears() {
         let mut core = SchedulerCore::default();
-        assert_eq!(core.tick(&ctx(T, Window::Dip), &[cand("a")], &TYPING), None);
+        assert_eq!(core.tick(&ctx(T, Window::Dip), &[], &[cand("a")], &TYPING), None);
         assert!(core.is_pending());
-        assert_eq!(core.tick(&ctx(T + 5, Window::Dip), &[], &TYPING), None);
+        assert_eq!(core.tick(&ctx(T + 5, Window::Dip), &[], &[], &TYPING), None);
         assert!(!core.is_pending());
     }
 
     #[test]
     fn quiet_window_and_quiet_until_never_show() {
         let mut core = SchedulerCore::default();
-        assert_eq!(core.tick(&ctx(T, Window::Quiet), &[cand("a")], &SHOW), None);
+        assert_eq!(core.tick(&ctx(T, Window::Quiet), &[], &[cand("a")], &SHOW), None);
         let mut c = ctx(T, Window::Dip);
         c.quiet_until = Some(T + 60);
-        assert_eq!(core.tick(&c, &[cand("a")], &SHOW), None);
+        assert_eq!(core.tick(&c, &[], &[cand("a")], &SHOW), None);
     }
 
     #[test]
     fn stale_showing_released_only_when_window_missing_long_enough() {
         let mut core = SchedulerCore::default();
-        assert!(core.tick(&ctx(T, Window::Dip), &[cand("a")], &SHOW).is_some());
+        assert!(core.tick(&ctx(T, Window::Dip), &[], &[cand("a")], &SHOW).is_some());
         assert!(!core.release_if_stale(T + 10, false));
         assert!(!core.release_if_stale(T + 600, true));
         assert!(core.is_showing());
         assert!(core.release_if_stale(T + 31, false));
         assert!(!core.is_showing());
-        assert!(core.tick(&ctx(T + 31 + 26 * 60, Window::Dip), &[cand("a")], &SHOW).is_some());
+        assert!(core.tick(&ctx(T + 31 + 26 * 60, Window::Dip), &[], &[cand("a")], &SHOW).is_some());
     }
 
     #[test]
     fn force_shows_immediately_and_close_resets() {
         let mut core = SchedulerCore::default();
-        assert_eq!(core.force("x".into(), T), ShowRequest { task_id: "x".into() });
+        assert_eq!(core.force(Item::Task("x".into()), T), ShowRequest::Show(Item::Task("x".into())));
         assert!(core.is_showing());
         core.on_closed(T);
         assert!(!core.is_showing());
+    }
+
+    fn rem(id: &str, fire_at: i64, exact: bool) -> ReminderDue {
+        ReminderDue { id: id.into(), fire_at, exact, flex_secs: if exact { 0 } else { 600 } }
+    }
+    const FULLSCREEN: Signals = Signals { idle_secs: 1, fg_changed_secs_ago: None, mode: SystemMode::Fullscreen };
+    const LOCKED: Signals = Signals { idle_secs: 1, fg_changed_secs_ago: None, mode: SystemMode::Locked };
+    fn show_rem(id: &str) -> Option<ShowRequest> {
+        Some(ShowRequest::Show(Item::Reminder(id.into())))
+    }
+
+    #[test]
+    fn exact_reminder_shows_even_while_typing() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&ctx(T, Window::Peak), &[rem("ilac", T - 5, true)], &[], &TYPING), show_rem("ilac"));
+    }
+
+    #[test]
+    fn exact_reminder_shows_in_quiet_window() {
+        let mut core = SchedulerCore::default();
+        let mut c = ctx(T, Window::Quiet);
+        c.quiet_until = Some(T + 3600);
+        assert_eq!(core.tick(&c, &[rem("ilac", T, true)], &[], &SHOW), show_rem("ilac"));
+    }
+
+    #[test]
+    fn exact_reminder_toasts_in_fullscreen() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&ctx(T, Window::Peak), &[rem("ilac", T, true)], &[], &FULLSCREEN), Some(ShowRequest::Toast("ilac".into())));
+        assert!(!core.is_showing());
+    }
+
+    #[test]
+    fn exact_reminder_waits_while_locked() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&ctx(T, Window::Peak), &[rem("ilac", T, true)], &[cand("a")], &LOCKED), None);
+        assert_eq!(core.tick(&ctx(T + 900, Window::Peak), &[rem("ilac", T, true)], &[cand("a")], &SHOW), show_rem("ilac"));
+    }
+
+    #[test]
+    fn flexible_reminder_waits_for_breakpoint_then_deadline() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&ctx(T, Window::Peak), &[rem("su", T, false)], &[cand("a")], &TYPING), None);
+        assert_eq!(core.tick(&ctx(T + 300, Window::Peak), &[rem("su", T, false)], &[cand("a")], &TYPING), None);
+        assert_eq!(core.tick(&ctx(T + 600, Window::Peak), &[rem("su", T, false)], &[cand("a")], &TYPING), show_rem("su"));
+        let mut core2 = SchedulerCore::default();
+        assert_eq!(core2.tick(&ctx(T + 30, Window::Peak), &[rem("su", T, false)], &[], &SHOW), show_rem("su"));
+    }
+
+    #[test]
+    fn flexible_reminder_skipped_in_quiet_window() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&ctx(T, Window::Quiet), &[rem("su", T, false)], &[], &SHOW), None);
+    }
+
+    #[test]
+    fn reminder_beats_task_and_earliest_first() {
+        let mut core = SchedulerCore::default();
+        let rs = [rem("geç", T - 10, true), rem("erken", T - 100, true)];
+        assert_eq!(core.tick(&ctx(T, Window::Dip), &rs, &[cand("a")], &SHOW), show_rem("erken"));
+    }
+
+    #[test]
+    fn reminder_close_does_not_reset_task_gap() {
+        let mut core = SchedulerCore::default();
+        assert!(core.tick(&ctx(T, Window::Dip), &[], &[cand("a")], &SHOW).is_some());
+        core.on_closed(T);
+        assert_eq!(core.tick(&ctx(T + 20 * 60, Window::Dip), &[rem("su", T + 20 * 60, true)], &[cand("a")], &SHOW), show_rem("su"));
+        core.on_closed(T + 21 * 60);
+        assert_eq!(core.tick(&ctx(T + 26 * 60, Window::Dip), &[], &[cand("a")], &SHOW), Some(ShowRequest::Show(Item::Task("a".into()))));
+    }
+
+    #[test]
+    fn missed_reminders_show_once_each() {
+        let mut core = SchedulerCore::default();
+        let both = [rem("a", T - 7200, true), rem("b", T - 3600, true)];
+        assert_eq!(core.tick(&ctx(T, Window::Dip), &both, &[], &SHOW), show_rem("a"));
+        core.on_closed(T + 5);
+        // çağıran mark_fired yaptığı için "a" listeden düşer
+        assert_eq!(core.tick(&ctx(T + 6, Window::Dip), &both[1..], &[], &SHOW), show_rem("b"));
+        core.on_closed(T + 10);
+        assert_eq!(core.tick(&ctx(T + 11, Window::Dip), &[], &[], &SHOW), None);
     }
 }

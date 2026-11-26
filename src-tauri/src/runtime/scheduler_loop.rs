@@ -10,7 +10,7 @@ use super::{AppState, day_start_unix, lock, now_local, now_unix};
 use crate::db::{profile, tasks};
 use crate::domain::DayProfile;
 use crate::engine::daymap::window_at;
-use crate::engine::scheduler::TickCtx;
+use crate::engine::scheduler::{Item, ShowRequest, TickCtx};
 use crate::engine::score::Candidate;
 use crate::error::AppResult;
 use crate::platform::{SystemSignals, WindowsSignals};
@@ -49,13 +49,14 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     let (req, pending) = {
         let mut core = lock(&state.core);
         core.release_if_stale(ctx.now_unix, popup_alive);
-        let req = core.tick(&ctx, &cands, &snap);
+        let req = core.tick(&ctx, &[], &cands, &snap);
         (req, core.is_pending())
     };
-    if let Some(r) = req
-        && show_task(app, &r.task_id).is_err() {
-            lock(&state.core).on_closed(now_unix());
-        }
+    if let Some(ShowRequest::Show(Item::Task(id))) = req
+        && show_task(app, &id).is_err()
+    {
+        lock(&state.core).on_closed(now_unix());
+    }
     if pending { PENDING_POLL } else { IDLE_POLL }
 }
 
