@@ -1,4 +1,5 @@
 import confetti from "canvas-confetti";
+import { popupCard, soft } from "../shared/motion";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onPopupShow, popupAction, popupClose, popupCurrent, popupReminderAction, popupSaveFirstStep } from "../shared/api";
@@ -128,10 +129,10 @@ export default function PopupApp() {
             role="dialog"
             aria-live="polite"
             aria-label={label}
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ ...exitAnim, transition: { duration: 0.18 } }}
-            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            initial={popupCard.initial}
+            animate={popupCard.animate}
+            exit={{ ...exitAnim, transition: soft(0.22) }}
+            transition={popupCard.transition}
             className="relative w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
           >
             {prefs.current.mascot && (
@@ -139,7 +140,7 @@ export default function PopupApp() {
                 className="pointer-events-none absolute -top-11 right-5"
                 initial={{ x: 150, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                transition={{ x: { duration: 1, ease: "linear" }, opacity: { duration: 0.2 } }}
+                transition={{ x: { duration: 1.1, ease: [0.3, 0.6, 0.5, 1] }, opacity: { duration: 0.25 } }}
                 onAnimationComplete={() => {
                   if (!arriving) return;
                   setArriving(false);

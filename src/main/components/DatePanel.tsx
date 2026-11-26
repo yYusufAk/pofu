@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { soft } from "../../shared/motion";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { parseDayMonth } from "../../shared/dayMonth";
@@ -52,7 +53,7 @@ export default function DatePanel({ initial, onPick, onClose }: { initial?: Date
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: "auto" }}
       exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
+      transition={soft(0.24)}
       className="overflow-hidden"
     >
       <div className="mx-2 mb-2 mt-1 flex flex-wrap items-end gap-3 rounded-2xl border border-line px-4 py-3" onKeyDown={keys}>

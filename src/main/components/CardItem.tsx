@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { listItem } from "../../shared/motion";
 import { useTranslation } from "react-i18next";
 import { cardDelete } from "../../shared/api";
 import { formatNext } from "../../shared/rules";
@@ -13,10 +14,9 @@ export default function CardItem({ card }: { card: Card }) {
   return (
     <motion.li
       layout
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+      initial={listItem.initial}
+      animate={listItem.animate}
+      exit={listItem.exit}
       className="group flex items-center gap-4 rounded-2xl px-3 py-3 hover:bg-card"
     >
       <button

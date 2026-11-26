@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { soft } from "../shared/motion";
 import { useEffect } from "react";
 import { onTasksChanged } from "../shared/api";
 import { applyTheme } from "../shared/theme";
@@ -49,7 +50,7 @@ export default function App() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+              transition={soft(0.22)}
             >
               {screen === "reminders" ? (
                 <Reminders />

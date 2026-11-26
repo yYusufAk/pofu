@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { step as stepMotion } from "../../shared/motion";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { autostartEnable, profileSave, settingsGet, settingsSave } from "../../shared/api";
@@ -175,10 +176,7 @@ export default function Onboarding() {
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
+            {...stepMotion(16)}
           >
             {body}
           </motion.div>
