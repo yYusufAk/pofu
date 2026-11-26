@@ -43,6 +43,11 @@ body.app {
   background: var(--color-bg);
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
 h1,
 h2,
 h3,

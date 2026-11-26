@@ -34,6 +34,11 @@ export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
     input.current?.focus();
   }
 
+  // Fareyle çip seçmek odağı yazı alanından almasın; ardından Enter görevi kaydetsin.
+  function keepInputFocus(e: React.MouseEvent) {
+    e.preventDefault();
+  }
+
   function pickChip(c: DueChip) {
     if (c === "pick") {
       datePicker.current?.showPicker();
@@ -67,6 +72,7 @@ export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
               type="button"
               role="radio"
               aria-checked={difficulty === d}
+              onMouseDown={keepInputFocus}
               onClick={() => setDifficulty(d)}
               className={`flex h-8 items-center gap-2 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
                 difficulty === d ? "bg-soft text-ink" : "text-muted hover:text-ink"
@@ -86,6 +92,7 @@ export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
               key={c}
               type="button"
               aria-pressed={active}
+              onMouseDown={keepInputFocus}
               onClick={() => pickChip(c)}
               className={`h-8 rounded-full px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
                 active ? "bg-accent text-white" : "text-muted hover:text-ink"
@@ -106,6 +113,7 @@ export default function QuickAdd({ sleepMin }: { sleepMin: number }) {
             const [y, m, d] = e.target.value.split("-").map(Number);
             setPicked(new Date(y, m - 1, d));
             setChip("pick");
+            input.current?.focus();
           }}
         />
       </div>
