@@ -54,7 +54,7 @@ pub fn snooze_until(c: SnoozeChoice, now: NaiveDateTime, p: &DayProfile) -> Naiv
 
 /// Her 3. ertelemede (ilk adım yazılmamışsa) bölme önerilir.
 pub fn offer_breakdown(snooze_count_before: u32, has_first_step: bool) -> bool {
-    (snooze_count_before + 1) % 3 == 0 && !has_first_step
+    (snooze_count_before + 1).is_multiple_of(3) && !has_first_step
 }
 
 #[cfg(test)]

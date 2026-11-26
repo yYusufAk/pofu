@@ -31,7 +31,7 @@ export default function TaskItem({ task }: { task: Task }) {
         }`}
       >
         <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="white" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
-          <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={false} animate={{ pathLength: done ? 1 : 0 }} transition={{ duration: 0.3 }} />
+          <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={false} animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }} transition={{ duration: 0.3 }} />
         </svg>
       </button>
       <span className={`min-w-0 flex-1 truncate text-[16px] ${done ? "text-muted line-through decoration-muted/50" : ""}`}>{task.title}</span>

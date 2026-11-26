@@ -112,6 +112,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   popup_action: () => ({ offerBreakdown: false }),
   popup_save_first_step: () => undefined,
   popup_close: () => undefined,
+  popup_current: () => null,
   dev_trigger_now: () => {
     const t = tasks.find((x) => x.status === "open");
     if (t) emit("popup:show", { nudgeId: "fake", task: t });

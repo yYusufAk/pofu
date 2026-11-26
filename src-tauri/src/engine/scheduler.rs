@@ -68,12 +68,11 @@ impl SchedulerCore {
             self.pending = None;
             return None;
         }
-        if let Some(p) = &self.pending {
-            if !cands.iter().any(|c| c.task.id == p.task_id) {
+        if let Some(p) = &self.pending
+            && !cands.iter().any(|c| c.task.id == p.task_id) {
                 self.pending = None;
                 return None;
             }
-        }
         if self.pending.is_none() {
             let id = pick_task(cands, ctx.window, ctx.now_unix, ctx.intensity)?;
             let task = &cands.iter().find(|c| c.task.id == id)?.task;

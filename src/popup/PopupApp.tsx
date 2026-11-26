@@ -1,7 +1,7 @@
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { onPopupShow, popupAction, popupClose, popupSaveFirstStep } from "../shared/api";
+import { onPopupShow, popupAction, popupClose, popupCurrent, popupSaveFirstStep } from "../shared/api";
 import type { PopupActionKind, SnoozeChoice, Task } from "../shared/types";
 import BreakdownPrompt from "./BreakdownPrompt";
 import SnoozeChips from "./SnoozeChips";
@@ -18,11 +18,13 @@ export default function PopupApp() {
   const confettiCanvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const un = onPopupShow((p) => {
+    const show = (t: Task) => {
       setExit("fade");
       setMode("task");
-      setTask(p.task);
-    });
+      setTask(t);
+    };
+    const un = onPopupShow((p) => show(p.task));
+    void popupCurrent().then((p) => p && show(p.task));
     return () => void un.then((f) => f());
   }, []);
 

@@ -49,6 +49,7 @@ export const popupAction = (taskId: string, action: PopupActionKind, snooze?: Sn
   call<PopupOutcome>("popup_action", { taskId, action, snooze: snooze ?? null });
 export const popupSaveFirstStep = (taskId: string, step: string) => call<void>("popup_save_first_step", { taskId, step });
 export const popupClose = () => call<void>("popup_close");
+export const popupCurrent = () => call<PopupPayload | null>("popup_current");
 export const devTriggerNow = () => call<void>("dev_trigger_now");
 
 export const onPopupShow = (cb: (p: PopupPayload) => void) => on<PopupPayload>("popup:show", cb);

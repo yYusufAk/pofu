@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Ana ve pop-up pencereleri",
   "windows": ["main", "popup"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:default",
+    "autostart:default",
+    "global-shortcut:default"
+  ]
 }
