@@ -154,7 +154,7 @@ export default function SettingsScreen() {
         </Row>
         <Row label={t("settings.day.retake")} hint={t("settings.day.retakeHint")}>
           <button type="button" onClick={() => setRedoOnboarding(true)} className="rounded-full bg-soft px-4 py-2 text-sm font-medium hover:bg-line">
-            {t("settings.day.retake")}
+            {t("settings.day.retakeButton")}
           </button>
         </Row>
       </Section>

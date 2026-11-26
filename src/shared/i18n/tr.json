@@ -351,7 +351,8 @@
       "sleep": "Yatış",
       "sameTimes": "Kalkış ve yatış aynı olamaz.",
       "retake": "Kronotip testini yeniden yap",
-      "retakeHint": "Zirve saatlerin bu teste göre belirlenir."
+      "retakeHint": "Zirve saatlerin bu teste göre belirlenir.",
+      "retakeButton": "Testi başlat"
     },
     "reminding": {
       "title": "Hatırlatma",
