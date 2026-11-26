@@ -104,6 +104,7 @@ mod tests {
                 intensity: Intensity::Calm,
                 sound_enabled: false,
                 quiet_until: Some(NOW),
+                ..Settings::default()
             },
         )
         .unwrap();

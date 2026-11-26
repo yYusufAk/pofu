@@ -1,3 +1,4 @@
+pub mod cards;
 pub mod profile;
 pub mod reminders;
 pub mod tasks;
@@ -29,10 +30,25 @@ CREATE TABLE reminders (id TEXT PRIMARY KEY, title TEXT NOT NULL, rule_json TEXT
 CREATE INDEX idx_reminders_due ON reminders(paused, deleted_at, next_fire_at);
 ";
 
+const MIGRATION_3: &str = "
+CREATE TABLE cards (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('qa','exposure')), front TEXT NOT NULL, back TEXT,
+  pair_id TEXT, deck TEXT NOT NULL DEFAULT 'Genel', state TEXT NOT NULL DEFAULT 'new', stability REAL, difficulty REAL,
+  due_at INTEGER, last_review_at INTEGER, reps INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER);
+CREATE INDEX idx_cards_due ON cards(deleted_at, state, due_at);
+CREATE TABLE review_logs (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, rating INTEGER NOT NULL, state_before TEXT NOT NULL,
+  elapsed_days REAL NOT NULL, reviewed_at INTEGER NOT NULL);
+CREATE INDEX idx_review_logs_card ON review_logs(card_id, reviewed_at);
+";
+
 fn migrate(conn: &mut Connection) -> AppResult<()> {
-    Migrations::new(vec![M::up(MIGRATION_1), M::up(MIGRATION_2)])
-        .to_latest(conn)
-        .map_err(|e| AppError::Other(format!("migration: {e}")))
+    Migrations::new(vec![
+        M::up(MIGRATION_1),
+        M::up(MIGRATION_2),
+        M::up(MIGRATION_3),
+    ])
+    .to_latest(conn)
+    .map_err(|e| AppError::Other(format!("migration: {e}")))
 }
 
 pub fn open(path: &Path) -> AppResult<Connection> {

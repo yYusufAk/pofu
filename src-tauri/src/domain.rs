@@ -101,6 +101,20 @@ pub struct Settings {
     pub intensity: Intensity,
     pub sound_enabled: bool,
     pub quiet_until: Option<i64>,
+    /// Günde en fazla kaç yeni kart tanıtılır.
+    #[serde(default = "default_new_per_day")]
+    pub new_per_day: u8,
+    /// Hatırlatma kartları önce bulanık mı gösterilsin.
+    #[serde(default = "default_true")]
+    pub blur_exposure: bool,
+}
+
+fn default_new_per_day() -> u8 {
+    15
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -109,6 +123,8 @@ impl Default for Settings {
             intensity: Intensity::Insistent,
             sound_enabled: true,
             quiet_until: None,
+            new_per_day: default_new_per_day(),
+            blur_exposure: true,
         }
     }
 }
@@ -143,4 +159,49 @@ pub struct ReminderPatch {
     pub rule: Option<crate::engine::recurrence::Rule>,
     #[serde(default, with = "::serde_with::rust::double_option")]
     pub flex_min: Option<Option<u16>>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CardKind {
+    Qa,
+    Exposure,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Card {
+    pub id: String,
+    pub kind: CardKind,
+    pub front: String,
+    pub back: Option<String>,
+    pub pair_id: Option<String>,
+    pub deck: String,
+    pub state: crate::engine::fsrs::CardState,
+    pub stability: Option<f64>,
+    pub difficulty: Option<f64>,
+    pub due_at: Option<i64>,
+    pub last_review_at: Option<i64>,
+    pub reps: u32,
+    pub lapses: u32,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewCard {
+    pub kind: CardKind,
+    pub front: String,
+    pub back: Option<String>,
+    #[serde(default)]
+    pub reverse: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckCounts {
+    pub due: u32,
+    pub new_available: u32,
+    pub total: u32,
 }
