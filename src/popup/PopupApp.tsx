@@ -158,7 +158,6 @@ export default function PopupApp() {
               <ReviewSession
                 cards={item.cards}
                 previews={item.previews}
-                blurExposure={item.blurExposure}
                 finished={mode === "celebrating"}
                 onFinish={() => celebrate(1600)}
                 onQuit={() => leave("sink")}

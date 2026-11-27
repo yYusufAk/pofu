@@ -197,9 +197,6 @@ export default function SettingsScreen() {
             <span className="w-8 text-right font-display text-lg font-bold tabular-nums">{settings.newPerDay}</span>
           </span>
         </Row>
-        <Row label={t("settings.memory.blur")} hint={t("settings.memory.blurHint")}>
-          <Toggle on={settings.blurExposure} onChange={(blurExposure) => void update({ blurExposure })} label={t("settings.memory.blur")} />
-        </Row>
       </Section>
 
       <Section title={t("settings.feel.title")}>

@@ -22,7 +22,7 @@ function ensureDeck(raw?: string | null): string {
 // Tarayıcı önizlemesinde ?demo ile onboarding atlanır (sadece sahte arka uç).
 let profile: DayProfile | null =
   typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither" } : null;
-let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, blurExposure: true, mascotEnabled: true, theme: "system" };
+let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, mascotEnabled: true, theme: "system" };
 
 function emit(event: string, payload: unknown = null) {
   listeners.get(event)?.forEach((l) => l(payload));

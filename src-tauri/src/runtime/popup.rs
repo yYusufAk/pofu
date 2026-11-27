@@ -30,7 +30,6 @@ pub enum PopupItem {
     Review {
         cards: Vec<Card>,
         previews: Vec<[i64; 4]>,
-        blur_exposure: bool,
     },
 }
 
@@ -43,7 +42,7 @@ pub fn build_session(
     db: &rusqlite::Connection,
     now: i64,
     deck: Option<&str>,
-) -> AppResult<(Vec<Card>, bool)> {
+) -> AppResult<Vec<Card>> {
     let settings = profile::get_settings(db)?;
     let prof = profile::get_profile(db)?;
     let size = SESSION_SIZE as usize;
@@ -72,7 +71,7 @@ pub fn build_session(
             .collect();
         session.extend(fresh);
     }
-    Ok((session, settings.blur_exposure))
+    Ok(session)
 }
 
 /// Kart için düğme altı ipuçları (saniye).
@@ -127,7 +126,7 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
         },
         Item::Review => {
             let now = now_unix();
-            let (cards, blur_exposure) = build_session(db, now, deck)?;
+            let cards = build_session(db, now, deck)?;
             if cards.is_empty() {
                 return Err(AppError::NotFound("review cards".into()));
             }
@@ -135,7 +134,6 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
             PopupItem::Review {
                 cards,
                 previews,
-                blur_exposure,
             }
         }
     })

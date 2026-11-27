@@ -21,7 +21,6 @@ function shortDuration(secs: number): string {
 interface Props {
   cards: Card[];
   previews: [number, number, number, number][];
-  blurExposure: boolean;
   finished: boolean;
   onFinish: (count: number) => void;
   onQuit: () => void;
@@ -43,7 +42,7 @@ function Speaker({ text }: { text: string }) {
   );
 }
 
-export default function ReviewSession({ cards, previews, blurExposure, finished, onFinish, onQuit }: Props) {
+export default function ReviewSession({ cards, previews, finished, onFinish, onQuit }: Props) {
   const { t } = useTranslation();
   const [session, setSession] = useState(() => createSession(cards));
   const [revealed, setRevealed] = useState(false);
@@ -120,14 +119,8 @@ export default function ReviewSession({ cards, previews, blurExposure, finished,
           >
             {exposure ? (
               <div className="flex min-h-[96px] items-center gap-2 rounded-2xl bg-soft px-4 py-4">
-                <p
-                  className="flex-1 text-[19px] font-semibold leading-snug transition-[filter] duration-300"
-                  style={{ filter: blurExposure && !revealed ? "blur(8px)" : "none" }}
-                  aria-hidden={blurExposure && !revealed}
-                >
-                  {card.front}
-                </p>
-                {(revealed || !blurExposure) && <Speaker text={card.front} />}
+                <p className="flex-1 text-[19px] font-semibold leading-snug">{card.front}</p>
+                <Speaker text={card.front} />
               </div>
             ) : (
               <motion.div
@@ -156,13 +149,13 @@ export default function ReviewSession({ cards, previews, blurExposure, finished,
       </div>
 
       <div className="mt-5">
-        {!revealed && (exposure ? blurExposure : true) ? (
+        {!revealed && !exposure ? (
           <button
             type="button"
             onClick={() => setRevealed(true)}
             className="w-full rounded-full bg-primary py-3 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
-            {exposure ? t("review.reveal") : t("review.show")}
+            {t("review.show")}
           </button>
         ) : exposure ? (
           <div className="flex gap-2">
