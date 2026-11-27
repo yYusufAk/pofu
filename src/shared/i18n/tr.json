@@ -355,7 +355,6 @@
     "kicker": "Tekrar zamanı",
     "progress": "{{done}}/{{total}}",
     "show": "Cevabı göster",
-    "reveal": "Göster",
     "ratings": {
       "again": "Tekrar",
       "hard": "Zor",
@@ -387,9 +386,7 @@
     },
     "memory": {
       "title": "Ezber",
-      "newPerDay": "Günde en fazla yeni kart",
-      "blur": "Hatırlatma kartlarını bulanık başlat",
-      "blurHint": "Önce hatırlamaya çalışırsın, sonra açarsın."
+      "newPerDay": "Günde en fazla yeni kart"
     },
     "feel": {
       "title": "Görünüm ve his",

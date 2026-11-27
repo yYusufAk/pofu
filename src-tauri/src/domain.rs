@@ -104,9 +104,6 @@ pub struct Settings {
     /// Günde en fazla kaç yeni kart tanıtılır.
     #[serde(default = "default_new_per_day")]
     pub new_per_day: u8,
-    /// Hatırlatma kartları önce bulanık mı gösterilsin.
-    #[serde(default = "default_true")]
-    pub blur_exposure: bool,
     /// Pofu maskotu gösterilsin mi.
     #[serde(default = "default_true")]
     pub mascot_enabled: bool,
@@ -138,7 +135,6 @@ impl Default for Settings {
             sound_enabled: true,
             quiet_until: None,
             new_per_day: default_new_per_day(),
-            blur_exposure: true,
             mascot_enabled: true,
             theme: Theme::System,
         }

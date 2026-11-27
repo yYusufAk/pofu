@@ -57,7 +57,6 @@ export interface Settings {
   soundEnabled: boolean;
   quietUntil: number | null;
   newPerDay: number;
-  blurExposure: boolean;
   mascotEnabled: boolean;
   theme: Theme;
 }
@@ -173,7 +172,7 @@ export interface DeckCounts {
 export type PopupItem =
   | { kind: "task"; task: Task }
   | { kind: "reminder"; reminder: Reminder }
-  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][]; blurExposure: boolean };
+  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][] };
 
 export interface ProgressSummary {
   weekTasksDone: number;

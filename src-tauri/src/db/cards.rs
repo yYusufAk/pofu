@@ -532,7 +532,6 @@ mod tests {
         .unwrap();
         let s = profile::get_settings(&c).unwrap();
         assert_eq!(s.new_per_day, 15);
-        assert!(s.blur_exposure);
     }
 
     #[test]
