@@ -8,7 +8,7 @@ use super::windows::show_popup_no_activate;
 use super::{AppState, EV_POPUP_SHOW, emit_reminders_changed, lock, now_unix};
 use crate::clock::SystemClock;
 use crate::db::{cards, profile, reminders, tasks};
-use crate::domain::{Card, CardKind, Reminder, Task};
+use crate::domain::{Card, Reminder, Task};
 use crate::engine::fsrs::{CardState, Memory, preview};
 use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
@@ -87,11 +87,7 @@ pub fn card_previews(card: &Card, now: i64) -> [i64; 4] {
     let elapsed = card
         .last_review_at
         .map_or(0.0, |l| (now - l).max(0) as f64 / 86_400.0);
-    let mut p = preview(mem, elapsed, card.state).map(|d| d.num_seconds());
-    if card.kind == CardKind::Exposure {
-        p[0] = cards::EXPOSURE_AGAIN_SECS;
-    }
-    p
+    preview(mem, elapsed).map(|d| d.num_seconds())
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -244,14 +240,14 @@ mod tests {
     }
 
     #[test]
-    fn previews_follow_the_current_state() {
+    fn previews_use_the_four_ratings() {
         let review = card_previews(&card(CardState::Review, Some(20.0)), 20 * 86_400);
         assert!(review[1] >= 86_400, "review Hard is days: {review:?}");
         let relearning = card_previews(&card(CardState::Relearning, Some(3.0)), 60);
-        assert_eq!(relearning[0], 60);
-        assert_eq!(
-            relearning[1], 360,
-            "relearning Hard is 6 min: {relearning:?}"
+        assert_eq!(relearning[0], 10 * 60, "Unuttum is 10 min");
+        assert!(
+            relearning[1] >= 86_400,
+            "Zor is at least a day: {relearning:?}"
         );
     }
 }

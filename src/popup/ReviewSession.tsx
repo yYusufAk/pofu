@@ -78,10 +78,10 @@ export default function ReviewSession({ cards, previews, finished, onFinish, onQ
     const key = (e: KeyboardEvent) => {
       if (finished) return;
       if (e.key === "Escape") onQuit();
-      else if (!revealed && (e.key === " " || enterStartsTask(e.key, e.target))) {
+      else if (!revealed && card?.kind !== "exposure" && (e.key === " " || enterStartsTask(e.key, e.target))) {
         e.preventDefault();
         setRevealed(true);
-      } else if (revealed && card?.kind === "qa" && ["1", "2", "3", "4"].includes(e.key)) void rate(RATINGS[Number(e.key) - 1]);
+      } else if ((revealed || card?.kind === "exposure") && ["1", "2", "3", "4"].includes(e.key)) void rate(RATINGS[Number(e.key) - 1]);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -114,7 +114,7 @@ export default function ReviewSession({ cards, previews, finished, onFinish, onQ
       <div className="mt-5 [perspective:900px]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={card.id + String(session.requeued[card.id] ?? 0)}
+            key={card.id}
             {...step(14)}
           >
             {exposure ? (
@@ -157,17 +157,6 @@ export default function ReviewSession({ cards, previews, finished, onFinish, onQ
           >
             {t("review.show")}
           </button>
-        ) : exposure ? (
-          <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => void rate("again")} className="flex flex-1 flex-col items-center rounded-2xl bg-soft py-2 hover:bg-line">
-              <span className="font-medium">{t("review.showAgain")}</span>
-              <span className="text-xs tabular-nums opacity-80">{preview ? shortDuration(preview[0]) : ""}</span>
-            </button>
-            <button type="button" disabled={busy} onClick={() => void rate("good")} className="flex flex-1 flex-col items-center rounded-2xl bg-success py-2 text-on-success">
-              <span className="font-semibold">{t("review.inMind")}</span>
-              <span className="text-xs tabular-nums opacity-80">{preview ? shortDuration(preview[2]) : ""}</span>
-            </button>
-          </div>
         ) : (
           <div className="grid grid-cols-4 gap-2">
             {RATINGS.map((r, i) => (

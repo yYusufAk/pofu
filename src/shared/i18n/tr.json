@@ -363,13 +363,11 @@
     "progress": "{{done}}/{{total}}",
     "show": "Cevabı göster",
     "ratings": {
-      "again": "Tekrar",
+      "again": "Unuttum",
       "hard": "Zor",
-      "good": "İyi",
+      "good": "Orta",
       "easy": "Kolay"
     },
-    "inMind": "Aklımda",
-    "showAgain": "Tekrar göster",
     "finished": "Harika, {{count}} kart tamam!",
     "listen": "Dinle",
     "quit": "Bırak"
