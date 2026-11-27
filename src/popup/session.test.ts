@@ -36,3 +36,10 @@ test("progress counts unique cards and finishes when the queue is empty", () => 
   expect(current(s)).toBeUndefined();
   expect(progress(s)).toEqual({ done: 2, total: 2 });
 });
+
+test("again on an answerless card does not repeat it in the session", () => {
+  let s = createSession([{ id: "e", kind: "exposure" }, { id: "q", kind: "qa" }]);
+  s = answer(s, "again");
+  expect(s.queue.map((c) => c.id)).toEqual(["q"]);
+  expect(progress(s)).toEqual({ done: 1, total: 2 });
+});

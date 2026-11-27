@@ -10,6 +10,8 @@ use crate::engine::fsrs::{
 use crate::error::{AppError, AppResult};
 
 const MAX_TEXT: usize = 500;
+/// Hatırlatma kartında "Tekrar göster": aynı oturumda değil, bu kadar sonra tekrar sıraya girer.
+pub const EXPOSURE_AGAIN_SECS: i64 = 10 * 60;
 const COLS: &str = "id, kind, front, back, pair_id, deck, state, stability, difficulty, due_at, last_review_at, reps, lapses, created_at, updated_at";
 
 fn state_str(s: CardState) -> &'static str {
@@ -320,7 +322,11 @@ pub fn apply_review(conn: &Connection, id: &str, rating: Rating, now: i64) -> Ap
         _ => None,
     };
     let next = schedule(mem, elapsed, rating);
-    let due = now + due_after(&next, rating, is_short_term(card.state)).num_seconds();
+    let due = if card.kind == CardKind::Exposure && rating == Rating::Again {
+        now + EXPOSURE_AGAIN_SECS
+    } else {
+        now + due_after(&next, rating, is_short_term(card.state)).num_seconds()
+    };
     let state = next_state(card.state, rating);
     let lapse = u32::from(card.state == CardState::Review && rating == Rating::Again);
     let tx = conn.unchecked_transaction()?;
@@ -366,6 +372,18 @@ mod tests {
             reverse: false,
             deck: None,
         }
+    }
+
+    #[test]
+    fn exposure_again_returns_after_ten_minutes() {
+        let c = db::open_in_memory().unwrap();
+        let id = create(&c, exposure("not"), NOW).unwrap().remove(0).id;
+        let a = apply_review(&c, &id, Rating::Again, NOW).unwrap();
+        assert_eq!(a.due_at, Some(NOW + EXPOSURE_AGAIN_SECS));
+        assert!(due_review(&c, NOW + EXPOSURE_AGAIN_SECS - 1, 5, None).unwrap().is_empty());
+        assert_eq!(due_review(&c, NOW + EXPOSURE_AGAIN_SECS, 5, None).unwrap().len(), 1);
+        let g = apply_review(&c, &id, Rating::Good, NOW + EXPOSURE_AGAIN_SECS).unwrap();
+        assert!(g.due_at.unwrap() >= NOW + EXPOSURE_AGAIN_SECS + DAY);
     }
 
     #[test]

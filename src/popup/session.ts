@@ -19,11 +19,12 @@ export function current<C extends { id: string }>(s: Session<C>): C | undefined 
 }
 
 /** "Tekrar" kartı sona atar (en fazla 2 kez); diğer puanlar kartı bitirir. */
-export function answer<C extends { id: string }>(s: Session<C>, rating: Rating): Session<C> {
+/** "Tekrar" soru-cevap kartını oturumun sonuna atar; hatırlatma kartı ise sunucuda sonraya planlanır, oturumda tekrar gelmez. */
+export function answer<C extends { id: string; kind?: string }>(s: Session<C>, rating: Rating): Session<C> {
   const [head, ...rest] = s.queue;
   if (!head) return s;
   const times = s.requeued[head.id] ?? 0;
-  if (rating === "again" && times < MAX_REQUEUE) {
+  if (rating === "again" && head.kind !== "exposure" && times < MAX_REQUEUE) {
     return { ...s, queue: [...rest, head], requeued: { ...s.requeued, [head.id]: times + 1 } };
   }
   return { ...s, queue: rest, done: s.done.includes(head.id) ? s.done : [...s.done, head.id] };

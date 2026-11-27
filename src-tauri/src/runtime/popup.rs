@@ -8,7 +8,7 @@ use super::windows::show_popup_no_activate;
 use super::{AppState, EV_POPUP_SHOW, emit_reminders_changed, lock, now_unix};
 use crate::clock::SystemClock;
 use crate::db::{cards, profile, reminders, tasks};
-use crate::domain::{Card, Reminder, Task};
+use crate::domain::{Card, CardKind, Reminder, Task};
 use crate::engine::fsrs::{CardState, Memory, preview};
 use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
@@ -87,7 +87,11 @@ pub fn card_previews(card: &Card, now: i64) -> [i64; 4] {
     let elapsed = card
         .last_review_at
         .map_or(0.0, |l| (now - l).max(0) as f64 / 86_400.0);
-    preview(mem, elapsed, card.state).map(|d| d.num_seconds())
+    let mut p = preview(mem, elapsed, card.state).map(|d| d.num_seconds());
+    if card.kind == CardKind::Exposure {
+        p[0] = cards::EXPOSURE_AGAIN_SECS;
+    }
+    p
 }
 
 #[derive(Serialize, Clone, Debug)]
