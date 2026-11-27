@@ -1,13 +1,14 @@
 import { motion } from "motion/react";
 import { listItem } from "../../shared/motion";
 import { useTranslation } from "react-i18next";
-import { cardDelete } from "../../shared/api";
+import { cardDelete, cardSetDeck } from "../../shared/api";
 import { formatNext } from "../../shared/rules";
 import { speak } from "../../shared/speech";
 import type { Card } from "../../shared/types";
 import Icon from "./Icon";
 
-export default function CardItem({ card }: { card: Card }) {
+/** `decks`: taşınabilecek kategoriler; `showDeck`: "Tümü" görünümünde kategori her zaman görünür. */
+export default function CardItem({ card, decks, showDeck }: { card: Card; decks: string[]; showDeck: boolean }) {
   const { t } = useTranslation();
   const when = card.state === "new" ? t("memory.isNew") : card.dueAt ? t("memory.next", { when: formatNext(card.dueAt, new Date()) }) : "";
 
@@ -35,6 +36,21 @@ export default function CardItem({ card }: { card: Card }) {
           {card.kind === "exposure" ? <span className="rounded-md bg-soft px-1.5 py-0.5 text-xs">{t("memory.exposureTag")}</span> : card.back}
         </span>
       </span>
+      <select
+        value={card.deck}
+        onChange={(e) => void cardSetDeck(card.id, e.target.value)}
+        aria-label={t("memory.decks.move")}
+        title={t("memory.decks.move")}
+        className={`max-w-32 shrink-0 cursor-pointer truncate rounded-lg bg-soft px-2 py-1 text-xs text-muted outline-none transition-opacity hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary ${
+          showDeck ? "" : "opacity-0 group-hover:opacity-100"
+        }`}
+      >
+        {(decks.includes(card.deck) ? decks : [card.deck, ...decks]).map((d) => (
+          <option key={d} value={d}>
+            {d}
+          </option>
+        ))}
+      </select>
       <span className={`shrink-0 text-sm tabular-nums ${card.state === "new" ? "text-primary" : "text-muted"}`}>{when}</span>
       <button
         type="button"

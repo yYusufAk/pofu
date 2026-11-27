@@ -212,6 +212,18 @@ pub struct NewCard {
     pub back: Option<String>,
     #[serde(default)]
     pub reverse: bool,
+    /// Kategori adı; boşsa "Genel". Yoksa oluşturulur.
+    #[serde(default)]
+    pub deck: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Deck {
+    pub name: String,
+    pub total: u32,
+    pub due: u32,
+    pub fresh: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]

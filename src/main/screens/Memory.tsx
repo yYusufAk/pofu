@@ -1,23 +1,58 @@
 import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cardsCounts, cardsList, onCardsChanged, reviewStartNow } from "../../shared/api";
-import type { Card, DeckCounts } from "../../shared/types";
+import { cardsCounts, cardsList, decksList, onCardsChanged, reviewStartNow } from "../../shared/api";
+import type { Card, Deck, DeckCounts } from "../../shared/types";
 import CardComposer from "../components/CardComposer";
 import CardItem from "../components/CardItem";
+import DeckBar from "../components/DeckBar";
 import ImportPanel from "../components/ImportPanel";
+
+const DECK_KEY = "hadi.memory.deck";
+
+function readDeck(): string | null {
+  try {
+    return localStorage.getItem(DECK_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export default function Memory() {
   const { t } = useTranslation();
   const [cards, setCards] = useState<Card[]>([]);
   const [counts, setCounts] = useState<DeckCounts>({ due: 0, newAvailable: 0, total: 0 });
   const [query, setQuery] = useState("");
+  const [decks, setDecks] = useState<Deck[]>([]);
+  const [deck, setDeckState] = useState<string | null>(readDeck);
+
+  const setDeck = useCallback((d: string | null) => {
+    setDeckState(d);
+    try {
+      if (d) localStorage.setItem(DECK_KEY, d);
+      else localStorage.removeItem(DECK_KEY);
+    } catch {
+      /* tarayıcı depolaması yoksa sadece bu oturumda hatırlanır */
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
-    const [list, k] = await Promise.all([cardsList(query), cardsCounts()]);
+    const [list, k, ds] = await Promise.all([cardsList(query), cardsCounts(deck), decksList()]);
     setCards(list);
     setCounts(k);
-  }, [query]);
+    setDecks(ds);
+    // Seçili kategori silindiyse "Tümü"ne dön. Güncel seçime bakılır: yeniden adlandırmada
+    // yenileme yeni ad seçilmeden önce başlamış olabilir.
+    setDeckState((cur) => {
+      if (!cur || ds.some((d) => d.name === cur)) return cur;
+      try {
+        localStorage.removeItem(DECK_KEY);
+      } catch {
+        /* yok say */
+      }
+      return null;
+    });
+  }, [query, deck]);
 
   useEffect(() => {
     void refresh();
@@ -30,6 +65,9 @@ export default function Memory() {
   }, [refresh]);
 
   const ready = counts.due + counts.newAvailable;
+  const names = decks.map((d) => d.name);
+  const shown = deck ? cards.filter((c) => c.deck === deck) : cards;
+  const allTotal = decks.reduce((n, d) => n + d.total, 0);
 
   return (
     <div className="mx-auto max-w-[720px] px-8 pb-16 pt-8">
@@ -38,8 +76,13 @@ export default function Memory() {
         <p className="mt-1 text-muted">{t("memory.subtitle")}</p>
       </header>
 
-      <section className="mt-8 flex items-center justify-between gap-6 rounded-[var(--radius-card)] bg-primary px-6 py-5 text-on-primary shadow-[var(--shadow-lift)]">
+      <div className="mt-6">
+        <DeckBar decks={decks} total={allTotal} selected={deck} onSelect={setDeck} />
+      </div>
+
+      <section className="mt-5 flex items-center justify-between gap-6 rounded-[var(--radius-card)] bg-primary px-6 py-5 text-on-primary shadow-[var(--shadow-lift)]">
         <div>
+          {deck && <p className="text-sm font-semibold uppercase tracking-wide opacity-80">{deck}</p>}
           <p className="font-display text-[28px] font-extrabold leading-tight">{ready > 0 ? t("memory.todayCount", { count: ready }) : t("memory.todayNone")}</p>
           <p className="mt-1 text-sm opacity-85">
             {t("memory.dueNew", { due: counts.due, fresh: counts.newAvailable })} — {t("memory.total", { count: counts.total })}
@@ -48,7 +91,7 @@ export default function Memory() {
         <button
           type="button"
           disabled={ready === 0}
-          onClick={() => void reviewStartNow().catch(() => undefined)}
+          onClick={() => void reviewStartNow(deck).catch(() => undefined)}
           className="shrink-0 rounded-full bg-sun px-6 py-3 font-semibold text-ink transition-transform hover:scale-[1.03] active:scale-[0.98] disabled:opacity-50"
         >
           {t("memory.studyNow")}
@@ -56,7 +99,7 @@ export default function Memory() {
       </section>
 
       <div className="mt-6">
-        <CardComposer importPanel={<ImportPanel />} />
+        <CardComposer decks={names} defaultDeck={deck ?? "Genel"} importPanel={(d) => <ImportPanel deck={d} />} />
       </div>
 
       <div className="mt-8">
@@ -67,13 +110,13 @@ export default function Memory() {
           aria-label={t("memory.search")}
           className="w-full rounded-2xl bg-card px-4 py-2.5 text-[15px] shadow-[var(--shadow-soft)] outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary"
         />
-        {cards.length === 0 ? (
-          <p className="mt-12 text-center text-muted">{t("memory.empty")}</p>
+        {shown.length === 0 ? (
+          <p className="mt-12 text-center text-muted">{deck && cards.length > 0 ? t("memory.decks.empty") : t("memory.empty")}</p>
         ) : (
           <ul className="mt-3">
             <AnimatePresence initial={false}>
-              {cards.map((c) => (
-                <CardItem key={c.id} card={c} />
+              {shown.map((c) => (
+                <CardItem key={c.id} card={c} decks={names} showDeck={deck === null} />
               ))}
             </AnimatePresence>
           </ul>

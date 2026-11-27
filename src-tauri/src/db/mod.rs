@@ -1,4 +1,5 @@
 pub mod cards;
+pub mod decks;
 pub mod profile;
 pub mod progress;
 pub mod reminders;
@@ -42,11 +43,19 @@ CREATE TABLE review_logs (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, rating INT
 CREATE INDEX idx_review_logs_card ON review_logs(card_id, reviewed_at);
 ";
 
+const MIGRATION_4: &str = "
+CREATE TABLE decks (name TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+INSERT INTO decks (name, created_at) VALUES ('Genel', 0), ('İngilizce', 1), ('Ders', 2);
+INSERT OR IGNORE INTO decks (name, created_at) SELECT DISTINCT deck, 3 FROM cards;
+CREATE INDEX idx_cards_deck ON cards(deck);
+";
+
 fn migrate(conn: &mut Connection) -> AppResult<()> {
     Migrations::new(vec![
         M::up(MIGRATION_1),
         M::up(MIGRATION_2),
         M::up(MIGRATION_3),
+        M::up(MIGRATION_4),
     ])
     .to_latest(conn)
     .map_err(|e| AppError::Other(format!("migration: {e}")))

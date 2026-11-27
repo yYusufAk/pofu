@@ -102,6 +102,7 @@ pub fn popup_save_first_step(
 pub async fn popup_close(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     lock(&state.core).on_closed(now_unix());
     *lock(&state.current_nudge) = None;
+    *lock(&state.review_deck) = None;
     close_popup(&app);
     Ok(())
 }

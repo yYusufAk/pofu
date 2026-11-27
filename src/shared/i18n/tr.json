@@ -331,6 +331,24 @@
       "exportTitle": "Dışa aktar ve yedekle",
       "exportCsv": "Kartları CSV olarak indir",
       "backup": "Tam yedek indir (JSON)"
+    },
+    "decks": {
+      "label": "Kategoriler",
+      "all": "Tümü",
+      "add": "Kategori ekle",
+      "newPlaceholder": "ör. Biyoloji",
+      "create": "Ekle",
+      "cancel": "Vazgeç",
+      "rename": "Yeniden adlandır",
+      "save": "Kaydet",
+      "delete": "Kategoriyi sil",
+      "deleteConfirm": "Silinsin mi? Kartları Genel'e taşınır.",
+      "deleteYes": "Evet, sil",
+      "exists": "Bu adda bir kategori zaten var.",
+      "addTo": "Kategori",
+      "move": "Kategoriyi değiştir",
+      "studyDeck": "{{deck}} çalış",
+      "empty": "Bu kategoride henüz kart yok."
     }
   },
   "review": {

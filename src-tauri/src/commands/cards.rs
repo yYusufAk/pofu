@@ -1,7 +1,7 @@
 use tauri::{AppHandle, Emitter, State};
 
-use crate::db::{cards, profile};
-use crate::domain::{Card, DeckCounts, NewCard};
+use crate::db::{cards, decks, profile};
+use crate::domain::{Card, Deck, DeckCounts, NewCard};
 use crate::engine::fsrs::Rating;
 use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
@@ -19,7 +19,7 @@ pub fn cards_list(state: State<'_, AppState>, query: Option<String>) -> AppResul
 }
 
 #[tauri::command]
-pub fn cards_counts(state: State<'_, AppState>) -> AppResult<DeckCounts> {
+pub fn cards_counts(state: State<'_, AppState>, deck: Option<String>) -> AppResult<DeckCounts> {
     let db = lock(&state.db);
     let settings = profile::get_settings(&db)?;
     let prof = profile::get_profile(&db)?;
@@ -28,7 +28,51 @@ pub fn cards_counts(state: State<'_, AppState>) -> AppResult<DeckCounts> {
         now_unix(),
         day_start_unix(prof.as_ref()),
         settings.new_per_day,
+        deck.as_deref(),
     )
+}
+
+#[tauri::command]
+pub fn decks_list(state: State<'_, AppState>) -> AppResult<Vec<Deck>> {
+    decks::list(&lock(&state.db), now_unix())
+}
+
+#[tauri::command]
+pub fn deck_create(app: AppHandle, state: State<'_, AppState>, name: String) -> AppResult<String> {
+    let n = decks::create(&lock(&state.db), &name, now_unix())?;
+    changed(&app);
+    Ok(n)
+}
+
+#[tauri::command]
+pub fn deck_rename(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    old: String,
+    name: String,
+) -> AppResult<String> {
+    let n = decks::rename(&lock(&state.db), &old, &name, now_unix())?;
+    changed(&app);
+    Ok(n)
+}
+
+#[tauri::command]
+pub fn deck_delete(app: AppHandle, state: State<'_, AppState>, name: String) -> AppResult<()> {
+    decks::delete(&lock(&state.db), &name, now_unix())?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn card_set_deck(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    deck: String,
+) -> AppResult<Card> {
+    let c = cards::set_deck(&lock(&state.db), &id, &deck, now_unix())?;
+    changed(&app);
+    Ok(c)
 }
 
 #[tauri::command]
@@ -98,12 +142,18 @@ pub struct ReviewResult {
 /// "Şimdi çalış": zamanlamayı atlayıp tekrar oturumunu pop-up'ta açar.
 /// Pencere oluşturma ana iş parçacığını beklediği için async.
 #[tauri::command]
-pub async fn review_start_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+pub async fn review_start_now(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    deck: Option<String>,
+) -> AppResult<()> {
     if lock(&state.core).is_showing() {
         return Err(AppError::Other("popup busy".into()));
     }
+    *lock(&state.review_deck) = deck;
     lock(&state.core).force(Item::Review, now_unix());
     if let Err(e) = show_item(&app, &Item::Review) {
+        *lock(&state.review_deck) = None;
         lock(&state.core).on_closed(now_unix());
         return Err(e);
     }
@@ -124,11 +174,15 @@ pub fn cards_import(
     state: State<'_, AppState>,
     text: String,
     format: ImportFormat,
+    deck: Option<String>,
 ) -> AppResult<u32> {
-    let inputs = match format {
+    let mut inputs = match format {
         ImportFormat::Csv => crate::engine::cardio::parse_csv(&text)?,
         ImportFormat::AnkiTxt => crate::engine::cardio::parse_anki_txt(&text),
     };
+    for i in &mut inputs {
+        i.deck.clone_from(&deck);
+    }
     if inputs.is_empty() {
         return Err(AppError::Validation("no cards".into()));
     }

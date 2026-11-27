@@ -14,7 +14,8 @@ function download(name: string, text: string, type: string) {
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 
-export default function ImportPanel() {
+/** `deck`: içe aktarılan kartların gideceği kategori. */
+export default function ImportPanel({ deck }: { deck: string }) {
   const { t } = useTranslation();
   const file = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -24,7 +25,7 @@ export default function ImportPanel() {
     try {
       const text = decodeText(new Uint8Array(await f.arrayBuffer()));
       const format = f.name.toLowerCase().endsWith(".txt") ? "ankiTxt" : "csv";
-      const n = await cardsImport(text, format);
+      const n = await cardsImport(text, format, deck);
       setStatus({ ok: true, text: t("memory.io.imported", { count: n }) });
     } catch {
       setStatus({ ok: false, text: t("memory.io.failed") });

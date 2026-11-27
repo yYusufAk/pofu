@@ -153,6 +153,15 @@ export interface NewCard {
   front: string;
   back: string | null;
   reverse: boolean;
+  /** Kategori; boşsa "Genel". */
+  deck?: string | null;
+}
+
+export interface Deck {
+  name: string;
+  total: number;
+  due: number;
+  fresh: number;
 }
 
 export interface DeckCounts {

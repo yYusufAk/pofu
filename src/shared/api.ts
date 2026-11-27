@@ -1,5 +1,6 @@
 import type {
   Card,
+  Deck,
   DayMap,
   DeckCounts,
   NewCard,
@@ -77,15 +78,20 @@ export const onPopupShow = (cb: (p: PopupPayload) => void) => on<PopupPayload>("
 export const onTasksChanged = (cb: () => void) => on<null>("tasks:changed", () => cb());
 export const onQuickAddFocus = (cb: () => void) => on<null>("quickadd:focus", () => cb());
 export const cardsList = (query?: string) => call<Card[]>("cards_list", { query: query ?? null });
-export const cardsCounts = () => call<DeckCounts>("cards_counts");
+export const cardsCounts = (deck?: string | null) => call<DeckCounts>("cards_counts", { deck: deck ?? null });
 export const cardCreate = (input: NewCard) => call<Card[]>("card_create", { input });
 export const cardsCreateMany = (inputs: NewCard[]) => call<number>("cards_create_many", { inputs });
 export const cardUpdate = (id: string, front: string, back: string | null) => call<Card>("card_update", { id, front, back });
 export const cardDelete = (id: string) => call<void>("card_delete", { id });
 export const reviewAnswer = (cardId: string, rating: Rating) =>
   call<{ card: Card; previews: [number, number, number, number] }>("review_answer", { cardId, rating });
-export const reviewStartNow = () => call<void>("review_start_now");
-export const cardsImport = (text: string, format: "csv" | "ankiTxt") => call<number>("cards_import", { text, format });
+export const reviewStartNow = (deck?: string | null) => call<void>("review_start_now", { deck: deck ?? null });
+export const cardsImport = (text: string, format: "csv" | "ankiTxt", deck?: string | null) => call<number>("cards_import", { text, format, deck: deck ?? null });
+export const decksList = () => call<Deck[]>("decks_list");
+export const deckCreate = (name: string) => call<string>("deck_create", { name });
+export const deckRename = (old: string, name: string) => call<string>("deck_rename", { old, name });
+export const deckDelete = (name: string) => call<void>("deck_delete", { name });
+export const cardSetDeck = (id: string, deck: string) => call<Card>("card_set_deck", { id, deck });
 export const cardsExportCsv = () => call<string>("cards_export_csv");
 export const backupJson = () => call<string>("backup_json");
 export const progressSummary = () => call<ProgressSummary>("progress_summary");

@@ -22,6 +22,7 @@ fn new_card(front: &str, back: Option<&str>) -> Option<NewCard> {
         front: front.to_string(),
         back: back.map(str::to_string),
         reverse: false,
+        deck: None,
     })
 }
 
@@ -118,6 +119,7 @@ mod tests {
             front: f.into(),
             back: Some(b.into()),
             reverse: false,
+            deck: None,
         }
     }
 
@@ -133,7 +135,8 @@ mod tests {
                 kind: CardKind::Exposure,
                 front: "note only".into(),
                 back: None,
-                reverse: false
+                reverse: false,
+                deck: None,
             }
         );
         assert_eq!(without.len(), 2);

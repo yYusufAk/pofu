@@ -121,11 +121,17 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         let settings = profile::get_settings(&db).unwrap_or_default();
         let cands = candidates(&db, Some(&prof)).unwrap_or_default();
         let dues = reminder_dues(&db, &prof, now, now_l).unwrap_or_default();
-        let review = cards::counts(&db, now, day_start_unix(Some(&prof)), settings.new_per_day)
-            .map(|k| ReviewDue {
-                cards_ready: k.due + k.new_available,
-            })
-            .ok();
+        let review = cards::counts(
+            &db,
+            now,
+            day_start_unix(Some(&prof)),
+            settings.new_per_day,
+            None,
+        )
+        .map(|k| ReviewDue {
+            cards_ready: k.due + k.new_available,
+        })
+        .ok();
         let idle = idle_delay(&db, now);
         (prof, settings, cands, dues, idle, review)
     };
@@ -146,6 +152,8 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     };
     match req {
         Some(ShowRequest::Show(item)) => {
+            // Zamanlayıcının açtığı oturum her zaman tüm kategorilerden gelir.
+            *lock(&state.review_deck) = None;
             if show_item(app, &item).is_err() {
                 lock(&state.core).on_closed(now_unix());
             }

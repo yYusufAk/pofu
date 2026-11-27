@@ -109,12 +109,13 @@ fn insert(
     front: &str,
     back: Option<&str>,
     pair: Option<&str>,
+    deck: &str,
     now: i64,
 ) -> AppResult<String> {
     let id = Uuid::now_v7().to_string();
     conn.execute(
-        "INSERT INTO cards (id, kind, front, back, pair_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
-        params![id, kind_str(kind), front, back, pair, now],
+        "INSERT INTO cards (id, kind, front, back, pair_id, deck, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+        params![id, kind_str(kind), front, back, pair, deck, now],
     )?;
     Ok(id)
 }
@@ -124,16 +125,26 @@ pub fn create(conn: &Connection, input: NewCard, now: i64) -> AppResult<Vec<Card
     let (kind, front, back) = normalize(input.kind, &input.front, input.back.as_deref())?;
     let reverse = input.reverse && kind == CardKind::Qa;
     let pair = reverse.then(|| Uuid::now_v7().to_string());
+    let deck = super::decks::ensure(conn, input.deck.as_deref(), now)?;
     let mut ids = vec![insert(
         conn,
         kind,
         &front,
         back.as_deref(),
         pair.as_deref(),
+        &deck,
         now,
     )?];
     if let (true, Some(b)) = (reverse, back.as_deref()) {
-        ids.push(insert(conn, kind, b, Some(&front), pair.as_deref(), now)?);
+        ids.push(insert(
+            conn,
+            kind,
+            b,
+            Some(&front),
+            pair.as_deref(),
+            &deck,
+            now,
+        )?);
     }
     ids.iter().map(|id| get(conn, id)).collect()
 }
@@ -174,6 +185,23 @@ pub fn update_text(
     get(conn, id)
 }
 
+/// Kartı (ve varsa ters eşini) başka bir kategoriye taşır.
+pub fn set_deck(conn: &Connection, id: &str, deck: &str, now: i64) -> AppResult<Card> {
+    let card = get(conn, id)?;
+    let deck = super::decks::ensure(conn, Some(deck), now)?;
+    match card.pair_id {
+        Some(pair) => conn.execute(
+            "UPDATE cards SET deck=?2, updated_at=?3 WHERE pair_id=?1 AND deleted_at IS NULL",
+            params![pair, deck, now],
+        )?,
+        None => conn.execute(
+            "UPDATE cards SET deck=?2, updated_at=?3 WHERE id=?1",
+            params![id, deck, now],
+        )?,
+    };
+    get(conn, id)
+}
+
 /// Kartı (ve varsa ters eşini) siler.
 pub fn soft_delete(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
     let card = get(conn, id)?;
@@ -205,11 +233,17 @@ pub fn list(conn: &Connection, q: Option<&str>) -> AppResult<Vec<Card>> {
 }
 
 /// Vadesi gelmiş (yeni olmayan) kartlar, en gecikmiş önce.
-pub fn due_review(conn: &Connection, now: i64, limit: u32) -> AppResult<Vec<Card>> {
+/// `deck` verilirse sadece o kategori.
+pub fn due_review(
+    conn: &Connection,
+    now: i64,
+    limit: u32,
+    deck: Option<&str>,
+) -> AppResult<Vec<Card>> {
     query(
         conn,
-        "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 ORDER BY due_at LIMIT ?2",
-        &[&now, &limit],
+        "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY due_at LIMIT ?2",
+        &[&now, &limit, &deck],
     )
 }
 
@@ -224,11 +258,11 @@ pub fn bury_siblings(cards: Vec<Card>, limit: usize) -> Vec<Card> {
 }
 
 /// Henüz hiç çalışılmamış kartlar, eklenme sırasıyla.
-pub fn new_cards(conn: &Connection, limit: u32) -> AppResult<Vec<Card>> {
+pub fn new_cards(conn: &Connection, limit: u32, deck: Option<&str>) -> AppResult<Vec<Card>> {
     query(
         conn,
-        "state = 'new' ORDER BY created_at LIMIT ?1",
-        &[&limit],
+        "state = 'new' AND (?2 IS NULL OR deck = ?2) ORDER BY created_at LIMIT ?1",
+        &[&limit, &deck],
     )
 }
 
@@ -246,19 +280,23 @@ pub fn counts(
     now: i64,
     day_start: i64,
     new_per_day: u8,
+    deck: Option<&str>,
 ) -> AppResult<DeckCounts> {
     let one = |sql: &str, p: &[&dyn ToSql]| -> AppResult<u32> {
         Ok(conn.query_row(sql, p, |r| r.get(0))?)
     };
     let due = one(
-        "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND state != 'new' AND due_at <= ?1",
-        &[&now],
+        "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND state != 'new' AND due_at <= ?1 AND (?2 IS NULL OR deck = ?2)",
+        &[&now, &deck],
     )?;
     let new_total = one(
-        "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND state = 'new'",
-        &[],
+        "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND state = 'new' AND (?1 IS NULL OR deck = ?1)",
+        &[&deck],
     )?;
-    let total = one("SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL", &[])?;
+    let total = one(
+        "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND (?1 IS NULL OR deck = ?1)",
+        &[&deck],
+    )?;
     let left_today = u32::from(new_per_day).saturating_sub(new_introduced_since(conn, day_start)?);
     Ok(DeckCounts {
         due,
@@ -317,6 +355,7 @@ mod tests {
             front: front.into(),
             back: Some(back.into()),
             reverse,
+            deck: None,
         }
     }
     fn exposure(front: &str) -> NewCard {
@@ -325,6 +364,7 @@ mod tests {
             front: front.into(),
             back: None,
             reverse: false,
+            deck: None,
         }
     }
 
@@ -414,7 +454,7 @@ mod tests {
             .unwrap();
             ids.push(card.id);
         }
-        let due = due_review(&c, NOW, 5).unwrap();
+        let due = due_review(&c, NOW, 5, None).unwrap();
         assert_eq!(due.len(), 5);
         assert_eq!(due[0].id, ids[0]);
         assert!(due.windows(2).all(|w| w[0].due_at <= w[1].due_at));
@@ -438,11 +478,11 @@ mod tests {
         }
         assert_eq!(new_introduced_since(&c, wake).unwrap(), 3);
         create(&c, qa("fresh", "x", false), NOW).unwrap();
-        let k = counts(&c, NOW + 3 * DAY, wake + 3 * DAY, 15).unwrap();
+        let k = counts(&c, NOW + 3 * DAY, wake + 3 * DAY, 15, None).unwrap();
         assert_eq!(k.total, 5);
         assert_eq!(k.new_available, 1);
         assert_eq!(k.due, 4);
-        assert_eq!(new_cards(&c, 10).unwrap().len(), 1);
+        assert_eq!(new_cards(&c, 10, None).unwrap().len(), 1);
     }
 
     #[test]
@@ -451,10 +491,16 @@ mod tests {
         for i in 0..20 {
             create(&c, qa(&format!("n{i}"), "x", false), NOW).unwrap();
         }
-        assert_eq!(counts(&c, NOW, NOW - 100, 15).unwrap().new_available, 15);
-        let first = new_cards(&c, 1).unwrap().remove(0);
+        assert_eq!(
+            counts(&c, NOW, NOW - 100, 15, None).unwrap().new_available,
+            15
+        );
+        let first = new_cards(&c, 1, None).unwrap().remove(0);
         apply_review(&c, &first.id, Rating::Good, NOW).unwrap();
-        assert_eq!(counts(&c, NOW, NOW - 100, 15).unwrap().new_available, 14);
+        assert_eq!(
+            counts(&c, NOW, NOW - 100, 15, None).unwrap().new_available,
+            14
+        );
     }
 
     #[test]
@@ -504,14 +550,14 @@ mod tests {
         create(&c, qa("book", "kitap", true), NOW).unwrap();
         create(&c, qa("pen", "kalem", true), NOW + 1).unwrap();
         create(&c, qa("cup", "fincan", false), NOW + 2).unwrap();
-        let picked = bury_siblings(new_cards(&c, 50).unwrap(), 5);
+        let picked = bury_siblings(new_cards(&c, 50, None).unwrap(), 5);
         let pairs: Vec<_> = picked.iter().filter_map(|k| k.pair_id.clone()).collect();
         let mut uniq = pairs.clone();
         uniq.sort();
         uniq.dedup();
         assert_eq!(pairs.len(), uniq.len());
         assert_eq!(picked.len(), 3);
-        assert_eq!(bury_siblings(new_cards(&c, 50).unwrap(), 2).len(), 2);
+        assert_eq!(bury_siblings(new_cards(&c, 50, None).unwrap(), 2).len(), 2);
     }
 
     #[test]
