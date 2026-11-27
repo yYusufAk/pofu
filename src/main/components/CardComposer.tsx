@@ -24,7 +24,6 @@ export default function CardComposer({
   useEffect(() => setDeck(defaultDeck), [defaultDeck]);
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
-  const [reverse, setReverse] = useState(false);
   const [bulk, setBulk] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +36,7 @@ export default function CardComposer({
     setBusy(true);
     try {
       const hasBack = back.trim().length > 0;
-      const made = await cardCreate({ kind: hasBack ? "qa" : "exposure", front, back: hasBack ? back : null, reverse: hasBack && reverse, deck });
+      const made = await cardCreate({ kind: hasBack ? "qa" : "exposure", front, back: hasBack ? back : null, reverse: false, deck });
       setFront("");
       setBack("");
       setNote(t("memory.added", { count: made.length }));
@@ -51,7 +50,7 @@ export default function CardComposer({
     setBusy(true);
     try {
       const n = await cardsCreateMany(
-        parsed.map((c) => (c.kind === "qa" ? { kind: "qa", front: c.front, back: c.back, reverse, deck } : { kind: "exposure", front: c.front, back: null, reverse: false, deck })),
+        parsed.map((c) => (c.kind === "qa" ? { kind: "qa", front: c.front, back: c.back, reverse: false, deck } : { kind: "exposure", front: c.front, back: null, reverse: false, deck })),
       );
       setBulk("");
       setNote(t("memory.added", { count: n }));
@@ -112,13 +111,7 @@ export default function CardComposer({
           <input value={front} maxLength={500} onChange={(e) => setFront(e.target.value)} placeholder={t("memory.frontPlaceholder")} aria-label={t("memory.front")} className={field} />
           <input value={back} maxLength={500} onChange={(e) => setBack(e.target.value)} placeholder={t("memory.backPlaceholder")} aria-label={t("memory.back")} className={field} />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-4">
-              {deckPicker}
-              <label className={`flex items-center gap-2 text-sm ${back.trim() ? "text-ink" : "text-muted/60"}`}>
-                <input type="checkbox" disabled={!back.trim()} checked={reverse} onChange={(e) => setReverse(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
-                {t("memory.reverse")}
-              </label>
-            </div>
+            {deckPicker}
             <button type="submit" disabled={!front.trim() || busy} className="rounded-full bg-primary px-6 py-2.5 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40">
               {t("memory.add")}
             </button>
@@ -142,10 +135,6 @@ export default function CardComposer({
             </p>
             <div className="flex flex-wrap items-center gap-4">
               {deckPicker}
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
-                {t("memory.reverse")}
-              </label>
               <button
                 type="button"
                 onClick={() => void addBulk()}
