@@ -294,11 +294,13 @@ mod tests {
         idle_secs: 30,
         fg_changed_secs_ago: None,
         mode: SystemMode::Normal,
+        own_app_focused: false,
     };
     const TYPING: Signals = Signals {
         idle_secs: 1,
         fg_changed_secs_ago: Some(300),
         mode: SystemMode::Normal,
+        own_app_focused: false,
     };
 
     #[test]
@@ -359,8 +361,18 @@ mod tests {
             None
         );
         assert!(core.is_pending());
+        // 10 dk dolsa bile yazarken araya girmez…
         assert_eq!(
             core.tick(&ctx(T + 600, Window::Dip), &[], &[cand("a")], &TYPING),
+            None
+        );
+        // …ilk kısa duraksamada gelir.
+        let paused = Signals {
+            idle_secs: 2,
+            ..TYPING
+        };
+        assert_eq!(
+            core.tick(&ctx(T + 605, Window::Dip), &[], &[cand("a")], &paused),
             Some(ShowRequest::Show(Item::Task("a".into())))
         );
     }
@@ -436,11 +448,13 @@ mod tests {
         idle_secs: 1,
         fg_changed_secs_ago: None,
         mode: SystemMode::Fullscreen,
+        own_app_focused: false,
     };
     const LOCKED: Signals = Signals {
         idle_secs: 1,
         fg_changed_secs_ago: None,
         mode: SystemMode::Locked,
+        own_app_focused: false,
     };
     fn show_rem(id: &str) -> Option<ShowRequest> {
         Some(ShowRequest::Show(Item::Reminder(id.into())))
