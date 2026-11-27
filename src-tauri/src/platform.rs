@@ -36,7 +36,7 @@ mod win {
         QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME,
         QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
     };
-    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
     use crate::engine::delivery::SystemMode;
 
@@ -58,6 +58,16 @@ mod win {
     pub fn foreground() -> isize {
         // SAFETY: argümansız sistem çağrısı.
         unsafe { GetForegroundWindow() }.0 as isize
+    }
+
+    /// Öndeki pencere bu süreçe mi (Hadi'nin kendi penceresi) ait?
+    pub fn own_app_focused(fg: isize) -> bool {
+        let mut pid = 0u32;
+        // SAFETY: fg GetForegroundWindow'dan gelir; geçersizse pid 0 kalır.
+        unsafe {
+            GetWindowThreadProcessId(windows::Win32::Foundation::HWND(fg as _), Some(&mut pid))
+        };
+        pid != 0 && pid == std::process::id()
     }
 
     pub fn mode() -> SystemMode {
@@ -84,6 +94,7 @@ impl SystemSignals for WindowsSignals {
             idle_secs: win::idle_secs(),
             fg_changed_secs_ago: self.last_change.map(|t| t.elapsed().as_secs()),
             mode: win::mode(),
+            own_app_focused: win::own_app_focused(fg),
         }
     }
 
@@ -94,6 +105,7 @@ impl SystemSignals for WindowsSignals {
             idle_secs: 30,
             fg_changed_secs_ago: None,
             mode: crate::engine::delivery::SystemMode::Normal,
+            own_app_focused: false,
         }
     }
 }
