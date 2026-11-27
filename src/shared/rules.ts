@@ -37,7 +37,7 @@ function joinTimes(times: number[]): string {
   return t.length <= 1 ? t.join("") : `${t.slice(0, -1).join(", ")} ve ${t[t.length - 1]}`;
 }
 
-export function describeRule(r: Rule): string {
+export function describeRule(r: Rule, now = new Date()): string {
   switch (r.type) {
     case "interval": {
       const window = r.fromMin === r.toMin ? "," : ` ${minToHHMM(r.fromMin)}–${minToHHMM(r.toMin)} arası,`;
@@ -57,6 +57,10 @@ export function describeRule(r: Rule): string {
       return `Her yıl ${r.day} ${MONTHS[r.month - 1]} ${minToHHMM(r.time)}`;
     case "goal":
       return `Haftada ${r.perWeek} kez`;
+    case "once": {
+      const year = r.year === now.getFullYear() ? "" : ` ${r.year}`;
+      return `Bir kez: ${r.day} ${MONTHS[r.month - 1]}${year} ${minToHHMM(r.time)}`;
+    }
   }
 }
 

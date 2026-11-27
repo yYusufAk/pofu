@@ -162,7 +162,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
       rule: i.rule,
       flexMin: i.flexMin,
       paused: false,
-      nextFireAt: i.rule.type === "goal" ? null : t + 3600,
+      nextFireAt: i.rule.type === "goal" ? null : i.rule.type === "once" ? new Date(i.rule.year, i.rule.month - 1, i.rule.day, 0, i.rule.time).getTime() / 1000 : t + 3600,
       snoozedUntil: null,
       skippedDay: null,
       createdAt: t,
@@ -190,7 +190,16 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     reminders = reminders.filter((x) => x.id !== a.id);
     emit("reminders:changed");
   },
-  reminder_preview: (a) => ((a.rule as { type: string }).type === "goal" ? [] : [now() + 3600, now() + 7200, now() + 86400]),
+  reminder_preview: (a) => {
+    const r = a.rule as { type: string; year: number; month: number; day: number; time: number };
+    if (r.type === "goal") return [];
+    if (r.type === "once") {
+      const at = new Date(r.year, r.month - 1, r.day, 0, r.time).getTime() / 1000;
+      if (at <= now()) throw new Error("rule: once in the past");
+      return [at];
+    }
+    return [now() + 3600, now() + 7200, now() + 86400];
+  },
   popup_reminder_action: () => undefined,
   cards_list: (a) => {
     const q = ((a.query as string | null) ?? "").toLowerCase();

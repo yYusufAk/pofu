@@ -47,6 +47,13 @@ pub enum Rule {
     Goal {
         per_week: u8,
     },
+    /// Tek seferlik: belirli bir gün ve saatte bir kez.
+    Once {
+        year: u16,
+        month: u8,
+        day: u8,
+        time: u16,
+    },
 }
 
 fn invalid(what: &str) -> AppResult<()> {
@@ -112,8 +119,31 @@ pub fn validate(r: &Rule) -> AppResult<()> {
                 return invalid("per_week");
             }
         }
+        Rule::Once { .. } => {
+            if once_at(r).is_none() {
+                return invalid("once date");
+            }
+        }
     }
     Ok(())
+}
+
+/// Tek seferlik kuralın anı (geçersiz tarih/saatte None).
+fn once_at(r: &Rule) -> Option<NaiveDateTime> {
+    let Rule::Once {
+        year,
+        month,
+        day,
+        time,
+    } = r
+    else {
+        return None;
+    };
+    if *time >= DAY_MIN {
+        return None;
+    }
+    NaiveDate::from_ymd_opt(i32::from(*year), u32::from(*month), u32::from(*day))
+        .map(|d| at(d, u32::from(*time)))
 }
 
 fn days_in_month(year: i32, month: u32) -> u32 {
@@ -201,11 +231,18 @@ fn occurrences_on(r: &Rule, date: NaiveDate) -> Vec<NaiveDateTime> {
             }
         }
         Rule::Goal { .. } => vec![],
+        Rule::Once { .. } => once_at(r)
+            .filter(|t| t.date() == date)
+            .into_iter()
+            .collect(),
     }
 }
 
 /// `after`'dan kesinlikle sonraki ilk oluşum. Kaçırılan oluşumlar birikmez: her zaman tek sonuç döner.
 pub fn next_after(r: &Rule, after: NaiveDateTime) -> Option<NaiveDateTime> {
+    if let Rule::Once { .. } = r {
+        return once_at(r).filter(|t| *t > after);
+    }
     let mut best: Option<NaiveDateTime> = None;
     for i in -1..=SCAN_DAYS {
         let date = after.date() + Duration::days(i);
@@ -586,6 +623,54 @@ mod tests {
             Some(d("2026-11-29")),
             false
         ));
+    }
+
+    #[test]
+    fn once_fires_a_single_time() {
+        let r = Rule::Once {
+            year: 2026,
+            month: 11,
+            day: 27,
+            time: 21 * 60,
+        };
+        assert_eq!(
+            next_after(&r, dt("2026-11-27 10:00")),
+            Some(dt("2026-11-27 21:00"))
+        );
+        // Bir yıldan uzak tarihler de bulunur (gün taraması sınırına takılmaz)
+        let far = Rule::Once {
+            year: 2028,
+            month: 3,
+            day: 1,
+            time: 9 * 60,
+        };
+        assert_eq!(
+            next_after(&far, dt("2026-11-27 10:00")),
+            Some(dt("2028-03-01 09:00"))
+        );
+        assert_eq!(next_after(&r, dt("2026-11-27 21:00")), None);
+        assert_eq!(next_after(&r, dt("2026-11-28 08:00")), None);
+    }
+
+    #[test]
+    fn once_validation() {
+        let ok = |year, month, day, time| validate(&Rule::Once { year, month, day, time }).is_ok();
+        assert!(ok(2026, 11, 27, 0));
+        assert!(!ok(2026, 2, 30, 600));
+        assert!(!ok(2026, 13, 1, 600));
+        assert!(!ok(2026, 11, 27, 1440));
+        let j: Rule =
+            serde_json::from_str(r#"{"type":"once","year":2026,"month":11,"day":27,"time":1260}"#)
+                .unwrap();
+        assert_eq!(
+            j,
+            Rule::Once {
+                year: 2026,
+                month: 11,
+                day: 27,
+                time: 1260
+            }
+        );
     }
 
     #[test]

@@ -6,8 +6,11 @@ import { reminderPreview } from "../../shared/api";
 import { minToHHMM } from "../../shared/format";
 import { ALL_DAYS, MONTHS, WEEKDAYS, WEEKDAYS_MASK, WEEKEND_MASK, formatNext } from "../../shared/rules";
 import type { NewReminder, Rule } from "../../shared/types";
+import { useApp } from "../store";
+import DatePanel from "./DatePanel";
 
-type Kind = "interval" | "weekly" | "monthly" | "goal";
+type Kind = "once" | "interval" | "weekly" | "monthly" | "goal";
+type OnceDay = "today" | "tomorrow" | "pick";
 type MonthlyKind = "day" | "last" | "nth" | "yearly";
 const FLEX_CHOICES = [5, 10, 15, 30];
 
@@ -83,7 +86,13 @@ function DayPicker({ mask, onChange }: { mask: number; onChange: (m: number) => 
 export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewReminder) => Promise<void>; onCancel: () => void }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<Kind>("interval");
+  const { profile } = useApp();
+  const [kind, setKind] = useState<Kind>("once");
+  // bir kez
+  const [onceDay, setOnceDay] = useState<OnceDay>("today");
+  const [picked, setPicked] = useState<Date | undefined>();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [onceAt, setOnceAt] = useState("20:00");
   // aralık
   const [every, setEvery] = useState(30);
   const [unit, setUnit] = useState<"min" | "hour">("min");
@@ -110,6 +119,12 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
 
   const rule: Rule = useMemo(() => {
     switch (kind) {
+      case "once": {
+        const d = new Date();
+        if (onceDay === "tomorrow") d.setDate(d.getDate() + 1);
+        const day = onceDay === "pick" && picked ? picked : d;
+        return { type: "once", year: day.getFullYear(), month: day.getMonth() + 1, day: day.getDate(), time: toMin(onceAt) };
+      }
       case "interval":
         return {
           type: "interval",
@@ -128,7 +143,7 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
       case "goal":
         return { type: "goal", perWeek };
     }
-  }, [kind, every, unit, allDay, from, to, days, times, mKind, mDay, nth, weekday, month, at, perWeek]);
+  }, [kind, onceDay, picked, onceAt, every, unit, allDay, from, to, days, times, mKind, mDay, nth, weekday, month, at, perWeek]);
 
   useEffect(() => {
     let alive = true;
@@ -151,9 +166,13 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
   }
 
   const now = new Date();
-  const kinds: [Kind, string][] = (["interval", "weekly", "monthly", "goal"] as Kind[]).map((k) => [k, t(`reminders.builder.kinds.${k}`)]);
+  const kinds: [Kind, string][] = (["once", "interval", "weekly", "monthly", "goal"] as Kind[]).map((k) => [k, t(`reminders.builder.kinds.${k}`)]);
   const monthlyKinds: [MonthlyKind, string][] = (["day", "last", "nth", "yearly"] as MonthlyKind[]).map((k) => [k, t(`reminders.builder.monthlyKinds.${k}`)]);
   const nthLabels = t("reminders.builder.nth", { returnObjects: true }) as string[];
+  const onceDays: [OnceDay, string][] = (["today", "tomorrow", "pick"] as OnceDay[]).map((k) => [
+    k,
+    k === "pick" && picked ? picked.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : t(`reminders.builder.onceDays.${k}`),
+  ]);
 
   return (
     <form
@@ -182,6 +201,39 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={kind} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={soft(0.2)} className="mt-4 space-y-3">
+          {kind === "once" && (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-[15px]">
+                <Seg
+                  value={onceDay}
+                  options={onceDays}
+                  label={t("reminders.builder.kinds.once")}
+                  onChange={(v) => {
+                    setPanelOpen(v === "pick");
+                    if (v !== "pick" || picked) setOnceDay(v);
+                  }}
+                />
+                <span className="text-muted">{t("reminders.builder.at")}</span>
+                <input type="time" value={onceAt} onChange={(e) => e.target.value && setOnceAt(e.target.value)} className={field} aria-label={t("reminders.builder.at")} />
+              </div>
+              <AnimatePresence initial={false}>
+                {panelOpen && (
+                  <DatePanel
+                    initial={picked}
+                    wakeMin={profile?.wakeMin ?? 7 * 60}
+                    sleepMin={profile?.sleepMin ?? 23 * 60}
+                    onPick={(d) => {
+                      setPicked(d);
+                      setOnceDay("pick");
+                      setPanelOpen(false);
+                    }}
+                    onClose={() => setPanelOpen(false)}
+                  />
+                )}
+              </AnimatePresence>
+            </>
+          )}
+
           {kind === "interval" && (
             <>
               <p className="flex flex-wrap items-center gap-2 text-[15px]">
@@ -340,7 +392,7 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className={`text-sm ${preview === null ? "text-danger" : "text-muted"}`} aria-live="polite">
           {preview === null
-            ? t("reminders.builder.invalid")
+            ? t(kind === "once" ? "reminders.builder.oncePast" : "reminders.builder.invalid")
             : preview.length > 0
               ? t("reminders.builder.preview", { list: preview.map((p) => formatNext(p, now)).join(", ") })
               : ""}

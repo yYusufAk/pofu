@@ -44,6 +44,14 @@ fn rule_json(rule: &Rule) -> AppResult<String> {
     serde_json::to_string(rule).map_err(|e| AppError::Other(e.to_string()))
 }
 
+/// Tek seferlik hatırlatıcı geçmiş bir ana kurulamaz.
+fn require_upcoming(rule: &Rule, next: Option<i64>) -> AppResult<()> {
+    if matches!(rule, Rule::Once { .. }) && next.is_none() {
+        return Err(AppError::Validation("rule: once in the past".into()));
+    }
+    Ok(())
+}
+
 /// `after` yerel anından sonraki ilk oluşum (unix). Goal kuralında None.
 fn next_fire(rule: &Rule, after: NaiveDateTime, clk: &dyn LocalClock) -> Option<i64> {
     next_after(rule, after).map(|t| clk.to_unix(t))
@@ -84,6 +92,7 @@ pub fn create(
     validate(&input.rule)?;
     let id = Uuid::now_v7().to_string();
     let next = next_fire(&input.rule, clk.to_local(now), clk);
+    require_upcoming(&input.rule, next)?;
     conn.execute(
         "INSERT INTO reminders (id, title, rule_json, flex_min, next_fire_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
         params![id, title, rule_json(&input.rule)?, input.flex_min, next, now],
@@ -108,6 +117,7 @@ pub fn update(
     if let Some(rule) = patch.rule {
         validate(&rule)?;
         r.next_fire_at = next_fire(&rule, clk.to_local(now), clk);
+        require_upcoming(&rule, r.next_fire_at)?;
         r.rule = rule;
         r.snoozed_until = None;
     }
@@ -321,6 +331,42 @@ mod tests {
             },
             flex_min: None,
         }
+    }
+
+    fn tonight_21() -> NewReminder {
+        NewReminder {
+            title: "Çöpü çıkar".into(),
+            rule: Rule::Once {
+                year: 2026,
+                month: 11,
+                day: 26,
+                time: 21 * 60,
+            },
+            flex_min: None,
+        }
+    }
+
+    #[test]
+    fn once_reminder_fires_once_then_finishes() {
+        let c = db::open_in_memory().unwrap();
+        let r = create(&c, tonight_21(), &UtcClock, u("2026-11-26 10:00")).unwrap();
+        assert_eq!(r.next_fire_at, Some(u("2026-11-26 21:00")));
+        assert_eq!(due(&c, u("2026-11-26 21:00")).unwrap().len(), 1);
+        let f = mark_shown(&c, &r.id, &UtcClock, u("2026-11-26 21:00")).unwrap();
+        assert_eq!(f.next_fire_at, None);
+        assert!(due(&c, u("2026-11-27 21:00")).unwrap().is_empty());
+        // Ertelenirse bir kez daha gelir, sonra biter
+        snooze(&c, &r.id, u("2026-11-26 21:10"), u("2026-11-26 21:00")).unwrap();
+        assert_eq!(due(&c, u("2026-11-26 21:10")).unwrap().len(), 1);
+        mark_shown(&c, &r.id, &UtcClock, u("2026-11-26 21:10")).unwrap();
+        assert!(due(&c, u("2026-11-26 23:00")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn once_reminder_in_the_past_is_rejected() {
+        let c = db::open_in_memory().unwrap();
+        assert!(create(&c, tonight_21(), &UtcClock, u("2026-11-26 21:00")).is_err());
+        assert!(list(&c).unwrap().is_empty());
     }
 
     #[test]

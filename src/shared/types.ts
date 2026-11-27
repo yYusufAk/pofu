@@ -96,7 +96,8 @@ export type Rule =
   | { type: "monthlyLast"; time: number }
   | { type: "monthlyNthWeekday"; nth: number; weekday: number; time: number }
   | { type: "yearly"; month: number; day: number; time: number }
-  | { type: "goal"; perWeek: number };
+  | { type: "goal"; perWeek: number }
+  | { type: "once"; year: number; month: number; day: number; time: number };
 
 export interface Reminder {
   id: string;
