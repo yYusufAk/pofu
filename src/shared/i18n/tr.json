@@ -349,6 +349,14 @@
       "move": "Kategoriyi değiştir",
       "studyDeck": "{{deck}} çalış",
       "empty": "Bu kategoride henüz kart yok."
+    },
+    "listKinds": {
+      "qa": "Soru-cevap kartları",
+      "exposure": "Hatırlatma kartları"
+    },
+    "listEmpty": {
+      "qa": "Burada henüz soru-cevap kartı yok.",
+      "exposure": "Burada henüz hatırlatma kartı yok. Arka yüzü boş bıraktığın kartlar buraya gelir."
     }
   },
   "review": {

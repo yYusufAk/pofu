@@ -159,11 +159,13 @@ export default function ReviewSession({ cards, previews, finished, onFinish, onQ
           </button>
         ) : exposure ? (
           <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => void rate("again")} className="flex-1 rounded-full bg-soft py-3 font-medium hover:bg-line">
-              {t("review.showAgain")}
+            <button type="button" disabled={busy} onClick={() => void rate("again")} className="flex flex-1 flex-col items-center rounded-2xl bg-soft py-2 hover:bg-line">
+              <span className="font-medium">{t("review.showAgain")}</span>
+              <span className="text-xs tabular-nums opacity-80">{preview ? shortDuration(preview[0]) : ""}</span>
             </button>
-            <button type="button" disabled={busy} onClick={() => void rate("good")} className="flex-1 rounded-full bg-success py-3 font-semibold text-on-success">
-              {t("review.inMind")}
+            <button type="button" disabled={busy} onClick={() => void rate("good")} className="flex flex-1 flex-col items-center rounded-2xl bg-success py-2 text-on-success">
+              <span className="font-semibold">{t("review.inMind")}</span>
+              <span className="text-xs tabular-nums opacity-80">{preview ? shortDuration(preview[2]) : ""}</span>
             </button>
           </div>
         ) : (

@@ -35,6 +35,7 @@ test("dynamic keys exist", () => {
     ...["today", "tomorrow", "thisWeek", "pick"].map((c) => `due.${c}`),
     ...["warmUp", "peak", "neutral", "dip", "secondWind", "windDown", "quiet"].map((w) => `window.${w}`),
     ...["calm", "balanced", "insistent"].map((i) => `onboarding.${i}`),
+    ...["qa", "exposure"].flatMap((k) => [`memory.listKinds.${k}`, `memory.listEmpty.${k}`]),
     ...["system", "light", "dark"].map((th) => `settings.feel.themes.${th}`),
     ...["today", "reminders", "memory", "progress", "settings"].map((n) => `nav.${n}`),
   ];

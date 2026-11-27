@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cardsCounts, cardsList, decksList, onCardsChanged, reviewStartNow } from "../../shared/api";
-import type { Card, Deck, DeckCounts } from "../../shared/types";
+import type { Card, CardKind, Deck, DeckCounts } from "../../shared/types";
 import CardComposer from "../components/CardComposer";
 import CardItem from "../components/CardItem";
 import DeckBar from "../components/DeckBar";
@@ -23,6 +23,8 @@ export default function Memory() {
   const [cards, setCards] = useState<Card[]>([]);
   const [counts, setCounts] = useState<DeckCounts>({ due: 0, newAvailable: 0, total: 0 });
   const [query, setQuery] = useState("");
+  // Soru-cevap kartları ve hatırlatma kartları ayrı listelerde durur.
+  const [kind, setKind] = useState<CardKind>("qa");
   const [decks, setDecks] = useState<Deck[]>([]);
   const [deck, setDeckState] = useState<string | null>(readDeck);
 
@@ -66,7 +68,9 @@ export default function Memory() {
 
   const ready = counts.due + counts.newAvailable;
   const names = decks.map((d) => d.name);
-  const shown = deck ? cards.filter((c) => c.deck === deck) : cards;
+  const inDeck = deck ? cards.filter((c) => c.deck === deck) : cards;
+  const shown = inDeck.filter((c) => c.kind === kind);
+  const kindCount = (k: CardKind) => inDeck.filter((c) => c.kind === k).length;
   const allTotal = decks.reduce((n, d) => n + d.total, 0);
 
   return (
@@ -103,6 +107,23 @@ export default function Memory() {
       </div>
 
       <div className="mt-8">
+        <div role="tablist" aria-label={t("memory.title")} className="mb-3 flex gap-1 rounded-2xl bg-soft p-1">
+          {(["qa", "exposure"] as CardKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={kind === k}
+              onClick={() => setKind(k)}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+                kind === k ? "bg-card font-semibold text-ink shadow-[var(--shadow-soft)]" : "text-muted hover:text-ink"
+              }`}
+            >
+              {t(`memory.listKinds.${k}`)}
+              <span className="tabular-nums opacity-70">{kindCount(k)}</span>
+            </button>
+          ))}
+        </div>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -111,7 +132,7 @@ export default function Memory() {
           className="w-full rounded-2xl bg-card px-4 py-2.5 text-[15px] shadow-[var(--shadow-soft)] outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary"
         />
         {shown.length === 0 ? (
-          <p className="mt-12 text-center text-muted">{deck && cards.length > 0 ? t("memory.decks.empty") : t("memory.empty")}</p>
+          <p className="mt-12 text-center text-muted">{cards.length === 0 ? t("memory.empty") : inDeck.length === 0 ? t("memory.decks.empty") : t(`memory.listEmpty.${kind}`)}</p>
         ) : (
           <ul className="mt-3">
             <AnimatePresence initial={false}>
