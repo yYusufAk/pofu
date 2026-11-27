@@ -38,17 +38,24 @@ pub enum PopupItem {
 pub const SESSION_SIZE: u32 = 5;
 
 /// Oturum kartları: önce vadesi gelmişler (en gecikmiş önce), yer kalırsa günlük sınır dahilinde yeni kartlar.
-pub fn build_session(db: &rusqlite::Connection, now: i64) -> AppResult<(Vec<Card>, bool)> {
+/// `deck` verilirse ("bu kategoriyi çalış") sadece o kategoriden kartlar gelir.
+pub fn build_session(
+    db: &rusqlite::Connection,
+    now: i64,
+    deck: Option<&str>,
+) -> AppResult<(Vec<Card>, bool)> {
     let settings = profile::get_settings(db)?;
     let prof = profile::get_profile(db)?;
     let size = SESSION_SIZE as usize;
     // Bir ters kart çiftinin iki yüzü aynı oturuma girmez; aday havuzu geniş tutulur.
-    let mut session = cards::bury_siblings(cards::due_review(db, now, SESSION_SIZE * 4)?, size);
+    let mut session =
+        cards::bury_siblings(cards::due_review(db, now, SESSION_SIZE * 4, deck)?, size);
     let left = cards::counts(
         db,
         now,
         super::day_start_unix(prof.as_ref()),
         settings.new_per_day,
+        deck,
     )?
     .new_available as usize;
     let room = size.saturating_sub(session.len()).min(left);
@@ -56,7 +63,7 @@ pub fn build_session(db: &rusqlite::Connection, now: i64) -> AppResult<(Vec<Card
         let pool: Vec<Card> = session
             .iter()
             .cloned()
-            .chain(cards::new_cards(db, SESSION_SIZE * 4)?)
+            .chain(cards::new_cards(db, SESSION_SIZE * 4, deck)?)
             .collect();
         let fresh: Vec<Card> = cards::bury_siblings(pool, usize::MAX)
             .into_iter()
@@ -110,7 +117,7 @@ fn payload(
     })
 }
 
-fn load(db: &rusqlite::Connection, item: &Item) -> AppResult<PopupItem> {
+fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult<PopupItem> {
     Ok(match item {
         Item::Task(id) => PopupItem::Task {
             task: tasks::get(db, id)?,
@@ -120,7 +127,7 @@ fn load(db: &rusqlite::Connection, item: &Item) -> AppResult<PopupItem> {
         },
         Item::Review => {
             let now = now_unix();
-            let (cards, blur_exposure) = build_session(db, now)?;
+            let (cards, blur_exposure) = build_session(db, now, deck)?;
             if cards.is_empty() {
                 return Err(AppError::NotFound("review cards".into()));
             }
@@ -147,7 +154,8 @@ pub fn show_item(app: &AppHandle, item: &Item) -> AppResult<()> {
     let state = app.state::<AppState>();
     let payload = {
         let db = lock(&state.db);
-        let content = load(&db, item)?;
+        let deck = lock(&state.review_deck).clone();
+        let content = load(&db, item, deck.as_deref())?;
         let (kind, id) = kind_and_id(item);
         let now = now_unix();
         let nudge_id = profile::log_nudge_shown(&db, kind, id, now)?;
@@ -203,7 +211,8 @@ pub fn current_popup(app: &AppHandle) -> AppResult<Option<PopupPayload>> {
         return Ok(None);
     };
     let db = lock(&state.db);
-    let content = load(&db, &item)?;
+    let deck = lock(&state.review_deck).clone();
+    let content = load(&db, &item, deck.as_deref())?;
     Ok(Some(payload(&db, nudge_id, content)?))
 }
 

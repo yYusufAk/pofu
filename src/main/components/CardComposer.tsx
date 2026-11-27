@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cardCreate, cardsCreateMany } from "../../shared/api";
 import { parseBulk, summarize } from "../../shared/bulk";
@@ -8,9 +8,20 @@ type Tab = "single" | "bulk" | "import";
 const field =
   "w-full rounded-2xl bg-soft px-4 py-3 text-[16px] outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary";
 
-export default function CardComposer({ importPanel }: { importPanel?: React.ReactNode }) {
+export default function CardComposer({
+  decks,
+  defaultDeck,
+  importPanel,
+}: {
+  decks: string[];
+  defaultDeck: string;
+  importPanel?: (deck: string) => React.ReactNode;
+}) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("single");
+  const [deck, setDeck] = useState(defaultDeck);
+  // Üstte başka bir kategori seçilince yeni kartlar oraya gider.
+  useEffect(() => setDeck(defaultDeck), [defaultDeck]);
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
   const [reverse, setReverse] = useState(false);
@@ -26,7 +37,7 @@ export default function CardComposer({ importPanel }: { importPanel?: React.Reac
     setBusy(true);
     try {
       const hasBack = back.trim().length > 0;
-      const made = await cardCreate({ kind: hasBack ? "qa" : "exposure", front, back: hasBack ? back : null, reverse: hasBack && reverse });
+      const made = await cardCreate({ kind: hasBack ? "qa" : "exposure", front, back: hasBack ? back : null, reverse: hasBack && reverse, deck });
       setFront("");
       setBack("");
       setNote(t("memory.added", { count: made.length }));
@@ -40,7 +51,7 @@ export default function CardComposer({ importPanel }: { importPanel?: React.Reac
     setBusy(true);
     try {
       const n = await cardsCreateMany(
-        parsed.map((c) => (c.kind === "qa" ? { kind: "qa", front: c.front, back: c.back, reverse } : { kind: "exposure", front: c.front, back: null, reverse: false })),
+        parsed.map((c) => (c.kind === "qa" ? { kind: "qa", front: c.front, back: c.back, reverse, deck } : { kind: "exposure", front: c.front, back: null, reverse: false, deck })),
       );
       setBulk("");
       setNote(t("memory.added", { count: n }));
@@ -50,6 +61,23 @@ export default function CardComposer({ importPanel }: { importPanel?: React.Reac
   }
 
   const tabs: Tab[] = ["single", "bulk", "import"];
+  const options = decks.includes(deck) ? decks : [...decks, deck];
+  const deckPicker = (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      {t("memory.decks.addTo")}
+      <select
+        value={deck}
+        onChange={(e) => setDeck(e.target.value)}
+        className="rounded-xl bg-soft px-3 py-1.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        {options.map((d) => (
+          <option key={d} value={d}>
+            {d}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <section className="rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-soft)]">
@@ -83,11 +111,14 @@ export default function CardComposer({ importPanel }: { importPanel?: React.Reac
         >
           <input value={front} maxLength={500} onChange={(e) => setFront(e.target.value)} placeholder={t("memory.frontPlaceholder")} aria-label={t("memory.front")} className={field} />
           <input value={back} maxLength={500} onChange={(e) => setBack(e.target.value)} placeholder={t("memory.backPlaceholder")} aria-label={t("memory.back")} className={field} />
-          <div className="flex items-center justify-between">
-            <label className={`flex items-center gap-2 text-sm ${back.trim() ? "text-ink" : "text-muted/60"}`}>
-              <input type="checkbox" disabled={!back.trim()} checked={reverse} onChange={(e) => setReverse(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
-              {t("memory.reverse")}
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4">
+              {deckPicker}
+              <label className={`flex items-center gap-2 text-sm ${back.trim() ? "text-ink" : "text-muted/60"}`}>
+                <input type="checkbox" disabled={!back.trim()} checked={reverse} onChange={(e) => setReverse(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
+                {t("memory.reverse")}
+              </label>
+            </div>
             <button type="submit" disabled={!front.trim() || busy} className="rounded-full bg-primary px-6 py-2.5 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40">
               {t("memory.add")}
             </button>
@@ -109,7 +140,8 @@ export default function CardComposer({ importPanel }: { importPanel?: React.Reac
             <p className="text-sm text-muted" aria-live="polite">
               {parsed.length > 0 ? t("memory.bulkSummary", sum) : ""}
             </p>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              {deckPicker}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
                 {t("memory.reverse")}
@@ -127,7 +159,18 @@ export default function CardComposer({ importPanel }: { importPanel?: React.Reac
         </div>
       )}
 
-      {tab === "import" && <div className="mt-4">{importPanel ?? <p className="text-sm text-muted">{t("memory.importSoon")}</p>}</div>}
+      {tab === "import" && (
+        <div className="mt-4">
+          {importPanel ? (
+            <>
+              <div className="mb-4">{deckPicker}</div>
+              {importPanel(deck)}
+            </>
+          ) : (
+            <p className="text-sm text-muted">{t("memory.importSoon")}</p>
+          )}
+        </div>
+      )}
 
       {note && (
         <p role="status" className="mt-3 text-sm font-medium text-success">

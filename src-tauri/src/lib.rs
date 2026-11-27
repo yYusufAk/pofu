@@ -46,6 +46,7 @@ pub fn run() {
                 db: Mutex::new(conn),
                 core: Mutex::new(SchedulerCore::default()),
                 current_nudge: Mutex::new(None),
+                review_deck: Mutex::new(None),
             });
             runtime::build_tray(app)?;
             let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
@@ -102,6 +103,11 @@ pub fn run() {
             commands::cards::review_start_now,
             commands::cards::cards_import,
             commands::cards::cards_export_csv,
+            commands::cards::decks_list,
+            commands::cards::deck_create,
+            commands::cards::deck_rename,
+            commands::cards::deck_delete,
+            commands::cards::card_set_deck,
             commands::cards::backup_json,
             commands::progress::progress_summary,
         ])

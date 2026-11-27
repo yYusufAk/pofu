@@ -1,5 +1,5 @@
 // Tarayıcıda (Tauri olmadan) arayüzü geliştirmek ve ekran görüntüsü almak için bellek içi sahte arka uç.
-import type { Card, DayMap, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
+import type { Card, DayMap, Deck, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
 
 type Listener = (payload: unknown) => void;
 
@@ -9,6 +9,16 @@ const now = () => Math.floor(Date.now() / 1000);
 let tasks: Task[] = [];
 let reminders: Reminder[] = [];
 let cards: Card[] = [];
+let decks: string[] = ["Genel", "İngilizce", "Ders"];
+const fold = (s: string) => s.replace(/[İIı]/g, "i").toLowerCase();
+function ensureDeck(raw?: string | null): string {
+  const name = raw?.trim().replace(/\s+/g, " ").slice(0, 40);
+  if (!name) return "Genel";
+  const found = decks.find((d) => fold(d) === fold(name));
+  if (found) return found;
+  decks = [...decks, name];
+  return name;
+}
 // Tarayıcı önizlemesinde ?demo ile onboarding atlanır (sadece sahte arka uç).
 let profile: DayProfile | null =
   typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither" } : null;
@@ -72,7 +82,7 @@ function fakeCards(i: NewCard): Card[] {
     front,
     back,
     pairId: null,
-    deck: "Genel",
+    deck: ensureDeck(i.deck),
     state: "new",
     stability: null,
     difficulty: null,
@@ -205,7 +215,43 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     const q = ((a.query as string | null) ?? "").toLowerCase();
     return cards.filter((c) => !q || c.front.toLowerCase().includes(q) || (c.back ?? "").toLowerCase().includes(q));
   },
-  cards_counts: () => ({ due: 0, newAvailable: Math.min(15, cards.filter((c) => c.state === "new").length), total: cards.length }),
+  cards_counts: (a) => {
+    const inDeck = cards.filter((c) => !a.deck || c.deck === a.deck);
+    return { due: 0, newAvailable: Math.min(15, inDeck.filter((c) => c.state === "new").length), total: inDeck.length };
+  },
+  decks_list: (): Deck[] =>
+    decks.map((name) => {
+      const inDeck = cards.filter((c) => c.deck === name);
+      return { name, total: inDeck.length, due: 0, fresh: inDeck.filter((c) => c.state === "new").length };
+    }),
+  deck_create: (a) => {
+    const name = String(a.name).trim();
+    if (!name || decks.some((d) => fold(d) === fold(name))) throw new Error("deck exists");
+    const made = ensureDeck(name);
+    emit("cards:changed");
+    return made;
+  },
+  deck_rename: (a) => {
+    const name = String(a.name).trim();
+    if (a.old === "Genel" || !name || decks.some((d) => d !== a.old && fold(d) === fold(name))) throw new Error("deck rename");
+    decks = decks.map((d) => (d === a.old ? name : d));
+    cards = cards.map((c) => (c.deck === a.old ? { ...c, deck: name } : c));
+    emit("cards:changed");
+    return name;
+  },
+  deck_delete: (a) => {
+    if (a.name === "Genel") throw new Error("default deck");
+    decks = decks.filter((d) => d !== a.name);
+    cards = cards.map((c) => (c.deck === a.name ? { ...c, deck: "Genel" } : c));
+    emit("cards:changed");
+  },
+  card_set_deck: (a) => {
+    const deck = ensureDeck(a.deck as string);
+    const card = cards.find((c) => c.id === a.id)!;
+    cards = cards.map((c) => (c.id === a.id || (card.pairId && c.pairId === card.pairId) ? { ...c, deck } : c));
+    emit("cards:changed");
+    return cards.find((c) => c.id === a.id);
+  },
   card_create: (a) => {
     const made = fakeCards(a.input as NewCard);
     cards = [...made, ...cards];

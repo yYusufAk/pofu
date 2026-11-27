@@ -25,6 +25,8 @@ pub struct AppState {
     pub db: Mutex<Connection>,
     pub core: Mutex<SchedulerCore>,
     pub current_nudge: Mutex<Option<String>>,
+    /// "Bu kategoriyi çalış" ile açılan oturumun kategorisi; pop-up kapanınca temizlenir.
+    pub review_deck: Mutex<Option<String>>,
 }
 
 pub const EV_TASKS_CHANGED: &str = "tasks:changed";
