@@ -222,6 +222,7 @@
       "titlePlaceholder": "ör. Su iç, İlaç al, Esneme molası",
       "titleLabel": "Ne hatırlatayım?",
       "kinds": {
+        "once": "Bir kez",
         "interval": "Aralıkla",
         "weekly": "Belirli saatlerde",
         "monthly": "Aylık / yıllık",
@@ -273,8 +274,15 @@
       "preview": "Sonraki: {{list}}",
       "save": "Kaydet",
       "cancel": "Vazgeç",
-      "invalid": "Bu ayarlarla bir zaman bulunamadı; değerleri kontrol et."
-    }
+      "invalid": "Bu ayarlarla bir zaman bulunamadı; değerleri kontrol et.",
+      "onceDays": {
+        "today": "Bugün",
+        "tomorrow": "Yarın",
+        "pick": "Başka gün"
+      },
+      "oncePast": "Bu saat geçti; daha ileri bir saat seç."
+    },
+    "finished": "Bitti"
   },
   "reminderPopup": {
     "kicker": "Hatırlatma",

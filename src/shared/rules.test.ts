@@ -24,6 +24,11 @@ test("monthly variants", () => {
   expect(describeRule({ type: "monthlyNthWeekday", nth: 2, weekday: 1, time: 600 })).toBe("Her ayın 2. Salısı 10:00");
   expect(describeRule({ type: "monthlyNthWeekday", nth: 5, weekday: 4, time: 600 })).toBe("Her ayın son Cuması 10:00");
 });
+test("once shows the year only when it is not this year", () => {
+  const now = new Date(2026, 10, 27);
+  expect(describeRule({ type: "once", year: 2026, month: 11, day: 27, time: 1260 }, now)).toBe("Bir kez: 27 Kasım 21:00");
+  expect(describeRule({ type: "once", year: 2027, month: 1, day: 3, time: 540 }, now)).toBe("Bir kez: 3 Ocak 2027 09:00");
+});
 test("yearly and goal", () => {
   expect(describeRule({ type: "yearly", month: 2, day: 14, time: 600 })).toBe("Her yıl 14 Şubat 10:00");
   expect(describeRule({ type: "goal", perWeek: 3 })).toBe("Haftada 3 kez");
