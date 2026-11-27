@@ -109,16 +109,15 @@ pub fn schedule(mem: Option<Memory>, elapsed_days: f64, r: Rating) -> Memory {
     }
 }
 
-/// Kısa vadeli adım mı? Yeni/öğrenme/yeniden öğrenme kartlarında Again ve Hard aynı oturumda tekrar edilir.
-pub fn is_short_term(state: CardState) -> bool {
-    !matches!(state, CardState::Review)
-}
+/// "Unuttum" sonrası kısa ara: kart hemen değil, biraz sonra (sonraki tekrar oturumunda) yeniden sorulur.
+/// Hemen tekrar yerine kısa bir boşluk bırakmak kalıcılığı artırır (aralıklı geri çağırma).
+pub const AGAIN_DELAY_MINUTES: i64 = 10;
 
-/// Bir sonraki tekrara kadar geçecek süre. Again her zaman 1 dk; kısa vadede Hard 6 dk; aksi halde gün aralığı.
-pub fn due_after(mem: &Memory, r: Rating, short_term: bool) -> Duration {
+/// Bir sonraki tekrara kadar geçecek süre: Unuttum 10 dk; diğerleri FSRS kararlılığından gün aralığı
+/// (hedef hatırlama %90). Yeni kartta Zor ≈1 gün, Orta ≈3 gün, Kolay ≈2 hafta.
+pub fn due_after(mem: &Memory, r: Rating) -> Duration {
     match r {
-        Rating::Again => Duration::minutes(1),
-        Rating::Hard if short_term => Duration::minutes(6),
+        Rating::Again => Duration::minutes(AGAIN_DELAY_MINUTES),
         _ => Duration::days(next_interval_days(mem.stability) as i64),
     }
 }
@@ -134,9 +133,9 @@ pub fn next_state(state: CardState, r: Rating) -> CardState {
 }
 
 /// Düğme altı ipuçları: Again/Hard/Good/Easy için sonraki tekrar süreleri.
-pub fn preview(mem: Option<Memory>, elapsed_days: f64, state: CardState) -> [Duration; 4] {
+pub fn preview(mem: Option<Memory>, elapsed_days: f64) -> [Duration; 4] {
     [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
-        .map(|r| due_after(&schedule(mem, elapsed_days, r), r, is_short_term(state)))
+        .map(|r| due_after(&schedule(mem, elapsed_days, r), r))
 }
 
 #[cfg(test)]
@@ -223,29 +222,23 @@ mod tests {
     }
 
     #[test]
-    fn new_card_again_is_one_minute_and_good_is_days() {
-        let m = schedule(None, 0.0, Rating::Again);
-        assert_eq!(
-            due_after(&m, Rating::Again, true),
-            chrono::Duration::minutes(1)
-        );
-        assert_eq!(
-            due_after(&m, Rating::Hard, true),
-            chrono::Duration::minutes(6)
-        );
-        let g = schedule(None, 0.0, Rating::Good);
-        assert_eq!(due_after(&g, Rating::Good, true), chrono::Duration::days(3));
+    fn new_card_intervals_grow_with_ease() {
+        let at = |r| due_after(&schedule(None, 0.0, r), r);
+        assert_eq!(at(Rating::Again), chrono::Duration::minutes(10));
+        assert_eq!(at(Rating::Hard), chrono::Duration::days(1));
+        assert_eq!(at(Rating::Good), chrono::Duration::days(3));
+        assert!(at(Rating::Easy) >= chrono::Duration::days(14), "{:?}", at(Rating::Easy));
         let review = Memory {
             stability: 20.0,
             difficulty: 5.0,
         };
         assert_eq!(
-            due_after(&review, Rating::Hard, false),
+            due_after(&review, Rating::Hard),
             chrono::Duration::days(20)
         );
         assert_eq!(
-            due_after(&review, Rating::Again, false),
-            chrono::Duration::minutes(1)
+            due_after(&review, Rating::Again),
+            chrono::Duration::minutes(10)
         );
     }
 
@@ -282,8 +275,10 @@ mod tests {
                 difficulty: 5.0,
             }),
             10.0,
-            CardState::Review,
         );
         assert!(p[0] < p[1] && p[1] <= p[2] && p[2] <= p[3], "{p:?}");
+        // Yeni kartta da sıra korunur: Unuttum < Zor < Orta < Kolay
+        let n = preview(None, 0.0);
+        assert!(n[0] < n[1] && n[1] < n[2] && n[2] < n[3], "{n:?}");
     }
 }
