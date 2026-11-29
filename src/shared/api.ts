@@ -129,4 +129,7 @@ export const onCardsChanged = (cb: () => void) => on<null>("cards:changed", () =
 
 export const onRemindersChanged = (cb: () => void) => on<null>("reminders:changed", () => cb());
 
+/** Windows'un yerleşik İngilizce sesiyle okur; boş metin okumayı keser. İngilizce ses yoksa hata verir. */
+export const speakEnglish = (text: string) => call<void>("speak_english", { text });
+
 export const runningInTauri = isTauri;
