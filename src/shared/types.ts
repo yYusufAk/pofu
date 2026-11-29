@@ -203,6 +203,18 @@ export interface Deck {
   total: number;
   due: number;
   fresh: number;
+  /** Sınav günü (YYYY-AA-GG); geçmiş olabilir. */
+  examDay: string | null;
+  exam: ExamInfo | null;
+}
+
+export interface ExamInfo {
+  /** 0 = bugün. */
+  daysLeft: number;
+  /** Şu an sınav olsa hatırlanacak oran (0–1). */
+  readiness: number;
+  newGoal: number;
+  newLeft: number;
 }
 
 export interface DeckCounts {

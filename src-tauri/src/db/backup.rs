@@ -88,7 +88,7 @@ pub fn to_prune(names: &[String]) -> Vec<String> {
     }
     let mut out = Vec::new();
     for (tag, mut v) in by_kind {
-        v.sort_by(|a, b| b.0.cmp(&a.0));
+        v.sort_by_key(|x| std::cmp::Reverse(x.0));
         match tag {
             "oto" => {
                 let mut weeks = Vec::new();

@@ -6,6 +6,7 @@ import type { Card, CardKind, Deck, DeckCounts } from "../../shared/types";
 import CardComposer from "../components/CardComposer";
 import CardItem from "../components/CardItem";
 import DeckBar from "../components/DeckBar";
+import { parseDay } from "../components/DeckExam";
 import ImportPanel from "../components/ImportPanel";
 
 const DECK_KEY = "hadi.memory.deck";
@@ -72,6 +73,9 @@ export default function Memory() {
   const shown = inDeck.filter((c) => c.kind === kind);
   const kindCount = (k: CardKind) => inDeck.filter((c) => c.kind === k).length;
   const allTotal = decks.reduce((n, d) => n + d.total, 0);
+  const exam = decks.find((d) => d.name === deck)?.exam ?? null;
+  // "Tümü" görünümünde en yakın sınav hatırlatılır.
+  const nextExam = deck === null ? (decks.filter((d) => d.exam && d.total > 0).sort((a, b) => (a.exam?.daysLeft ?? 0) - (b.exam?.daysLeft ?? 0))[0] ?? null) : null;
 
   return (
     <div className="mx-auto max-w-[720px] px-8 pb-16 pt-8">
@@ -89,8 +93,23 @@ export default function Memory() {
           {deck && <p className="text-sm font-semibold uppercase tracking-wide opacity-80">{deck}</p>}
           <p className="font-display text-[28px] font-extrabold leading-tight">{ready > 0 ? t("memory.todayCount", { count: ready }) : t("memory.todayNone")}</p>
           <p className="mt-1 text-sm opacity-85">
-            {t("memory.dueNew", { due: counts.due, fresh: counts.newAvailable })} — {t("memory.total", { count: counts.total })}
+            {t("memory.dueNew", { due: counts.due, fresh: counts.newAvailable })} · {t("memory.total", { count: counts.total })}
           </p>
+          {exam && counts.total > 0 && (
+            <p className="mt-1 text-sm opacity-85">
+              {t("memory.exam.ready", { pct: Math.round(exam.readiness * 100) })}
+              {exam.newLeft > 0 && ` · ${t("memory.exam.pace", { count: exam.newLeft })}`}
+            </p>
+          )}
+          {nextExam?.exam && nextExam.examDay && (
+            <p className="mt-1 text-sm opacity-85">
+              {t("memory.exam.next", {
+                deck: nextExam.name,
+                date: parseDay(nextExam.examDay).toLocaleDateString("tr-TR", { day: "numeric", month: "long" }),
+                pct: Math.round(nextExam.exam.readiness * 100),
+              })}
+            </p>
+          )}
         </div>
         <button
           type="button"

@@ -403,7 +403,21 @@
     "save": "Kaydet",
     "cancel": "Vazgeç",
     "editHint": "Öğrenme ilerlemen korunur.",
-    "editError": "Kaydedilemedi, tekrar dene."
+    "editError": "Kaydedilemedi, tekrar dene.",
+    "exam": {
+      "add": "Sınav tarihi ekle",
+      "chip": "Sınav: {{date}} ({{left}})",
+      "past": "Sınav geçti, yeni tarih ekle",
+      "remove": "Sınavı kaldır",
+      "today": "bugün",
+      "tomorrow": "yarın",
+      "left_one": "{{count}} gün kaldı",
+      "left_other": "{{count}} gün kaldı",
+      "ready": "Şu an sınav olsa kartların yaklaşık %{{pct}} kadarını hatırlarsın",
+      "pace_one": "bugün {{count}} yeni kart daha",
+      "pace_other": "bugün {{count}} yeni kart daha",
+      "next": "{{deck}} sınavı: {{date}}, hazırlık yaklaşık %{{pct}}"
+    }
   },
   "review": {
     "kicker": "Tekrar zamanı",

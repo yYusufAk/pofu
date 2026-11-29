@@ -112,6 +112,7 @@ export const decksList = () => call<Deck[]>("decks_list");
 export const deckCreate = (name: string) => call<string>("deck_create", { name });
 export const deckRename = (old: string, name: string) => call<string>("deck_rename", { old, name });
 export const deckDelete = (name: string) => call<void>("deck_delete", { name });
+export const deckSetExam = (name: string, day: string | null) => call<void>("deck_set_exam", { name, day });
 export const cardSetDeck = (id: string, deck: string) => call<Card>("card_set_deck", { id, deck });
 export const cardsExportCsv = () => call<string>("cards_export_csv");
 export const backupJson = () => call<string>("backup_json");

@@ -13,6 +13,7 @@ const localDay = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+const exams: Record<string, string | null> = {};
 let backups: BackupInfo[] = [];
 let cards: Card[] = [];
 let decks: string[] = ["Genel", "İngilizce", "Ders"];
@@ -307,8 +308,21 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   decks_list: (): Deck[] =>
     decks.map((name) => {
       const inDeck = cards.filter((c) => c.deck === name);
-      return { name, total: inDeck.length, due: 0, fresh: inDeck.filter((c) => c.state === "new").length };
+      const examDay = exams[name] ?? null;
+      const daysLeft = examDay ? Math.round((new Date(`${examDay}T00:00`).getTime() - new Date(`${localDay()}T00:00`).getTime()) / 86_400_000) : -1;
+      return {
+        name,
+        total: inDeck.length,
+        due: 0,
+        fresh: inDeck.filter((c) => c.state === "new").length,
+        examDay,
+        exam: daysLeft >= 0 ? { daysLeft, readiness: 0.64, newGoal: 6, newLeft: 4 } : null,
+      };
     }),
+  deck_set_exam: (a) => {
+    exams[a.name as string] = a.day as string | null;
+    emit("cards:changed");
+  },
   deck_create: (a) => {
     const name = String(a.name).trim();
     if (!name || decks.some((d) => fold(d) === fold(name))) throw new Error("deck exists");
