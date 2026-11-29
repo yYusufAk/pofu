@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use chrono::{Datelike, NaiveDateTime};
 use rusqlite::Connection;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::popup::{show_item, toast_reminder};
 use super::{AppState, day_start_unix, lock, now_local, now_unix};
 use crate::clock::{LocalClock, SystemClock};
-use crate::db::{cards, profile, reminders, tasks};
+use crate::db::{backup, cards, profile, reminders, tasks};
 use crate::domain::DayProfile;
 use crate::engine::daymap::{Window, window_at, window_start};
 use crate::engine::recurrence::{Rule, goal_due_today};
@@ -171,11 +171,28 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     }
 }
 
+/// Günde bir kez otomatik yedek. Hata olursa (disk dolu vb.) sessizce geçilir, ertesi gün yeniden denenir.
+fn auto_backup(app: &AppHandle, done_for: &mut Option<chrono::NaiveDate>) {
+    let now = now_local();
+    if *done_for == Some(now.date()) {
+        return;
+    }
+    *done_for = Some(now.date());
+    let state = app.state::<AppState>();
+    let dir = state.data_dir.join(backup::DIR);
+    let made = backup::create_auto_if_needed(&lock(&state.db), &dir, now);
+    if matches!(made, Ok(Some(_))) {
+        let _ = app.emit(crate::commands::backup::EV_BACKUPS_CHANGED, ());
+    }
+}
+
 pub fn spawn_scheduler(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_TICK_DELAY).await;
         let mut signals = WindowsSignals::new();
+        let mut backup_day = None;
         loop {
+            auto_backup(&app, &mut backup_day);
             let delay = scheduler_step(&app, &mut signals);
             tokio::time::sleep(delay).await;
         }

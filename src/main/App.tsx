@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { soft } from "../shared/motion";
 import { useEffect } from "react";
-import { onTasksChanged } from "../shared/api";
+import { onDataRestored, onTasksChanged } from "../shared/api";
 import { applyTheme } from "../shared/theme";
 import Nav from "./components/Nav";
 import TitleBar from "./components/TitleBar";
@@ -23,9 +23,11 @@ export default function App() {
   useEffect(() => {
     void refresh();
     const un = onTasksChanged(() => void refresh());
+    const unRestored = onDataRestored(() => void refresh(true));
     const tick = setInterval(() => void refresh(), 60_000);
     return () => {
       void un.then((f) => f());
+      void unRestored.then((f) => f());
       clearInterval(tick);
     };
   }, [refresh]);

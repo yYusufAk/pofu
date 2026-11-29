@@ -19,7 +19,8 @@ interface AppStore {
   settingsSaving: number;
   beginSettingsSave: () => void;
   endSettingsSave: () => void;
-  refresh: () => Promise<void>;
+  /** `force`: önbellekteki profili de yeniden okur (ör. yedekten geri yükleme sonrası). */
+  refresh: (force?: boolean) => Promise<void>;
   refreshReminders: () => Promise<void>;
   setProfile: (p: DayProfile) => void;
   setScreen: (s: Screen) => void;
@@ -41,8 +42,8 @@ export const useApp = create<AppStore>((set, get) => ({
   endSettingsSave: () => set((s) => ({ settingsSaving: s.settingsSaving - 1 })),
   refreshReminders: async () => set({ reminders: await remindersList() }),
   setScreen: (screen) => set({ screen }),
-  refresh: async () => {
-    const profile = get().profile ?? (await profileGet());
+  refresh: async (force = false) => {
+    const profile = (force ? null : get().profile) ?? (await profileGet());
     const [tasks, daymap, settings] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null), settingsGet()]);
     // Ayarlar ekranı o sırada kaydediyorsa (iyimser güncelleme) eski kopyayla ezme.
     set((s) => ({ loaded: true, profile, tasks, daymap, settings: s.settingsSaving > 0 ? s.settings : settings }));

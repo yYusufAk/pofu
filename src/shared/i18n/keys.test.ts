@@ -36,6 +36,8 @@ test("dynamic keys exist", () => {
     ...["warmUp", "peak", "neutral", "dip", "secondWind", "windDown", "quiet"].map((w) => `window.${w}`),
     ...["calm", "balanced", "insistent"].map((i) => `onboarding.${i}`),
     ...["qa", "exposure"].flatMap((k) => [`memory.listKinds.${k}`, `memory.listEmpty.${k}`]),
+    ...["auto", "manual", "before"].map((k) => `settings.backup.kinds.${k}`),
+    ...["newer", "notOurs", "damaged", "failed"].map((k) => `settings.backup.errors.${k}`),
     ...["system", "light", "dark"].map((th) => `settings.feel.themes.${th}`),
     ...["today", "reminders", "memory", "progress", "settings"].map((n) => `nav.${n}`),
   ];

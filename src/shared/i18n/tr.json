@@ -24,7 +24,22 @@
     "overdue": "Gecikti",
     "dueIn": "{{time}} kaldı",
     "delete": "Sil",
-    "devTrigger": "Şimdi tetikle"
+    "devTrigger": "Şimdi tetikle",
+    "firstStep": "İlk adım: {{step}}",
+    "edit": {
+      "open": "Düzenle",
+      "title": "Görev",
+      "difficulty": "Zorluk",
+      "noDate": "Tarihsiz",
+      "firstStep": "İlk küçük adım",
+      "firstStepPlaceholder": "ör. Dosyayı aç ve başlığı yaz",
+      "whenWhere": "Ne zaman, nerede?",
+      "whenWherePlaceholder": "ör. Kahvaltıdan sonra, masada",
+      "hint": "Yerini ve anını yazmak başlamayı kolaylaştırır.",
+      "save": "Kaydet",
+      "cancel": "Vazgeç",
+      "error": "Kaydedilemedi, tekrar dene."
+    }
   },
   "difficulty": {
     "easy": "Kolay",
@@ -377,7 +392,12 @@
       "yunanca": "Yunancası",
       "felemenkce": "Felemenkçesi",
       "isvecce": "İsveççesi"
-    }
+    },
+    "edit": "Düzenle",
+    "save": "Kaydet",
+    "cancel": "Vazgeç",
+    "editHint": "Öğrenme ilerlemen korunur.",
+    "editError": "Kaydedilemedi, tekrar dene."
   },
   "review": {
     "kicker": "Tekrar zamanı",
@@ -430,8 +450,40 @@
       "title": "Sistem",
       "autostart": "Windows açılışında başlat",
       "autostartHint": "Pencere açmadan, sessizce tray'de başlar.",
-      "shortcut": "Hızlı ekleme kısayolu",
-      "backup": "Tam yedek indir (JSON)"
+      "shortcut": "Hızlı ekleme kısayolu"
+    },
+    "backup": {
+      "title": "Yedekler",
+      "last": "Son yedek",
+      "none": "Henüz yedek yok; ilki bugün alınacak.",
+      "now": "Şimdi yedekle",
+      "made": "Yedek alındı.",
+      "kinds": {
+        "auto": "otomatik",
+        "manual": "elle",
+        "before": "güvenlik yedeği"
+      },
+      "restore": "Yedekten geri yükle",
+      "restoreHint": "Her gün otomatik yedek alınır; son 7 gün ve önceki 4 hafta saklanır.",
+      "show": "Yedekleri göster ({{count}})",
+      "hide": "Gizle",
+      "restoreOne": "Geri yükle",
+      "confirm": "{{name}} yedeği yüklensin mi? Şu anki hâlin yedeği önce otomatik alınır, istersen ona dönebilirsin.",
+      "confirmYes": "Evet, geri yükle",
+      "cancel": "Vazgeç",
+      "restored": "Yedek geri yüklendi.",
+      "json": "Dosya olarak yedek (JSON)",
+      "jsonHint": "Başka bir yere saklamak ya da başka bilgisayara taşımak için.",
+      "download": "İndir",
+      "upload": "Dosyadan yükle",
+      "folder": "Otomatik yedeklerin klasörü",
+      "openFolder": "Klasörü aç",
+      "errors": {
+        "newer": "Bu yedek Hadi'nin daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelle.",
+        "notOurs": "Bu dosya bir Hadi yedeği değil.",
+        "damaged": "Bu yedek dosyası bozuk görünüyor.",
+        "failed": "İşlem yapılamadı. Verilerin olduğu gibi duruyor."
+      }
     }
   },
   "progress": {

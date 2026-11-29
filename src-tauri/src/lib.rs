@@ -117,7 +117,12 @@ pub fn run() {
             commands::cards::deck_rename,
             commands::cards::deck_delete,
             commands::cards::card_set_deck,
-            commands::cards::backup_json,
+            commands::backup::backups_list,
+            commands::backup::backup_now,
+            commands::backup::backup_restore,
+            commands::backup::backup_restore_json,
+            commands::backup::backup_json,
+            commands::backup::backup_open_folder,
             commands::progress::progress_summary,
         ])
         .build(tauri::generate_context!())

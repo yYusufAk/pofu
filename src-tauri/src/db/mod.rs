@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod cards;
 pub mod decks;
 pub mod profile;
@@ -50,15 +51,34 @@ INSERT OR IGNORE INTO decks (name, created_at) SELECT DISTINCT deck, 3 FROM card
 CREATE INDEX idx_cards_deck ON cards(deck);
 ";
 
-fn migrate(conn: &mut Connection) -> AppResult<()> {
+const MIGRATION_5: &str = "
+ALTER TABLE tasks ADD COLUMN picked_day TEXT;
+ALTER TABLE tasks ADD COLUMN picked_rank INTEGER;
+ALTER TABLE decks ADD COLUMN exam_day TEXT;
+CREATE TABLE focus_sessions (id TEXT PRIMARY KEY, task_id TEXT, title TEXT NOT NULL,
+  phase TEXT NOT NULL CHECK (phase IN ('work','break')), started_at INTEGER NOT NULL, planned_secs INTEGER NOT NULL,
+  paused_at INTEGER, paused_secs INTEGER NOT NULL DEFAULT 0, ended_at INTEGER, outcome TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER);
+CREATE INDEX idx_focus_active ON focus_sessions(ended_at);
+";
+
+/// Uygulamanın bildiği en son şema sürümü (migration sayısı).
+pub const SCHEMA_VERSION: i32 = 5;
+
+pub(crate) fn migrations() -> Migrations<'static> {
     Migrations::new(vec![
         M::up(MIGRATION_1),
         M::up(MIGRATION_2),
         M::up(MIGRATION_3),
         M::up(MIGRATION_4),
+        M::up(MIGRATION_5),
     ])
-    .to_latest(conn)
-    .map_err(|e| AppError::Other(format!("migration: {e}")))
+}
+
+pub(crate) fn migrate(conn: &mut Connection) -> AppResult<()> {
+    migrations()
+        .to_latest(conn)
+        .map_err(|e| AppError::Other(format!("migration: {e}")))
 }
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -68,6 +88,19 @@ pub fn open(path: &Path) -> AppResult<Connection> {
     let mut conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
+    // Şema yükselecekse önce güvenlik yedeği (alınamazsa yükseltme yine de işlem içinde, güvenle yapılır).
+    let version: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if version > 0
+        && version < SCHEMA_VERSION
+        && let Some(dir) = path.parent()
+    {
+        let _ = backup::create(
+            &conn,
+            &dir.join(backup::DIR),
+            backup::BackupKind::Before,
+            chrono::Local::now().naive_local(),
+        );
+    }
     migrate(&mut conn)?;
     Ok(conn)
 }

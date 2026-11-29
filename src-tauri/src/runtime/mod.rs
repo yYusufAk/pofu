@@ -11,7 +11,7 @@ use std::sync::Mutex;
 
 use chrono::{Local, NaiveDateTime, Utc};
 use rusqlite::Connection;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::domain::DayProfile;
 use crate::engine::daymap::awake_len;
@@ -37,6 +37,7 @@ pub const EV_TASKS_CHANGED: &str = "tasks:changed";
 pub const EV_POPUP_SHOW: &str = "popup:show";
 pub const EV_QUICKADD_FOCUS: &str = "quickadd:focus";
 pub const EV_REMINDERS_CHANGED: &str = "reminders:changed";
+pub const EV_DATA_RESTORED: &str = "data:restored";
 
 pub fn now_unix() -> i64 {
     Utc::now().timestamp()
@@ -70,6 +71,24 @@ pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 pub fn emit_reminders_changed(app: &AppHandle) {
     let _ = app.emit(EV_REMINDERS_CHANGED, ());
+}
+
+/// Geri yükleme sonrası: açık pop-up kapanır, zamanlayıcı sıfırdan başlar, arayüz her şeyi yeniden okur.
+pub fn after_restore(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    *lock(&state.core) = SchedulerCore::default();
+    *lock(&state.current_nudge) = None;
+    *lock(&state.review_deck) = None;
+    close_popup(app);
+    for ev in [
+        EV_DATA_RESTORED,
+        EV_TASKS_CHANGED,
+        EV_REMINDERS_CHANGED,
+        crate::commands::cards::EV_CARDS_CHANGED,
+        crate::commands::backup::EV_BACKUPS_CHANGED,
+    ] {
+        let _ = app.emit(ev, ());
+    }
 }
 
 pub fn emit_tasks_changed(app: &AppHandle) {

@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { autostartDisable, autostartEnable, autostartIsEnabled, backupJson, profileSetTimes, settingsSave } from "../../shared/api";
+import { autostartDisable, autostartEnable, autostartIsEnabled, profileSetTimes, settingsSave } from "../../shared/api";
 import { minToHHMM } from "../../shared/format";
 import { chime } from "../../shared/sound";
 import type { Intensity, Settings, Theme } from "../../shared/types";
+import BackupSection from "../components/BackupSection";
 import { useApp } from "../store";
 
 const toMin = (v: string) => {
@@ -216,6 +217,10 @@ export default function SettingsScreen() {
         </Row>
       </Section>
 
+      <Section title={t("settings.backup.title")}>
+        <BackupSection />
+      </Section>
+
       <Section title={t("settings.system.title")}>
         <Row label={t("settings.system.autostart")} hint={t("settings.system.autostartHint")}>
           {autostart !== null && (
@@ -231,24 +236,6 @@ export default function SettingsScreen() {
         </Row>
         <Row label={t("settings.system.shortcut")}>
           <kbd className="rounded-lg bg-soft px-2.5 py-1 font-sans text-sm">Ctrl + Alt + Space</kbd>
-        </Row>
-        <Row label={t("settings.system.backup")}>
-          <button
-            type="button"
-            onClick={() =>
-              void backupJson().then((j) => {
-                const url = URL.createObjectURL(new Blob([j], { type: "application/json" }));
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `hadi-yedek-${new Date().toISOString().slice(0, 10)}.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              })
-            }
-            className="rounded-full bg-soft px-4 py-2 text-sm font-medium hover:bg-line"
-          >
-            {t("settings.system.backup")}
-          </button>
         </Row>
       </Section>
     </div>

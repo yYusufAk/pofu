@@ -159,6 +159,34 @@ pub fn create_many(conn: &Connection, inputs: Vec<NewCard>, now: i64) -> AppResu
     Ok(n)
 }
 
+/// Kartı bütün alanlarıyla ekler (yedekten geri yükleme).
+pub fn insert_full(conn: &Connection, c: &Card) -> AppResult<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO cards ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)"
+        ),
+        params![
+            c.id,
+            kind_str(c.kind),
+            c.front,
+            c.back,
+            c.pair_id,
+            c.deck,
+            state_str(c.state),
+            c.stability,
+            c.difficulty,
+            c.due_at,
+            c.last_review_at,
+            c.reps,
+            c.lapses,
+            c.created_at,
+            c.updated_at
+        ],
+    )?;
+    Ok(())
+}
+
+/// Metni değiştirir; öğrenme ilerlemesi korunur. Ters eşi de güncellenir (arka yüz silinirse eşlik çözülür).
 pub fn update_text(
     conn: &Connection,
     id: &str,
@@ -166,7 +194,7 @@ pub fn update_text(
     back: Option<&str>,
     now: i64,
 ) -> AppResult<Card> {
-    get(conn, id)?;
+    let old = get(conn, id)?;
     let (kind, front, back) = normalize(
         if back.is_some_and(|b| !b.trim().is_empty()) {
             CardKind::Qa
@@ -176,10 +204,23 @@ pub fn update_text(
         front,
         back,
     )?;
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
         "UPDATE cards SET kind=?2, front=?3, back=?4, updated_at=?5 WHERE id=?1 AND deleted_at IS NULL",
         params![id, kind_str(kind), front, back, now],
     )?;
+    match (&old.pair_id, &back) {
+        (Some(pair), Some(b)) => tx.execute(
+            "UPDATE cards SET front=?3, back=?4, updated_at=?5 WHERE pair_id=?1 AND id != ?2 AND deleted_at IS NULL",
+            params![pair, id, b, front, now],
+        )?,
+        (Some(pair), None) => tx.execute(
+            "UPDATE cards SET pair_id=NULL, updated_at=?2 WHERE pair_id=?1",
+            params![pair, now],
+        )?,
+        (None, _) => 0,
+    };
+    tx.commit()?;
     get(conn, id)
 }
 
@@ -625,5 +666,41 @@ mod tests {
         let due = due_review(&c, now + 10 * 60, 5, None).unwrap();
         assert_eq!(due[0].id, lost.id);
         assert_eq!(due[1].id, old.id);
+    }
+
+    #[test]
+    fn editing_keeps_progress_and_updates_the_mirror() {
+        let c = db::open_in_memory().unwrap();
+        let v = create(&c, qa("apple", "elma", true), NOW).unwrap();
+        apply_review(&c, &v[0].id, Rating::Good, NOW).unwrap();
+        let up = update_text(&c, &v[0].id, " apple ", Some("elma (meyve)"), NOW + 1).unwrap();
+        assert_eq!(
+            (up.front.as_str(), up.back.as_deref()),
+            ("apple", Some("elma (meyve)"))
+        );
+        assert_eq!(up.reps, 1);
+        assert!(up.due_at.is_some());
+        let mirror = get(&c, &v[1].id).unwrap();
+        assert_eq!(mirror.front, "elma (meyve)");
+        assert_eq!(mirror.back.as_deref(), Some("apple"));
+        assert!(update_text(&c, &v[0].id, "  ", Some("x"), NOW).is_err());
+    }
+
+    #[test]
+    fn removing_the_answer_unlinks_the_mirror() {
+        let c = db::open_in_memory().unwrap();
+        let v = create(&c, qa("apple", "elma", true), NOW).unwrap();
+        let a = update_text(&c, &v[0].id, "apple", Some("  "), NOW + 1).unwrap();
+        assert_eq!(a.kind, CardKind::Exposure);
+        assert_eq!(a.pair_id, None);
+        let b = get(&c, &v[1].id).unwrap();
+        assert_eq!(
+            (b.front.as_str(), b.back.as_deref()),
+            ("elma", Some("apple"))
+        );
+        assert_eq!(b.pair_id, None);
+        // Artık ayrı kartlar: biri silinince öbürü kalır
+        soft_delete(&c, &a.id, NOW + 2).unwrap();
+        assert!(get(&c, &b.id).is_ok());
     }
 }

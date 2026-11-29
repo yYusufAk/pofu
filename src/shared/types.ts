@@ -24,6 +24,15 @@ export interface Task {
   completedAt: number | null;
 }
 
+export type BackupKind = "auto" | "manual" | "before";
+
+export interface BackupInfo {
+  name: string;
+  kind: BackupKind;
+  createdAt: number;
+  size: number;
+}
+
 export interface NewTask {
   title: string;
   difficulty: Difficulty;

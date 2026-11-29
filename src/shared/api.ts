@@ -1,4 +1,5 @@
 import type {
+  BackupInfo,
   Card,
   Deck,
   DayMap,
@@ -94,6 +95,13 @@ export const deckDelete = (name: string) => call<void>("deck_delete", { name });
 export const cardSetDeck = (id: string, deck: string) => call<Card>("card_set_deck", { id, deck });
 export const cardsExportCsv = () => call<string>("cards_export_csv");
 export const backupJson = () => call<string>("backup_json");
+export const backupsList = () => call<BackupInfo[]>("backups_list");
+export const backupNow = () => call<BackupInfo[]>("backup_now");
+export const backupRestore = (name: string) => call<void>("backup_restore", { name });
+export const backupRestoreJson = (text: string) => call<void>("backup_restore_json", { text });
+export const backupOpenFolder = () => call<void>("backup_open_folder");
+export const onBackupsChanged = (cb: () => void) => on<null>("backups:changed", () => cb());
+export const onDataRestored = (cb: () => void) => on<null>("data:restored", () => cb());
 export const progressSummary = () => call<ProgressSummary>("progress_summary");
 export const onCardsChanged = (cb: () => void) => on<null>("cards:changed", () => cb());
 

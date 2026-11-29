@@ -1,5 +1,5 @@
 // Tarayıcıda (Tauri olmadan) arayüzü geliştirmek ve ekran görüntüsü almak için bellek içi sahte arka uç.
-import type { Card, DayMap, Deck, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
+import type { BackupInfo, Card, DayMap, Deck, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
 
 type Listener = (payload: unknown) => void;
 
@@ -8,6 +8,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 let tasks: Task[] = [];
 let reminders: Reminder[] = [];
+let backups: BackupInfo[] = [];
 let cards: Card[] = [];
 let decks: string[] = ["Genel", "İngilizce", "Ders"];
 const fold = (s: string) => s.replace(/[İIı]/g, "i").toLowerCase();
@@ -272,6 +273,22 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   cards_import: () => 0,
   cards_export_csv: () => "front,back\n",
   backup_json: () => "{}",
+  backups_list: () => backups,
+  backup_now: () => {
+    backups = [{ name: `hadi-elle-${now()}.db`, kind: "manual", createdAt: now(), size: 84_000 }, ...backups];
+    return backups;
+  },
+  backup_restore: () => emit("data:restored"),
+  backup_restore_json: (a) => {
+    if (!String(a.text).includes("Hadi")) throw new Error("geçersiz: backup: not a Hadi backup");
+    emit("data:restored");
+  },
+  backup_open_folder: () => undefined,
+  card_update: (a) => {
+    cards = cards.map((c) => (c.id === a.id ? { ...c, front: a.front as string, back: (a.back as string | null) ?? null, kind: a.back ? "qa" : "exposure" } : c));
+    emit("cards:changed");
+    return cards.find((c) => c.id === a.id);
+  },
   progress_summary: () => ({
     weekTasksDone: tasks.filter((t) => t.status === "done").length + 12,
     weekRemindersDone: 9,

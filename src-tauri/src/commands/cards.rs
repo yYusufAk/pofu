@@ -195,20 +195,3 @@ pub fn cards_import(
 pub fn cards_export_csv(state: State<'_, AppState>) -> AppResult<String> {
     crate::engine::cardio::export_csv(&cards::list(&lock(&state.db), None)?)
 }
-
-/// Tam yedek: profil, ayarlar, görevler, hatırlatıcılar ve kartlar (JSON).
-#[tauri::command]
-pub fn backup_json(state: State<'_, AppState>) -> AppResult<String> {
-    let db = lock(&state.db);
-    let doc = serde_json::json!({
-        "app": "Hadi",
-        "version": 1,
-        "exportedAt": now_unix(),
-        "profile": profile::get_profile(&db)?,
-        "settings": profile::get_settings(&db)?,
-        "tasks": crate::db::tasks::list_visible(&db, 0)?,
-        "reminders": crate::db::reminders::list(&db)?,
-        "cards": cards::list(&db, None)?,
-    });
-    serde_json::to_string_pretty(&doc).map_err(|e| AppError::Other(e.to_string()))
-}
