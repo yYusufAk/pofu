@@ -4,6 +4,7 @@ pub mod focus;
 pub mod popup;
 pub mod sandbox;
 pub mod scheduler_loop;
+pub mod speech;
 pub mod tray;
 pub mod windows;
 

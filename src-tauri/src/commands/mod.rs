@@ -8,6 +8,7 @@ pub mod profile;
 pub mod progress;
 pub mod reminders;
 pub mod ritual;
+pub mod speech;
 pub mod tasks;
 
 use crate::db;

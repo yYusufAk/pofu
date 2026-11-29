@@ -391,6 +391,9 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     emit("cards:changed");
     return cards.find((c) => c.id === a.id);
   },
+  speak_english: () => {
+    throw new Error("tarayıcıda yerleşik ses yok");
+  },
   progress_summary: () => ({
     weekTasksDone: tasks.filter((t) => t.status === "done").length + 12,
     weekRemindersDone: 9,
