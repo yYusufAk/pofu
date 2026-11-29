@@ -4,9 +4,7 @@ use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 use uuid::Uuid;
 
 use crate::domain::{Card, CardKind, DeckCounts, NewCard};
-use crate::engine::fsrs::{
-    CardState, Memory, Rating, due_after, next_state, schedule,
-};
+use crate::engine::fsrs::{CardState, Memory, Rating, due_after, next_state, schedule};
 use crate::error::{AppError, AppResult};
 
 const MAX_TEXT: usize = 500;

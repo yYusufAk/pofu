@@ -49,8 +49,16 @@ pub fn get_settings(conn: &Connection) -> AppResult<Settings> {
 /// Arayüzden gelen ayarları kaydeder ama sessiz süreyi (`quiet_until`) DB'dekiyle korur:
 /// sessizliği sadece tepsi yönetir, arayüzdeki kopya eskimiş olabilir.
 pub fn save_settings_from_ui(conn: &Connection, s: &Settings) -> AppResult<()> {
-    let quiet_until = get_settings(conn).map(|cur| cur.quiet_until).unwrap_or(s.quiet_until);
-    save_settings(conn, &Settings { quiet_until, ..s.clone() })
+    let quiet_until = get_settings(conn)
+        .map(|cur| cur.quiet_until)
+        .unwrap_or(s.quiet_until);
+    save_settings(
+        conn,
+        &Settings {
+            quiet_until,
+            ..s.clone()
+        },
+    )
 }
 
 pub fn save_settings(conn: &Connection, s: &Settings) -> AppResult<()> {

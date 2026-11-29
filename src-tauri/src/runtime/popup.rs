@@ -131,10 +131,7 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
                 return Err(AppError::NotFound("review cards".into()));
             }
             let previews = cards.iter().map(|c| card_previews(c, now)).collect();
-            PopupItem::Review {
-                cards,
-                previews,
-            }
+            PopupItem::Review { cards, previews }
         }
     })
 }

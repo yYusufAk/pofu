@@ -227,15 +227,16 @@ mod tests {
         assert_eq!(at(Rating::Again), chrono::Duration::minutes(10));
         assert_eq!(at(Rating::Hard), chrono::Duration::days(1));
         assert_eq!(at(Rating::Good), chrono::Duration::days(3));
-        assert!(at(Rating::Easy) >= chrono::Duration::days(14), "{:?}", at(Rating::Easy));
+        assert!(
+            at(Rating::Easy) >= chrono::Duration::days(14),
+            "{:?}",
+            at(Rating::Easy)
+        );
         let review = Memory {
             stability: 20.0,
             difficulty: 5.0,
         };
-        assert_eq!(
-            due_after(&review, Rating::Hard),
-            chrono::Duration::days(20)
-        );
+        assert_eq!(due_after(&review, Rating::Hard), chrono::Duration::days(20));
         assert_eq!(
             due_after(&review, Rating::Again),
             chrono::Duration::minutes(10)

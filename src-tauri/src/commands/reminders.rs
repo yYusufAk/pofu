@@ -93,7 +93,9 @@ pub fn reminder_preview(rule: Rule) -> AppResult<Vec<i64>> {
         after = t;
     }
     if matches!(rule, Rule::Once { .. }) && out.is_empty() {
-        return Err(crate::error::AppError::Validation("rule: once in the past".into()));
+        return Err(crate::error::AppError::Validation(
+            "rule: once in the past".into(),
+        ));
     }
     Ok(out)
 }

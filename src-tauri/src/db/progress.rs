@@ -127,7 +127,9 @@ pub fn summarize(
         week_reminders_done,
         week_reviews,
         active_days_week: u8::try_from(days.len()).unwrap_or(7),
-        active_days_mask: days.iter().fold(0u8, |m, d| m | (1 << d.weekday().num_days_from_monday())),
+        active_days_mask: days
+            .iter()
+            .fold(0u8, |m, d| m | (1 << d.weekday().num_days_from_monday())),
         hours,
         retention_30d,
         reviews_30d,
