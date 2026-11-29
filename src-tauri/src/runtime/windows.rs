@@ -77,6 +77,29 @@ fn set_visible(w: &WebviewWindow, visible: bool) {
     let _ = if visible { w.show() } else { w.hide() };
 }
 
+/// Araç penceresi: Alt+Tab listesinde görünmez (dakikalarca açık kalan hap için).
+#[cfg(windows)]
+fn hide_from_alt_tab(w: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    };
+    if let Ok(h) = w.hwnd() {
+        let h = HWND(h.0 as _);
+        // SAFETY: hwnd Tauri'nin canlı penceresine ait; sadece genişletilmiş stil bitleri değişir.
+        unsafe {
+            let old = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            let new = (old | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize);
+            if new != old {
+                SetWindowLongPtrW(h, GWL_EXSTYLE, new);
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_from_alt_tab(_w: &WebviewWindow) {}
+
 /// Pop-up'ı verilen boyutta (mantıksal piksel), ortada ve odak çalmadan gösterir.
 pub fn show_popup_no_activate(app: &AppHandle, size: (f64, f64)) -> bool {
     let Some(w) = get_or_build(app, POPUP) else {
@@ -120,6 +143,7 @@ pub fn show_pill(app: &AppHandle) {
             bottom - i32::try_from(size.height).unwrap_or(0) - margin,
         ));
     }
+    hide_from_alt_tab(&w);
     set_visible(&w, true);
     let _ = w.set_always_on_top(true);
 }
