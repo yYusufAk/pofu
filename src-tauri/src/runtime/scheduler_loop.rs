@@ -13,7 +13,7 @@ use super::{
 };
 use crate::clock::{LocalClock, SystemClock};
 use crate::db::{backup, cards, focus, learn, profile, reminders, rituals, tasks};
-use crate::domain::{DayProfile, Settings};
+use crate::domain::{DayProfile, Settings, Task};
 use crate::engine::daymap::{Window, minutes_since_wake, window_at, window_start};
 use crate::engine::delivery::{AWAY_SECS, SystemMode};
 use crate::engine::learn::Learned;
@@ -34,6 +34,17 @@ const MORNING_MIN: u16 = 240;
 /// İkinci dalga haritada yoksa hedef saati: kalkıştan 9 saat sonra.
 const GOAL_FALLBACK_OFFSET_MIN: u16 = 540;
 
+/// İleriki bir güne ayrılmış iş (akşam kapanışında "yarının ilk işi") o güne kadar hatırlatılmaz;
+/// son tarihi bugün doluyorsa yine hatırlatılır.
+fn set_aside(t: &Task, today: &str, day_end: Option<i64>) -> bool {
+    let later = t.picked_day.as_deref().is_some_and(|d| d > today);
+    let due_today = match (t.due_at, day_end) {
+        (Some(due), Some(end)) => due <= end,
+        _ => false,
+    };
+    later && !due_today
+}
+
 /// `learned`: öğrenilmiş saat tablosu (varsa şu anki saatin çarpanı uygulanır).
 pub fn candidates(
     db: &Connection,
@@ -46,6 +57,7 @@ pub fn candidates(
     let day_end = p.map(bedtime_unix);
     tasks::list_open(db)?
         .into_iter()
+        .filter(|t| !set_aside(t, &today, day_end))
         .map(|task| {
             Ok(Candidate {
                 shown_today: profile::nudges_shown_since(db, &task.id, since)?,
@@ -322,4 +334,42 @@ pub fn spawn_scheduler(app: AppHandle) {
             tokio::time::sleep(delay).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db;
+    use crate::domain::{Difficulty, NewTask};
+
+    #[test]
+    fn work_set_aside_for_tomorrow_is_left_alone_today() {
+        let c = db::open_in_memory().unwrap();
+        let mk = |due_at| {
+            tasks::create(
+                &c,
+                NewTask {
+                    title: "iş".into(),
+                    difficulty: Difficulty::Easy,
+                    due_at,
+                },
+                1000,
+            )
+            .unwrap()
+        };
+        let mut t = mk(None);
+        assert!(!set_aside(&t, "2026-11-29", Some(5000)));
+        t.picked_day = Some("2026-11-29".into());
+        assert!(!set_aside(&t, "2026-11-29", Some(5000)));
+        t.picked_day = Some("2026-11-30".into());
+        assert!(set_aside(&t, "2026-11-29", Some(5000)));
+        assert!(!set_aside(&t, "2026-11-30", Some(90_000)));
+        // Geçmiş gün için seçilmişse normal iş gibi
+        t.picked_day = Some("2026-11-28".into());
+        assert!(!set_aside(&t, "2026-11-29", Some(5000)));
+        // Son tarihi bugünse hatırlatılır
+        let mut due = mk(Some(4000));
+        due.picked_day = Some("2026-11-30".into());
+        assert!(!set_aside(&due, "2026-11-29", Some(5000)));
+    }
 }

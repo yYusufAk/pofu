@@ -135,18 +135,20 @@ export default function ReviewSession({ cards, previews, short, typed: typedInit
           {t(short ? "review.shortKicker" : "review.kicker")} · {t("review.progress", { done: Math.min(done + 1, total), total })}
         </p>
         <span className="flex items-center">
-          <button
-            type="button"
-            aria-pressed={typed}
-            onClick={toggleTyped}
-            aria-label={t("review.typed")}
-            title={t("review.typed")}
-            className={`grid h-8 w-8 place-items-center rounded-full ${typed ? "bg-soft text-primary" : "text-muted hover:text-ink"}`}
-          >
-            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 7h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM7 10.5h.01M11 10.5h.01M15 10.5h.01M17.5 10.5h.01M8 13.8h8" />
-            </svg>
-          </button>
+          {cards.some((c) => c.kind === "qa") && (
+            <button
+              type="button"
+              aria-pressed={typed}
+              onClick={toggleTyped}
+              aria-label={t("review.typed")}
+              title={t("review.typed")}
+              className={`grid h-8 w-8 place-items-center rounded-full ${typed ? "bg-soft text-primary" : "text-muted hover:text-ink"}`}
+            >
+              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 7h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM7 10.5h.01M11 10.5h.01M15 10.5h.01M17.5 10.5h.01M8 13.8h8" />
+              </svg>
+            </button>
+          )}
           <button type="button" onClick={onQuit} className="rounded-full px-3 py-1 text-sm text-muted hover:text-ink">
             {t("review.quit")}
           </button>
