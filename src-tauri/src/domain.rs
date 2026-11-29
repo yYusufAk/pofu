@@ -98,6 +98,9 @@ pub struct DayProfile {
     pub sleep_min: u16,
     pub rmeq_score: u8,
     pub chronotype: Chronotype,
+    /// Cevaplardan öğrenilmiş zirve kayması (dakika, ±120).
+    #[serde(default)]
+    pub learned_shift_min: i16,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

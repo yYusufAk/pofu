@@ -22,6 +22,14 @@ export function formatPast(unix: number, now: Date): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}${year} ${time}`;
 }
 
+/** "45 dk", "1 sa", "2 sa 15 dk" */
+export function formatMinutes(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m} dk`;
+  return m === 0 ? `${h} sa` : `${h} sa ${m} dk`;
+}
+
 export function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;

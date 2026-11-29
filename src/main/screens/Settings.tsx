@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { autostartDisable, autostartEnable, autostartIsEnabled, profileSetTimes, settingsSave } from "../../shared/api";
+import { autostartDisable, autostartEnable, autostartIsEnabled, learnReset, profileSetTimes, settingsSave } from "../../shared/api";
 import { minToHHMM } from "../../shared/format";
 import { chime } from "../../shared/sound";
 import type { Intensity, Settings, Theme } from "../../shared/types";
@@ -177,6 +177,19 @@ export default function SettingsScreen() {
             {t("settings.day.retakeButton")}
           </button>
         </Row>
+        <Row label={t("settings.day.learn")} hint={t("settings.day.learnHint")}>
+          <Toggle on={settings.learnHours} onChange={(learnHours) => void update({ learnHours })} label={t("settings.day.learn")} />
+        </Row>
+        {settings.learnHours && (
+          <Row
+            label={t("settings.day.learned")}
+            hint={profile.learnedShiftMin === 0 ? t("settings.day.learnedNone") : t(profile.learnedShiftMin > 0 ? "settings.day.learnedLater" : "settings.day.learnedEarlier", { count: Math.abs(profile.learnedShiftMin) })}
+          >
+            <button type="button" onClick={() => void learnReset().then(() => refresh(true)).then(flash)} className="rounded-full bg-soft px-4 py-2 text-sm font-medium hover:bg-line">
+              {t("settings.day.learnReset")}
+            </button>
+          </Row>
+        )}
       </Section>
 
       <Section title={t("settings.reminding.title")}>
@@ -276,6 +289,9 @@ export default function SettingsScreen() {
         </Row>
         <Row label={t("settings.system.shortcut")}>
           <kbd className="rounded-lg bg-soft px-2.5 py-1 font-sans text-sm">Ctrl + Alt + Space</kbd>
+        </Row>
+        <Row label={t("settings.system.version")}>
+          <span className="text-sm text-muted tabular-nums">{__APP_VERSION__}</span>
         </Row>
       </Section>
     </div>

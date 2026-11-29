@@ -5,6 +5,7 @@ pub mod delivery;
 pub mod exam;
 pub mod focus;
 pub mod fsrs;
+pub mod learn;
 pub mod recurrence;
 pub mod scheduler;
 pub mod score;

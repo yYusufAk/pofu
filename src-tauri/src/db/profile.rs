@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
+use super::learn::LearnState;
 use crate::domain::{DayProfile, Settings};
 use crate::engine::chronotype::classify;
 use crate::error::{AppError, AppResult};
@@ -8,15 +9,19 @@ use crate::error::{AppError, AppResult};
 pub fn get_profile(conn: &Connection) -> AppResult<Option<DayProfile>> {
     Ok(conn
         .query_row(
-            "SELECT wake_min, sleep_min, rmeq_score FROM day_profile WHERE id = 1",
+            "SELECT wake_min, sleep_min, rmeq_score, learned_json FROM day_profile WHERE id = 1",
             [],
             |r| {
                 let score: u8 = r.get(2)?;
+                let learned: Option<String> = r.get(3)?;
                 Ok(DayProfile {
                     wake_min: r.get(0)?,
                     sleep_min: r.get(1)?,
                     rmeq_score: score,
                     chronotype: classify(score),
+                    learned_shift_min: learned
+                        .and_then(|j| serde_json::from_str::<LearnState>(&j).ok())
+                        .map_or(0, |l| l.shift),
                 })
             },
         )
@@ -135,6 +140,7 @@ mod tests {
             sleep_min: 1380,
             rmeq_score: 14,
             chronotype: Chronotype::Neither,
+            learned_shift_min: 0,
         };
         save_profile(&c, &p, NOW).unwrap();
         save_profile(&c, &p, NOW + 1).unwrap();

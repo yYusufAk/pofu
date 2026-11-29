@@ -56,6 +56,7 @@ export const daymapToday = () => call<DayMap>("daymap_today");
 
 export const settingsGet = () => call<Settings>("settings_get");
 export const settingsSave = (settings: Settings) => call<void>("settings_save", { settings });
+export const learnReset = () => call<void>("learn_reset");
 export const settingsSetTyped = (on: boolean) => call<void>("settings_set_typed", { on });
 export const autostartEnable = () => call<void>("autostart_enable");
 export const autostartIsEnabled = () => call<boolean>("autostart_is_enabled");

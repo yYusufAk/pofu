@@ -77,6 +77,8 @@ export interface DayProfile {
   sleepMin: number;
   rmeqScore: number;
   chronotype: Chronotype;
+  /** Cevaplardan öğrenilmiş zirve kayması (dakika). */
+  learnedShiftMin: number;
 }
 
 export interface ProfileInput {
@@ -236,6 +238,7 @@ export interface ProgressSummary {
   weekTasksDone: number;
   weekRemindersDone: number;
   weekReviews: number;
+  weekFocusMin: number;
   activeDaysWeek: number;
   activeDaysMask: number;
   hours: number[];

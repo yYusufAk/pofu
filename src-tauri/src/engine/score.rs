@@ -15,6 +15,8 @@ pub struct Candidate {
     pub shown_today: u32,
     /// Bugünün en önemli işlerindense günün bitişi (unix): o an son tarih gibi sayılır.
     pub day_end: Option<i64>,
+    /// Bu saatte bu zorlukta işe başlama eğilimi (1 = normal): sıralamayı ve sıklığı etkiler, işi susturmaz.
+    pub learned: f64,
 }
 
 /// 1/(1 + k·saat). Süresi geçmişse 1.0, tarihsizse 0.15.
@@ -113,8 +115,9 @@ pub fn pick_task(cands: &[Candidate], window: Window, now: i64, i: Intensity) ->
     cands
         .iter()
         .filter(|c| eligible(c, now, i))
-        .map(|c| (score(c, window, now), &c.task))
+        .map(|c| (score(c, window, now), c))
         .filter(|(s, _)| *s > MIN_SCORE)
+        .map(|(s, c)| (s * c.learned, &c.task))
         .max_by(|(sa, ta), (sb, tb)| sa.total_cmp(sb).then(tb.created_at.cmp(&ta.created_at)))
         .map(|(_, t)| t.id.clone())
 }
@@ -154,6 +157,7 @@ mod tests {
             task: t,
             shown_today: 0,
             day_end: None,
+            learned: 1.0,
         }
     }
 
@@ -220,6 +224,7 @@ mod tests {
             task: task("doldu", Difficulty::Easy),
             shown_today: 3,
             day_end: None,
+            learned: 1.0,
         };
         assert_eq!(
             pick_task(
@@ -288,5 +293,29 @@ mod tests {
             pick_task(&[k], Window::WarmUp, NOW, Intensity::Insistent),
             None
         );
+    }
+
+    #[test]
+    fn learned_hours_change_the_order_but_never_silence_a_task() {
+        let mut cands = vec![
+            c(task("eski", Difficulty::Easy)),
+            c(task("yeni", Difficulty::Medium)),
+        ];
+        cands[0].task.created_at = NOW - 3 * 86_400;
+        assert_eq!(
+            pick_task(&cands, Window::Dip, NOW, Intensity::Insistent).as_deref(),
+            Some("eski")
+        );
+        cands[0].learned = 0.6;
+        cands[1].learned = 1.5;
+        cands[1].task.due_at = Some(NOW + 60 * 3600);
+        assert_eq!(
+            pick_task(&cands, Window::Dip, NOW, Intensity::Insistent).as_deref(),
+            Some("yeni")
+        );
+        // Tek iş kaldıysa kötü saatte de gösterilebilir (sadece daha seyrek)
+        let mut only = c(task("tek", Difficulty::Easy));
+        only.learned = 0.6;
+        assert!(pick_task(&[only], Window::WindDown, NOW, Intensity::Insistent).is_some());
     }
 }

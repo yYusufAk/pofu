@@ -139,7 +139,7 @@ pub async fn dev_trigger_now(app: AppHandle, state: State<'_, AppState>) -> AppR
         let db = lock(&state.db);
         let p = require_profile(&db)?;
         let settings = profile::get_settings(&db)?;
-        let cands = candidates(&db, Some(&p))?;
+        let cands = candidates(&db, Some(&p), None)?;
         let window = match window_at(&p, now_local().time()) {
             Window::Quiet => Window::Neutral,
             w => w,

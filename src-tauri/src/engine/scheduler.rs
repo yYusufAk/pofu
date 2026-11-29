@@ -430,8 +430,10 @@ impl SchedulerCore {
         }
         if self.pending.is_none() {
             let id = pick_task(cands, ctx.window, ctx.now_unix, ctx.intensity)?;
-            let task = &cands.iter().find(|c| c.task.id == id)?.task;
-            let gap_secs = min_gap_min(ctx.intensity, hours_to_due(task, ctx.now_unix)) * 60;
+            let chosen = cands.iter().find(|c| c.task.id == id)?;
+            let base = min_gap_min(ctx.intensity, hours_to_due(&chosen.task, ctx.now_unix)) * 60;
+            // Genelde başladığı saatlerde biraz sık, hep ertelediği saatlerde daha seyrek.
+            let gap_secs = (base as f64 / chosen.learned.clamp(0.6, 1.25)).round() as i64;
             if self
                 .last_closed
                 .is_some_and(|l| ctx.now_unix - l < gap_secs)
@@ -489,6 +491,7 @@ mod tests {
             },
             shown_today: 0,
             day_end: None,
+            learned: 1.0,
         }
     }
 
@@ -1397,5 +1400,21 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn learned_hours_stretch_or_shorten_the_gap() {
+        let gap_ok = |learned: f64, minutes: i64| {
+            let mut core = SchedulerCore::default();
+            core.force(Item::Task("x".into()), T);
+            core.on_closed(T);
+            let mut k = cand("a");
+            k.learned = learned;
+            core.tick(&ctx(T + minutes * 60, Window::Dip), &[], &[k], &SHOW)
+                .is_some()
+        };
+        assert!(gap_ok(1.0, 25) && !gap_ok(1.0, 24));
+        assert!(gap_ok(1.5, 20) && !gap_ok(1.5, 19));
+        assert!(!gap_ok(0.6, 40) && gap_ok(0.6, 42));
     }
 }

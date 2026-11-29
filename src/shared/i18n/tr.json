@@ -456,7 +456,16 @@
       "sameTimes": "Kalkış ve yatış aynı olamaz.",
       "retake": "Kronotip testini yeniden yap",
       "retakeHint": "Zirve saatlerin bu teste göre belirlenir.",
-      "retakeButton": "Testi başlat"
+      "retakeButton": "Testi başlat",
+      "learn": "Saatlerimi öğren",
+      "learnHint": "Hatırlatmalara verdiğin cevaplardan hangi saatlerde işe başladığını öğrenir, zamanlamayı ona göre ayarlarım.",
+      "learned": "Öğrenilen zirve",
+      "learnedNone": "Henüz bir değişiklik yok; birkaç hafta kullandıkça belirir.",
+      "learnedLater_one": "Başlangıca göre {{count}} dakika sonra",
+      "learnedLater_other": "Başlangıca göre {{count}} dakika sonra",
+      "learnedEarlier_one": "Başlangıca göre {{count}} dakika önce",
+      "learnedEarlier_other": "Başlangıca göre {{count}} dakika önce",
+      "learnReset": "Sıfırla"
     },
     "reminding": {
       "title": "Hatırlatma",
@@ -484,7 +493,8 @@
       "title": "Sistem",
       "autostart": "Windows açılışında başlat",
       "autostartHint": "Pencere açmadan, sessizce tray'de başlar.",
-      "shortcut": "Hızlı ekleme kısayolu"
+      "shortcut": "Hızlı ekleme kısayolu",
+      "version": "Sürüm"
     },
     "backup": {
       "title": "Yedekler",
@@ -558,7 +568,10 @@
     "noReviews": "İlk tekrarlarından sonra burada hatırlama oranın görünecek.",
     "peakHour": "En yoğun: {{a}}",
     "dayActive": "aktif",
-    "dayEmpty": "boş"
+    "dayEmpty": "boş",
+    "focus": "{{time}} odaklandın",
+    "learnedLater": "Cevaplarından öğrendim: zirven {{from}}–{{to}} (başlangıca göre {{time}} sonra).",
+    "learnedEarlier": "Cevaplarından öğrendim: zirven {{from}}–{{to}} (başlangıca göre {{time}} önce)."
   },
   "weekdaysShort": [
     "Pzt",

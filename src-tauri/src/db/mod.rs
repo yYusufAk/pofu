@@ -2,6 +2,7 @@ pub mod backup;
 pub mod cards;
 pub mod decks;
 pub mod focus;
+pub mod learn;
 pub mod profile;
 pub mod progress;
 pub mod reminders;

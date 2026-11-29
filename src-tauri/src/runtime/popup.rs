@@ -240,7 +240,7 @@ fn welcome(db: &rusqlite::Connection) -> AppResult<PopupItem> {
         (None, 0)
     } else {
         let id = pick_task(
-            &candidates(db, Some(&prof))?,
+            &candidates(db, Some(&prof), None)?,
             window,
             now,
             settings.intensity,

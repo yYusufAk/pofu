@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { progressSummary } from "../../shared/api";
+import { formatMinutes, minToHHMM } from "../../shared/format";
 import Pofu from "../../shared/Pofu";
 import type { ProgressSummary } from "../../shared/types";
 import { useApp } from "../store";
@@ -77,6 +78,9 @@ export default function Progress() {
   const { t } = useTranslation();
   const mascot = useApp((s) => s.settings?.mascotEnabled ?? true);
   const [p, setP] = useState<ProgressSummary | null>(null);
+  const daymap = useApp((s) => s.daymap);
+  const shift = useApp((s) => s.profile?.learnedShiftMin ?? 0);
+  const peak = daymap?.spans.find((s) => s.window === "peak");
   const days = t("weekdaysShort", { returnObjects: true }) as string[];
 
   useEffect(() => {
@@ -84,7 +88,7 @@ export default function Progress() {
   }, []);
 
   if (!p) return null;
-  const any = p.weekTasksDone + p.weekReviews + p.weekRemindersDone > 0;
+  const any = p.weekTasksDone + p.weekReviews + p.weekRemindersDone + p.weekFocusMin > 0;
   const great = p.activeDaysWeek >= 5;
 
   return (
@@ -105,6 +109,7 @@ export default function Progress() {
             {any ? t("progress.headline", { tasks: p.weekTasksDone, cards: p.weekReviews }) : t("progress.fresh")}
           </p>
           {p.weekRemindersDone > 0 && <p className="mt-1 text-sm opacity-85">{t("progress.reminders", { count: p.weekRemindersDone })}</p>}
+          {p.weekFocusMin > 0 && <p className="mt-1 text-sm opacity-85">{t("progress.focus", { time: formatMinutes(p.weekFocusMin) })}</p>}
         </div>
       </section>
 
@@ -128,6 +133,15 @@ export default function Progress() {
         <h2 className="text-[17px] font-bold">{t("progress.hoursTitle")}</h2>
         <p className="mb-12 mt-1 text-sm text-muted">{t("progress.hoursHint")}</p>
         <HourStrip hours={p.hours} />
+        {shift !== 0 && peak && daymap && (
+          <p className="mt-2 text-sm text-muted">
+            {t(shift > 0 ? "progress.learnedLater" : "progress.learnedEarlier", {
+              from: minToHHMM(daymap.wakeMin + peak.start),
+              to: minToHHMM(daymap.wakeMin + peak.end),
+              time: formatMinutes(Math.abs(shift)),
+            })}
+          </p>
+        )}
       </section>
 
       <h2 className="mt-8 text-[17px] font-bold">{t("progress.memoryTitle")}</h2>

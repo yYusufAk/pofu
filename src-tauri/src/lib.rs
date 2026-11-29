@@ -10,6 +10,7 @@ pub mod runtime;
 use std::sync::Mutex;
 
 use tauri::{Manager, RunEvent, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::engine::scheduler::SchedulerCore;
@@ -17,6 +18,18 @@ use crate::runtime::{AppState, open_main, sandbox};
 
 const QUICK_ADD_SHORTCUT: &str = "ctrl+alt+space";
 const AUTOSTART_ARG: &str = "--autostart";
+
+/// Otomatik başlatma açıksa kayıttaki yolu bu exe'ye tazeler (uygulama taşınmış ya da kurulum dosyasıyla
+/// yeni yere kurulmuş olabilir). Kapalıysa dokunmaz.
+fn refresh_autostart(app: &tauri::AppHandle) {
+    if cfg!(debug_assertions) || sandbox::active() {
+        return;
+    }
+    let auto = app.autolaunch();
+    if auto.is_enabled().unwrap_or(false) {
+        let _ = auto.enable();
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -57,6 +70,7 @@ pub fn run() {
                 current_payload: Mutex::new(None),
                 review_deck: Mutex::new(None),
             });
+            refresh_autostart(app.handle());
             runtime::build_tray(app)?;
             if !sandbox::active() {
                 let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
@@ -95,6 +109,7 @@ pub fn run() {
             commands::profile::settings_get,
             commands::profile::settings_save,
             commands::profile::settings_set_typed,
+            commands::profile::learn_reset,
             commands::profile::autostart_enable,
             commands::profile::autostart_is_enabled,
             commands::profile::autostart_disable,

@@ -21,6 +21,7 @@ pub struct ProgressSummary {
     pub week_tasks_done: u32,
     pub week_reminders_done: u32,
     pub week_reviews: u32,
+    pub week_focus_min: u32,
     pub active_days_week: u8,
     /// Bu hafta hangi günler aktifti: bit0 = Pazartesi … bit6 = Pazar.
     pub active_days_mask: u8,
@@ -126,6 +127,7 @@ pub fn summarize(
         week_tasks_done,
         week_reminders_done,
         week_reviews,
+        week_focus_min: super::focus::minutes_since(conn, week_start, now)?,
         active_days_week: u8::try_from(days.len()).unwrap_or(7),
         active_days_mask: days
             .iter()
@@ -160,6 +162,7 @@ mod tests {
             sleep_min: 60,
             rmeq_score: 14,
             chronotype: Chronotype::Neither,
+            learned_shift_min: 0,
         }
     }
     fn done_task(c: &rusqlite::Connection, at: i64) {

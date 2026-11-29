@@ -8,13 +8,15 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::popup::{show_item, toast_reminder};
 use super::{
-    AppState, bedtime_unix, clear_popup_state, day_key, day_start_unix, focus as focus_rt, lock,
-    now_local, now_unix,
+    AppState, EV_SETTINGS_CHANGED, bedtime_unix, clear_popup_state, day_key, day_start_unix,
+    focus as focus_rt, lock, now_local, now_unix,
 };
 use crate::clock::{LocalClock, SystemClock};
-use crate::db::{backup, cards, focus, profile, reminders, rituals, tasks};
+use crate::db::{backup, cards, focus, learn, profile, reminders, rituals, tasks};
 use crate::domain::{DayProfile, Settings};
 use crate::engine::daymap::{Window, minutes_since_wake, window_at, window_start};
+use crate::engine::delivery::{AWAY_SECS, SystemMode};
+use crate::engine::learn::Learned;
 use crate::engine::recurrence::{Rule, goal_due_today};
 use crate::engine::scheduler::{FocusTick, ReminderDue, ReviewDue, Ritual, ShowRequest, TickCtx};
 use crate::engine::score::Candidate;
@@ -32,7 +34,13 @@ const MORNING_MIN: u16 = 240;
 /// İkinci dalga haritada yoksa hedef saati: kalkıştan 9 saat sonra.
 const GOAL_FALLBACK_OFFSET_MIN: u16 = 540;
 
-pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Candidate>> {
+/// `learned`: öğrenilmiş saat tablosu (varsa şu anki saatin çarpanı uygulanır).
+pub fn candidates(
+    db: &Connection,
+    p: Option<&DayProfile>,
+    learned: Option<&Learned>,
+) -> AppResult<Vec<Candidate>> {
+    let minute = p.map(|p| minutes_since_wake(p, now_local().time()));
     let since = day_start_unix(p);
     let today = day_key(p);
     let day_end = p.map(bedtime_unix);
@@ -42,6 +50,10 @@ pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Cand
             Ok(Candidate {
                 shown_today: profile::nudges_shown_since(db, &task.id, since)?,
                 day_end: day_end.filter(|_| task.picked_day.as_deref() == Some(today.as_str())),
+                learned: match (learned, minute) {
+                    (Some(l), Some(m)) => l.multiplier(m, task.difficulty),
+                    _ => 1.0,
+                },
                 task,
             })
         })
@@ -140,7 +152,45 @@ fn ritual_due(
     }
 }
 
-fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
+/// Öğrenilmiş tablo bu kadar saniyede bir yeniden hesaplanır.
+const LEARN_REFRESH_SECS: i64 = 600;
+
+/// Döngünün turlar arasında taşıdığı durum.
+#[derive(Default)]
+struct LoopState {
+    /// Günlük işler (yedek, öğrenme) bugün yapıldı mı.
+    daily_for: Option<chrono::NaiveDate>,
+    learned: Option<(i64, Learned)>,
+}
+
+/// Güncel öğrenilmiş tablo; ayar kapalıysa None.
+fn refresh_learned<'a>(
+    cache: &'a mut Option<(i64, Learned)>,
+    db: &Connection,
+    prof: &DayProfile,
+    enabled: bool,
+    now: i64,
+) -> Option<&'a Learned> {
+    if !enabled {
+        *cache = None;
+        return None;
+    }
+    if cache
+        .as_ref()
+        .is_none_or(|(at, _)| now - at >= LEARN_REFRESH_SECS)
+    {
+        *cache = learn::learned(db, &SystemClock, prof, now)
+            .ok()
+            .map(|l| (now, l));
+    }
+    cache.as_ref().map(|(_, l)| l)
+}
+
+fn scheduler_step(
+    app: &AppHandle,
+    signals: &mut WindowsSignals,
+    loop_state: &mut LoopState,
+) -> Duration {
     let state = app.state::<AppState>();
     let now = now_unix();
     let now_l = now_local();
@@ -150,7 +200,14 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
             return Duration::from_secs(IDLE_POLL_SECS.unsigned_abs());
         };
         let settings = profile::get_settings(&db).unwrap_or_default();
-        let cands = candidates(&db, Some(&prof)).unwrap_or_default();
+        let learned = refresh_learned(
+            &mut loop_state.learned,
+            &db,
+            &prof,
+            settings.learn_hours,
+            now,
+        );
+        let cands = candidates(&db, Some(&prof), learned).unwrap_or_default();
         let dues = reminder_dues(&db, &prof, now, now_l).unwrap_or_default();
         let review = cards::counts(
             &db,
@@ -213,25 +270,40 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         None => {}
     }
     let asking = ctx.focus.as_ref().is_some_and(|f| f.over);
-    if pending || !dues.is_empty() || asking || ctx.ritual.is_some() {
+    // Kimse yokken hızlı yoklamaya gerek yok; dönüş en geç 30 sn içinde fark edilir.
+    let here = snap.mode != SystemMode::Locked && snap.idle_secs < AWAY_SECS;
+    if here && (pending || !dues.is_empty() || asking || ctx.ritual.is_some()) {
         PENDING_POLL
     } else {
         idle
     }
 }
 
-/// Günde bir kez otomatik yedek. Hata olursa (disk dolu vb.) sessizce geçilir, ertesi gün yeniden denenir.
-fn auto_backup(app: &AppHandle, done_for: &mut Option<chrono::NaiveDate>) {
+/// Günde bir kez: otomatik yedek ve öğrenilmiş zirvenin yenilenmesi. Hata olursa (disk dolu vb.) sessizce
+/// geçilir, ertesi gün yeniden denenir.
+fn daily(app: &AppHandle, st: &mut LoopState) {
     let now = now_local();
-    if *done_for == Some(now.date()) {
+    if st.daily_for == Some(now.date()) {
         return;
     }
-    *done_for = Some(now.date());
+    st.daily_for = Some(now.date());
     let state = app.state::<AppState>();
     let dir = state.data_dir.join(backup::DIR);
-    let made = backup::create_auto_if_needed(&lock(&state.db), &dir, now);
+    let (made, shifted) = {
+        let db = lock(&state.db);
+        let made = backup::create_auto_if_needed(&db, &dir, now);
+        let enabled = profile::get_settings(&db).unwrap_or_default().learn_hours;
+        let shifted = match profile::get_profile(&db) {
+            Ok(Some(p)) => learn::refresh_shift(&db, &SystemClock, &p, enabled, now_unix()),
+            _ => Ok(false),
+        };
+        (made, shifted)
+    };
     if matches!(made, Ok(Some(_))) {
         let _ = app.emit(crate::commands::backup::EV_BACKUPS_CHANGED, ());
+    }
+    if matches!(shifted, Ok(true)) {
+        let _ = app.emit(EV_SETTINGS_CHANGED, ());
     }
 }
 
@@ -239,10 +311,10 @@ pub fn spawn_scheduler(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_TICK_DELAY).await;
         let mut signals = WindowsSignals::new();
-        let mut backup_day = None;
+        let mut loop_state = LoopState::default();
         loop {
-            auto_backup(&app, &mut backup_day);
-            let delay = scheduler_step(&app, &mut signals);
+            daily(&app, &mut loop_state);
+            let delay = scheduler_step(&app, &mut signals, &mut loop_state);
             tokio::time::sleep(delay).await;
         }
     });

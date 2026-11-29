@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatPast, formatRemaining, formatSize, greetingKey } from "./format";
+import { formatMinutes, formatPast, formatRemaining, formatSize, greetingKey } from "./format";
 
 const NOW = 1_764_000_000;
 
@@ -34,4 +34,8 @@ test("file sizes", () => {
   expect(formatSize(300)).toBe("1 KB");
   expect(formatSize(84_000)).toBe("82 KB");
   expect(formatSize(1_572_864)).toBe("1,5 MB");
+});
+
+test("minutes as hours", () => {
+  expect([45, 60, 135].map(formatMinutes)).toEqual(["45 dk", "1 sa", "2 sa 15 dk"]);
 });

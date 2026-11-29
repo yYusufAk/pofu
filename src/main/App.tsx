@@ -23,7 +23,7 @@ export default function App() {
   useEffect(() => {
     void refresh();
     const un = onTasksChanged(() => void refresh());
-    const others = [onFocusChanged(() => void refresh()), onSettingsChanged(() => void refresh()), onDataRestored(() => void refresh(true))];
+    const others = [onFocusChanged(() => void refresh()), onSettingsChanged(() => void refresh(true)), onDataRestored(() => void refresh(true))];
     const tick = setInterval(() => void refresh(), 60_000);
     return () => {
       void un.then((f) => f());

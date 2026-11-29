@@ -28,7 +28,7 @@ function ensureDeck(raw?: string | null): string {
 }
 // Tarayıcı önizlemesinde ?demo ile onboarding atlanır (sadece sahte arka uç).
 let profile: DayProfile | null =
-  typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither" } : null;
+  typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither", learnedShiftMin: 60 } : null;
 let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, mascotEnabled: true, theme: "system", focusOnStart: true, focusMin: 25, breakMin: 5, morningPlan: true, eveningClose: true, welcomeSummary: true, typedAnswers: false, learnHours: true };
 
 function emit(event: string, payload: unknown = null) {
@@ -178,7 +178,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   profile_save: (a) => {
     const i = a.input as { wakeMin: number; sleepMin: number; rmeqAnswers: number[] };
     const score = i.rmeqAnswers.reduce((x, y) => x + y, 0);
-    profile = { wakeMin: i.wakeMin, sleepMin: i.sleepMin, rmeqScore: score, chronotype: "neither" };
+    profile = { wakeMin: i.wakeMin, sleepMin: i.sleepMin, rmeqScore: score, chronotype: "neither", learnedShiftMin: 0 };
     return profile;
   },
   daymap_today: () => {
@@ -188,6 +188,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   settings_get: () => settings,
   settings_save: (a) => {
     settings = a.settings as Settings;
+  },
+  learn_reset: () => {
+    if (profile) profile = { ...profile, learnedShiftMin: 0 };
+    emit("settings:changed");
   },
   settings_set_typed: (a) => {
     settings = { ...settings, typedAnswers: a.on as boolean };
@@ -391,6 +395,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     weekTasksDone: tasks.filter((t) => t.status === "done").length + 12,
     weekRemindersDone: 9,
     weekReviews: 86,
+    weekFocusMin: 135,
     activeDaysWeek: 5,
     activeDaysMask: 0b0011011,
     hours: [0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 9, 7, 3, 2, 2, 4, 5, 6, 4, 3, 2, 1, 0, 0],

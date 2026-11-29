@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::DayProfile;
 use crate::engine::chronotype::peak_shift_min;
+use crate::engine::learn::MAX_SHIFT_MIN;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +29,15 @@ pub struct WindowSpan {
 }
 
 const WIND_DOWN: i32 = 120;
+/// Zirve penceresi, kalkıştan itibaren dakika (kronotip ve öğrenme kaydırır).
+const PEAK_START: i32 = 150;
+const PEAK_END: i32 = 330;
+
+/// Kronotipe göre zirve aralığı (öğrenilmiş kayma olmadan), kalkıştan itibaren dakika.
+pub fn peak_range(c: &crate::domain::Chronotype) -> (i32, i32) {
+    let s = peak_shift_min(c);
+    (PEAK_START + s, PEAK_END + s)
+}
 
 /// Kalkış/yatış saatleri geçerli mi: ikisi de gün içinde ve birbirinden farklı.
 pub fn validate_times(wake_min: u16, sleep_min: u16) -> crate::error::AppResult<()> {
@@ -45,11 +55,12 @@ pub fn awake_len(p: &DayProfile) -> u16 {
 
 pub fn spans(p: &DayProfile) -> Vec<WindowSpan> {
     let len = awake_len(p) as i32;
-    let s = peak_shift_min(&p.chronotype);
+    let s = peak_shift_min(&p.chronotype)
+        + i32::from(p.learned_shift_min).clamp(-MAX_SHIFT_MIN, MAX_SHIFT_MIN);
     let limit = (len - WIND_DOWN).max(0);
     let raw = [
         (Window::WarmUp, 0, 90),
-        (Window::Peak, 150 + s, 330 + s),
+        (Window::Peak, PEAK_START + s, PEAK_END + s),
         (Window::Dip, 420 + s, 540 + s),
         (Window::SecondWind, 540 + s, 720 + s),
     ];
@@ -128,6 +139,7 @@ pub(crate) mod tests {
             sleep_min: hm(sleep),
             rmeq_score: 14,
             chronotype: c,
+            learned_shift_min: 0,
         }
     }
 
@@ -225,5 +237,23 @@ pub(crate) mod tests {
         assert_eq!(window_start(&pr, Window::Peak), Some(150));
         assert_eq!(window_start(&pr, Window::SecondWind), Some(540));
         assert_eq!(window_start(&pr, Window::Quiet), None);
+    }
+
+    #[test]
+    fn learned_shift_moves_the_peak_at_most_two_hours() {
+        let mut a = p("08:00", "00:00", Chronotype::Neither);
+        let base = window_start(&a, Window::Peak).unwrap();
+        a.learned_shift_min = 60;
+        assert_eq!(window_start(&a, Window::Peak).unwrap(), base + 60);
+        a.learned_shift_min = 600;
+        assert_eq!(window_start(&a, Window::Peak).unwrap(), base + 120);
+        // Pencereler hâlâ kesintisiz ve günün tamamını kaplar
+        for shift in [-120, -60, 0, 60, 120] {
+            a.learned_shift_min = shift;
+            let v = spans(&a);
+            assert_eq!(v[0].start, 0);
+            assert_eq!(v.last().unwrap().end, awake_len(&a));
+            assert!(v.windows(2).all(|w| w[0].end == w[1].start));
+        }
     }
 }

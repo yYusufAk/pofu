@@ -95,7 +95,12 @@ pub fn finish(app: &AppHandle, outcome: &str) -> AppResult<Option<FocusSession>>
 /// Her zamanlayıcı turunda: oturum varsa hap açık (tam ekranda gizli), yoksa kapalı olsun.
 pub fn sync_pill(app: &AppHandle, active: bool, s: &Signals) {
     if !active {
-        close_pill(app);
+        // Bu tur okunduktan sonra odak başlamış olabilir: kapatmadan önce bir daha bak.
+        let state = app.state::<AppState>();
+        let started = focus::active(&lock(&state.db)).is_ok_and(|s| s.is_some());
+        if !started {
+            close_pill(app);
+        }
     } else if matches!(s.mode, SystemMode::Fullscreen | SystemMode::Presentation) {
         set_pill_visible(app, false);
     } else {
