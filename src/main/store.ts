@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { daymapToday, focusCurrent, profileGet, remindersList, settingsGet, tasksList } from "../shared/api";
-import type { DayMap, DayProfile, FocusSession, Reminder, Settings, Task } from "../shared/types";
+import { availabilityGet, daymapToday, focusCurrent, profileGet, remindersList, settingsGet, tasksList } from "../shared/api";
+import type { AvailabilityInfo, DayMap, DayProfile, FocusSession, Reminder, Settings, Task } from "../shared/types";
 
 export type Screen = "today" | "reminders" | "memory" | "progress" | "settings";
 
@@ -12,6 +12,7 @@ interface AppStore {
   reminders: Reminder[];
   settings: Settings | null;
   focus: FocusSession | null;
+  availability: AvailabilityInfo | null;
   redoOnboarding: boolean;
   screen: Screen;
   setRedoOnboarding: (v: boolean) => void;
@@ -35,6 +36,7 @@ export const useApp = create<AppStore>((set, get) => ({
   reminders: [],
   settings: null,
   focus: null,
+  availability: null,
   redoOnboarding: false,
   screen: "today",
   setRedoOnboarding: (redoOnboarding) => set({ redoOnboarding }),
@@ -46,9 +48,9 @@ export const useApp = create<AppStore>((set, get) => ({
   setScreen: (screen) => set({ screen }),
   refresh: async (force = false) => {
     const profile = (force ? null : get().profile) ?? (await profileGet());
-    const [tasks, daymap, settings, focus] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null), settingsGet(), focusCurrent()]);
+    const [tasks, daymap, settings, focus, availability] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null), settingsGet(), focusCurrent(), availabilityGet()]);
     // Ayarlar ekranı o sırada kaydediyorsa (iyimser güncelleme) eski kopyayla ezme.
-    set((s) => ({ loaded: true, profile, tasks, daymap, focus, settings: s.settingsSaving > 0 ? s.settings : settings }));
+    set((s) => ({ loaded: true, profile, tasks, daymap, focus, availability, settings: s.settingsSaving > 0 ? s.settings : settings }));
   },
   setProfile: (profile) => set({ profile }),
 }));

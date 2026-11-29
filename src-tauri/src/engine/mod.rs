@@ -1,3 +1,4 @@
+pub mod busy;
 pub mod cardio;
 pub mod chronotype;
 pub mod daymap;

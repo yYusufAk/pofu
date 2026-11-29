@@ -417,7 +417,14 @@
       "pace_one": "bugün {{count}} yeni kart daha",
       "pace_other": "bugün {{count}} yeni kart daha",
       "next": "{{deck}} sınavı: {{date}}, hazırlık yaklaşık %{{pct}}"
-    }
+    },
+    "sort": {
+      "label": "Sıralama",
+      "recall": "Unutma riski",
+      "newest": "Son eklenen"
+    },
+    "recall": "hatırlama %{{pct}}",
+    "recallHint": "Unutma eğrisine göre bu kartı şu an hatırlama ihtimalin"
   },
   "review": {
     "kicker": "Tekrar zamanı",
@@ -547,6 +554,18 @@
       "eveningHint": "Yatmadan önce günü özetler, yarının ilk adımını sorarım.",
       "welcome": "Hoş geldin özeti",
       "welcomeHint": "Sen yokken birikenleri tek kartta toplarım."
+    },
+    "busy": {
+      "title": "Müsait olmadığın saatler",
+      "hint": "Tabloda sürükleyerek işaretle (dolu yerden başlarsan siler) ya da aşağıdan gün ve saat seç. Bu saatlerde hiçbir hatırlatma gelmez; birikenleri bitince tek kartta toplarım.",
+      "gridLabel": "Haftalık dolu saatler tablosu",
+      "marking": "İşaretleniyor",
+      "erasing": "Siliniyor",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "add": "Ekle",
+      "remove": "Sil",
+      "allDay": "bütün gün"
     }
   },
   "progress": {
@@ -665,5 +684,18 @@
     "cards_other": "{{count}} kart seni bekliyor",
     "study": "Çalış",
     "close": "Kapat"
+  },
+  "availability": {
+    "button": "Müsait değilim",
+    "howLong": "Ne kadar müsait değilsin?",
+    "muted": "Müsait değilsin",
+    "busyNow": "Dolu saatindesin",
+    "ends": "{{when}} sonrasında hatırlatırım",
+    "available": "Müsaitim",
+    "minutes": "{{n}} dk",
+    "hours": "{{n}} saat",
+    "today": "Bugün boyunca",
+    "until": "Saate kadar",
+    "ok": "Tamam"
   }
 }

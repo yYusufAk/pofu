@@ -1,32 +1,34 @@
 //! Sistem tepsisi menüsü.
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
 
+use super::availability::{self, MuteFor};
+use super::focus;
 use super::windows::open_main;
-use super::{AppState, bedtime_unix, focus, lock, now_unix};
-use crate::db::profile;
-
-fn set_quiet_until(app: &AppHandle, until: i64) {
-    let state = app.state::<AppState>();
-    let db = lock(&state.db);
-    if let Ok(mut s) = profile::get_settings(&db) {
-        s.quiet_until = Some(until);
-        let _ = profile::save_settings(&db, &s);
-    }
-}
 
 pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let h = app.handle();
+    let busy = Submenu::with_items(
+        h,
+        "Müsait değilim",
+        true,
+        &[
+            &MenuItem::with_id(h, "busy_30", "30 dakika", true, None::<&str>)?,
+            &MenuItem::with_id(h, "busy_60", "1 saat", true, None::<&str>)?,
+            &MenuItem::with_id(h, "busy_120", "2 saat", true, None::<&str>)?,
+            &MenuItem::with_id(h, "busy_240", "4 saat", true, None::<&str>)?,
+            &MenuItem::with_id(h, "busy_today", "Bugün boyunca", true, None::<&str>)?,
+        ],
+    )?;
     let menu = Menu::with_items(
         h,
         &[
             &MenuItem::with_id(h, "quick_add", "Hızlı ekle", true, None::<&str>)?,
             &MenuItem::with_id(h, "today", "Bugün", true, None::<&str>)?,
             &MenuItem::with_id(h, "focus", "Odak başlat", true, None::<&str>)?,
-            &MenuItem::with_id(h, "quiet_hour", "1 saat sessiz", true, None::<&str>)?,
-            &MenuItem::with_id(h, "stop_today", "Bugünlük dur", true, None::<&str>)?,
+            &busy,
+            &MenuItem::with_id(h, "available", "Müsaitim", true, None::<&str>)?,
             &PredefinedMenuItem::separator(h)?,
             &MenuItem::with_id(h, "quit", "Çıkış", true, None::<&str>)?,
         ],
@@ -46,17 +48,16 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         "quick_add" => open_main(app, true),
         "today" => open_main(app, false),
         "focus" => focus::start_later(app, None, None),
-        "quiet_hour" => set_quiet_until(app, now_unix() + 3600),
-        "stop_today" => {
-            let bed = {
-                let state = app.state::<AppState>();
-                let db = lock(&state.db);
-                profile::get_profile(&db)
-                    .ok()
-                    .flatten()
-                    .map(|p| bedtime_unix(&p))
-            };
-            set_quiet_until(app, bed.unwrap_or_else(|| now_unix() + 6 * 3600));
+        "busy_today" => {
+            let _ = availability::mute(app, MuteFor::Today);
+        }
+        "available" => {
+            let _ = availability::unmute(app);
+        }
+        id if id.starts_with("busy_") => {
+            if let Ok(m) = id.trim_start_matches("busy_").parse() {
+                let _ = availability::mute(app, MuteFor::Minutes(m));
+            }
         }
         "quit" => app.exit(0),
         _ => {}

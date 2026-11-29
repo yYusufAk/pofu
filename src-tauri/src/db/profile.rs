@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use super::learn::LearnState;
 use crate::domain::{DayProfile, Settings};
+use crate::engine::busy::normalize;
 use crate::engine::chronotype::classify;
 use crate::error::{AppError, AppResult};
 
@@ -51,16 +52,16 @@ pub fn get_settings(conn: &Connection) -> AppResult<Settings> {
     }
 }
 
-/// Arayüzden gelen ayarları kaydeder ama sessiz süreyi (`quiet_until`) DB'dekiyle korur:
-/// sessizliği sadece tepsi yönetir, arayüzdeki kopya eskimiş olabilir.
+/// Arayüzden gelen ayarları kaydeder; dolu saatleri doğrular ve birleştirir. Anlık müsaitlik (`quiet_until`,
+/// `busy_off_until`) DB'deki hâliyle korunur: arayüzdeki kopya eskimiş olabilir.
 pub fn save_settings_from_ui(conn: &Connection, s: &Settings) -> AppResult<()> {
-    let quiet_until = get_settings(conn)
-        .map(|cur| cur.quiet_until)
-        .unwrap_or(s.quiet_until);
+    let cur = get_settings(conn).unwrap_or_else(|_| s.clone());
     save_settings(
         conn,
         &Settings {
-            quiet_until,
+            quiet_until: cur.quiet_until,
+            busy_off_until: cur.busy_off_until,
+            busy: normalize(&s.busy)?,
             ..s.clone()
         },
     )
@@ -97,7 +98,7 @@ pub fn log_nudge_action(
 
 pub fn nudges_shown_since(conn: &Connection, task_id: &str, since: i64) -> AppResult<u32> {
     Ok(conn.query_row(
-        "SELECT COUNT(*) FROM nudges WHERE ref_id=?1 AND shown_at >= ?2 AND deleted_at IS NULL",
+        "SELECT COUNT(*) FROM nudges WHERE ref_id=?1 AND shown_at >= ?2 AND deleted_at IS NULL AND (action IS NULL OR action != 'busy')",
         params![task_id, since],
         |r| r.get(0),
     )?)
@@ -190,5 +191,37 @@ mod tests {
             json.contains("\"mascotEnabled\":true") && json.contains("\"theme\":\"system\""),
             "{json}"
         );
+    }
+
+    #[test]
+    fn busy_hours_are_merged_and_momentary_state_survives_a_ui_save() {
+        use crate::engine::busy::BusyRange;
+        let c = db::open_in_memory().unwrap();
+        let mut s = Settings {
+            quiet_until: Some(NOW),
+            busy_off_until: Some(NOW + 5),
+            ..Settings::default()
+        };
+        save_settings(&c, &s).unwrap();
+        let r = |from, to| BusyRange { day: 2, from, to };
+        s.quiet_until = None;
+        s.busy_off_until = None;
+        s.busy = vec![r(600, 700), r(540, 620)];
+        save_settings_from_ui(&c, &s).unwrap();
+        let got = get_settings(&c).unwrap();
+        assert_eq!(got.busy, [r(540, 700)]);
+        assert_eq!(
+            (got.quiet_until, got.busy_off_until),
+            (Some(NOW), Some(NOW + 5))
+        );
+        // Geçersiz aralık kaydı bozmaz
+        s.busy = vec![r(700, 600)];
+        assert!(save_settings_from_ui(&c, &s).is_err());
+        assert_eq!(get_settings(&c).unwrap().busy, [r(540, 700)]);
+        // "Müsait değilim" denen gösterim günlük sınırdan düşmez
+        let n = log_nudge_shown(&c, "task", "t", NOW).unwrap();
+        assert_eq!(nudges_shown_since(&c, "t", NOW).unwrap(), 1);
+        log_nudge_action(&c, &n, "busy", NOW).unwrap();
+        assert_eq!(nudges_shown_since(&c, "t", NOW).unwrap(), 0);
     }
 }

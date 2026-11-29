@@ -1,4 +1,5 @@
 import type {
+  AvailabilityInfo,
   BackupInfo,
   Card,
   Deck,
@@ -128,6 +129,12 @@ export const progressSummary = () => call<ProgressSummary>("progress_summary");
 export const onCardsChanged = (cb: () => void) => on<null>("cards:changed", () => cb());
 
 export const onRemindersChanged = (cb: () => void) => on<null>("reminders:changed", () => cb());
+
+export const availabilityGet = () => call<AvailabilityInfo>("availability_get");
+/** Dakika, ya da saate kadar (gün içi dakika); ikisi de yoksa bugün boyunca. */
+export const muteSet = (minutes?: number, until?: number) => call<number>("mute_set", { minutes: minutes ?? null, until: until ?? null });
+export const muteClear = () => call<void>("mute_clear");
+export const popupBusy = (minutes?: number) => call<void>("popup_busy", { minutes: minutes ?? null });
 
 /** Windows'un yerleşik İngilizce sesiyle okur; boş metin okumayı keser. İngilizce ses yoksa hata verir. */
 export const speakEnglish = (text: string) => call<void>("speak_english", { text });

@@ -5,6 +5,7 @@ import { devTriggerNow } from "../../shared/api";
 import { awakeDayEnd, awakeDayKey } from "../../shared/due";
 import { greetingKey } from "../../shared/format";
 import type { Task } from "../../shared/types";
+import Availability from "../components/Availability";
 import DayStrip from "../components/DayStrip";
 import Icon from "../components/Icon";
 import QuickAdd from "../components/QuickAdd";
@@ -66,6 +67,7 @@ export default function Today() {
       </header>
 
       {daymap && <DayStrip map={daymap} />}
+      <Availability />
       <QuickAdd wakeMin={wakeMin} sleepMin={sleepMin} />
 
       {allOpen.length === 0 && done.length === 0 && (

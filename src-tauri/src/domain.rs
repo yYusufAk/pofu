@@ -137,6 +137,12 @@ pub struct Settings {
     /// Pop-up'lara verilen cevaplardan verimli saatleri öğren.
     #[serde(default = "default_true")]
     pub learn_hours: bool,
+    /// Haftalık dolu saatler: bu aralıklarda hiçbir hatırlatma gelmez.
+    #[serde(default)]
+    pub busy: Vec<crate::engine::busy::BusyRange>,
+    /// "Şimdi müsaitim" denmişse dolu saatler bu ana kadar yok sayılır.
+    #[serde(default)]
+    pub busy_off_until: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -181,6 +187,8 @@ impl Default for Settings {
             welcome_summary: true,
             typed_answers: false,
             learn_hours: true,
+            busy: Vec::new(),
+            busy_off_until: None,
         }
     }
 }

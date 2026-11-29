@@ -160,6 +160,10 @@ pub fn run() {
             commands::backup::backup_open_folder,
             commands::progress::progress_summary,
             commands::speech::speak_english,
+            commands::availability::availability_get,
+            commands::availability::mute_set,
+            commands::availability::mute_clear,
+            commands::availability::popup_busy,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hadi");

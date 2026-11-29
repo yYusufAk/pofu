@@ -6,6 +6,7 @@ import { minToHHMM } from "../../shared/format";
 import { chime } from "../../shared/sound";
 import type { Intensity, Settings, Theme } from "../../shared/types";
 import BackupSection from "../components/BackupSection";
+import BusyWeek from "../components/BusyWeek";
 import { useApp } from "../store";
 
 const toMin = (v: string) => {
@@ -190,6 +191,10 @@ export default function SettingsScreen() {
             </button>
           </Row>
         )}
+      </Section>
+
+      <Section title={t("settings.busy.title")}>
+        <BusyWeek ranges={settings.busy} onChange={(busy) => void update({ busy })} />
       </Section>
 
       <Section title={t("settings.reminding.title")}>
