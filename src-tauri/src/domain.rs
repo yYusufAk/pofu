@@ -254,13 +254,29 @@ pub struct NewCard {
     pub deck: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Deck {
     pub name: String,
     pub total: u32,
     pub due: u32,
     pub fresh: u32,
+    /// Sınav günü (YYYY-AA-GG), geçmiş olabilir.
+    pub exam_day: Option<String>,
+    /// Sınav yaklaşıyorsa hazırlık durumu (geçmişse None).
+    pub exam: Option<ExamInfo>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExamInfo {
+    /// Sınava kalan gün (0 = bugün).
+    pub days_left: i64,
+    /// Şu an sınav olsa hatırlanacak kartların tahmini oranı (0–1; hiç çalışılmamış kart 0 sayılır).
+    pub readiness: f64,
+    /// Bugün tanıtılması gereken yeni kart (toplam) ve kalanı.
+    pub new_goal: u32,
+    pub new_left: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]

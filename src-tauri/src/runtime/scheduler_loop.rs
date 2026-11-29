@@ -162,6 +162,8 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         .map(|k| ReviewDue {
             cards_ready: k.due + k.new_available,
             relearn_ready: cards::relearn_count(&db, now).unwrap_or(0),
+            exam_ready: cards::exam_ready(&db, &SystemClock, now, day_start_unix(Some(&prof)))
+                .unwrap_or(0),
         })
         .ok();
         let window = window_at(&prof, now_l.time());

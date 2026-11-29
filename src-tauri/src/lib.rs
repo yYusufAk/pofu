@@ -136,6 +136,7 @@ pub fn run() {
             commands::cards::deck_rename,
             commands::cards::deck_delete,
             commands::cards::card_set_deck,
+            commands::cards::deck_set_exam,
             commands::backup::backups_list,
             commands::backup::backup_now,
             commands::backup::backup_restore,

@@ -132,12 +132,6 @@ pub fn next_state(state: CardState, r: Rating) -> CardState {
     }
 }
 
-/// Düğme altı ipuçları: Again/Hard/Good/Easy için sonraki tekrar süreleri.
-pub fn preview(mem: Option<Memory>, elapsed_days: f64) -> [Duration; 4] {
-    [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
-        .map(|r| due_after(&schedule(mem, elapsed_days, r), r))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,8 +263,12 @@ mod tests {
     }
 
     #[test]
-    fn preview_is_ordered() {
-        let p = preview(
+    fn intervals_are_ordered_by_rating() {
+        let at = |mem, elapsed| {
+            [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
+                .map(|r| due_after(&schedule(mem, elapsed, r), r))
+        };
+        let p = at(
             Some(Memory {
                 stability: 10.0,
                 difficulty: 5.0,
@@ -279,7 +277,7 @@ mod tests {
         );
         assert!(p[0] < p[1] && p[1] <= p[2] && p[2] <= p[3], "{p:?}");
         // Yeni kartta da sıra korunur: Unuttum < Zor < Orta < Kolay
-        let n = preview(None, 0.0);
+        let n = at(None, 0.0);
         assert!(n[0] < n[1] && n[1] < n[2] && n[2] < n[3], "{n:?}");
     }
 }

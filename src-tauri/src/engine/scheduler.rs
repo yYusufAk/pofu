@@ -61,12 +61,16 @@ pub struct ReviewDue {
     pub cards_ready: u32,
     /// Bunların içinde az önce unutulup kısa arası dolmuş olanlar.
     pub relearn_ready: u32,
+    /// Sınavı yakın (≤7 gün) kategorilerde hazır olanlar.
+    pub exam_ready: u32,
 }
 
 /// İki tekrar oturumu arasında en az bu kadar süre olur.
 pub const REVIEW_GAP_SECS: i64 = 75 * 60;
 /// Unutulan kartların kısa tekrarı, son oturumdan en az bu kadar sonra gelir.
 pub const RELEARN_GAP_SECS: i64 = 10 * 60;
+/// Sınavı yakın kategorilerde bu kadar kart hazırsa oturumlar sıklaşır.
+const EXAM_BACKLOG: u32 = 5;
 /// Sabah/akşam sorusu, başka bir pop-up kapandıktan en az bu kadar sonra gelir.
 const RITUAL_GAP_SECS: i64 = 5 * 60;
 /// Odak sorusu cevapsız kapatılırsa bu kadar sonra yeniden sorulur.
@@ -345,14 +349,23 @@ impl SchedulerCore {
         let Some(r) = review.filter(|r| r.cards_ready > 0) else {
             return false;
         };
-        let window_ok = matches!(
-            ctx.window,
-            Window::Dip | Window::SecondWind | Window::WindDown
-        ) || (ctx.intensity == Intensity::Insistent
-            && r.cards_ready >= REVIEW_BACKLOG);
+        // Sınav yaklaşmış ve kart birikmişse: pencereye bakmadan, daha sık (Sakin modda değişmez).
+        let exam_gap = match ctx.intensity {
+            _ if r.exam_ready < EXAM_BACKLOG => None,
+            Intensity::Insistent => Some(40 * 60),
+            Intensity::Balanced => Some(60 * 60),
+            Intensity::Calm => None,
+        };
+        let window_ok = exam_gap.is_some()
+            || matches!(
+                ctx.window,
+                Window::Dip | Window::SecondWind | Window::WindDown
+            )
+            || (ctx.intensity == Intensity::Insistent && r.cards_ready >= REVIEW_BACKLOG);
+        let gap = exam_gap.unwrap_or(REVIEW_GAP_SECS);
         let gap_ok = self
             .last_review_closed
-            .is_none_or(|l| ctx.now_unix - l >= REVIEW_GAP_SECS);
+            .is_none_or(|l| ctx.now_unix - l >= gap);
         window_ok && gap_ok
     }
 
@@ -1047,6 +1060,7 @@ mod tests {
         ReviewDue {
             cards_ready: n,
             relearn_ready: n,
+            exam_ready: 0,
         }
     }
 
@@ -1164,6 +1178,7 @@ mod tests {
         let r = ReviewDue {
             cards_ready: 20,
             relearn_ready: 3,
+            exam_ready: 20,
         };
         let mut c = focusing(T, false);
         c.ritual = Some(Ritual::Morning);
@@ -1342,6 +1357,45 @@ mod tests {
         assert_eq!(
             core.tick(&welcoming(T + 60), &dues, &[], &BACK),
             Some(ShowRequest::Show(Item::Reminder("a".into())))
+        );
+    }
+
+    #[test]
+    fn a_near_exam_makes_reviews_more_frequent() {
+        let r = ReviewDue {
+            cards_ready: 6,
+            relearn_ready: 0,
+            exam_ready: 6,
+        };
+        let mut core = SchedulerCore::default();
+        // Zirve penceresinde bile
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Peak), &[], Some(&r), &[], &SHOW),
+            Some(ShowRequest::Show(Item::Review))
+        );
+        core.on_closed(T);
+        let at = |core: &mut SchedulerCore, now| {
+            core.tick_with_review(&ctx(now, Window::Peak), &[], Some(&r), &[], &SHOW)
+        };
+        assert_eq!(at(&mut core, T + 39 * 60), None);
+        assert!(at(&mut core, T + 40 * 60).is_some());
+        // Sakin modda normal kurallar
+        let mut calm = ctx(T, Window::Peak);
+        calm.intensity = Intensity::Calm;
+        assert_eq!(
+            SchedulerCore::default().tick_with_review(&calm, &[], Some(&r), &[], &SHOW),
+            None
+        );
+        // Gece susar
+        assert_eq!(
+            SchedulerCore::default().tick_with_review(
+                &ctx(T, Window::Quiet),
+                &[],
+                Some(&r),
+                &[],
+                &SHOW
+            ),
+            None
         );
     }
 }

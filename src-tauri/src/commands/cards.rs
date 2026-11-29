@@ -1,5 +1,6 @@
 use tauri::{AppHandle, Emitter, State};
 
+use crate::clock::SystemClock;
 use crate::db::{cards, decks, profile};
 use crate::domain::{Card, Deck, DeckCounts, NewCard};
 use crate::engine::fsrs::Rating;
@@ -34,7 +35,37 @@ pub fn cards_counts(state: State<'_, AppState>, deck: Option<String>) -> AppResu
 
 #[tauri::command]
 pub fn decks_list(state: State<'_, AppState>) -> AppResult<Vec<Deck>> {
-    decks::list(&lock(&state.db), now_unix())
+    let db = lock(&state.db);
+    let now = now_unix();
+    let prof = profile::get_profile(&db)?;
+    let mut v = decks::list(&db, now)?;
+    decks::add_exam_info(
+        &db,
+        &mut v,
+        &SystemClock,
+        now,
+        day_start_unix(prof.as_ref()),
+    )?;
+    Ok(v)
+}
+
+/// Kategorinin sınav gününü koyar (YYYY-AA-GG) ya da kaldırır.
+#[tauri::command]
+pub fn deck_set_exam(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    day: Option<String>,
+) -> AppResult<()> {
+    decks::set_exam(
+        &lock(&state.db),
+        &name,
+        day.as_deref(),
+        &SystemClock,
+        now_unix(),
+    )?;
+    changed(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -125,10 +156,13 @@ pub fn review_answer(
     rating: Rating,
 ) -> AppResult<ReviewResult> {
     let now = now_unix();
-    let card = cards::apply_review(&lock(&state.db), &card_id, rating, now)?;
+    let (card, previews) = {
+        let db = lock(&state.db);
+        let card = cards::apply_review(&db, &card_id, rating, now)?;
+        let previews = crate::runtime::popup::card_previews(&db, &card, now)?;
+        (card, previews)
+    };
     changed(&app);
-    // Kart oturumda yeniden gelirse ("Tekrar") düğme ipuçları yeni durumdan hesaplanmalı.
-    let previews = crate::runtime::popup::card_previews(&card, now);
     Ok(ReviewResult { card, previews })
 }
 

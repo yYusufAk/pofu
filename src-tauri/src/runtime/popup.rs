@@ -11,11 +11,10 @@ use super::{
     now_unix,
 };
 use crate::clock::SystemClock;
-use crate::db::{cards, focus, profile, reminders, tasks};
+use crate::db::{cards, decks, focus, profile, reminders, tasks};
 use crate::domain::{Card, Reminder, Task};
 use crate::engine::daymap::{Window, window_at};
 use crate::engine::focus::FocusSession;
-use crate::engine::fsrs::{CardState, Memory, preview};
 use crate::engine::scheduler::Item;
 use crate::engine::score::pick_task;
 use crate::error::{AppError, AppResult};
@@ -95,45 +94,26 @@ pub fn build_session(
     // Bir ters kart çiftinin iki yüzü aynı oturuma girmez; aday havuzu geniş tutulur.
     let mut session =
         cards::bury_siblings(cards::due_review(db, now, SESSION_SIZE * 4, deck)?, size);
-    let left = cards::counts(
-        db,
-        now,
-        day_start_unix(prof.as_ref()),
-        settings.new_per_day,
-        deck,
-    )?
-    .new_available as usize;
-    let room = size.saturating_sub(session.len()).min(left);
+    let room = size.saturating_sub(session.len());
     if room > 0 {
-        let pool: Vec<Card> = session
-            .iter()
-            .cloned()
-            .chain(cards::new_cards(db, SESSION_SIZE * 4, deck)?)
-            .collect();
-        let fresh: Vec<Card> = cards::bury_siblings(pool, usize::MAX)
-            .into_iter()
-            .skip(session.len())
-            .take(room)
-            .collect();
-        session.extend(fresh);
+        let fresh = cards::new_for_session(
+            db,
+            now,
+            day_start_unix(prof.as_ref()),
+            settings.new_per_day,
+            deck,
+            SESSION_SIZE * 4,
+        )?;
+        let pool: Vec<Card> = session.iter().cloned().chain(fresh).collect();
+        session = cards::bury_siblings(pool, size);
     }
     Ok(session)
 }
 
-/// Kart için düğme altı ipuçları (saniye).
-pub fn card_previews(card: &Card, now: i64) -> [i64; 4] {
-    let mem = match (card.state, card.stability, card.difficulty) {
-        (CardState::New, _, _) => None,
-        (_, Some(stability), Some(difficulty)) => Some(Memory {
-            stability,
-            difficulty,
-        }),
-        _ => None,
-    };
-    let elapsed = card
-        .last_review_at
-        .map_or(0.0, |l| (now - l).max(0) as f64 / 86_400.0);
-    preview(mem, elapsed).map(|d| d.num_seconds())
+/// Kart için düğme altı ipuçları (saniye); kategorinin sınavı varsa ona göre.
+pub fn card_previews(db: &rusqlite::Connection, card: &Card, now: i64) -> AppResult<[i64; 4]> {
+    let exam_at = decks::exam_at(db, &card.deck, &SystemClock, now)?;
+    Ok(cards::previews(card, now, exam_at))
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -184,7 +164,10 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
             if cards.is_empty() {
                 return Err(AppError::NotFound("review cards".into()));
             }
-            let previews = cards.iter().map(|c| card_previews(c, now)).collect();
+            let previews = cards
+                .iter()
+                .map(|c| card_previews(db, c, now))
+                .collect::<AppResult<_>>()?;
             PopupItem::Review {
                 cards,
                 previews,
@@ -370,37 +353,52 @@ pub fn current_popup(app: &AppHandle) -> Option<PopupPayload> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::CardKind;
+    use crate::db;
+    use crate::domain::{CardKind, NewCard};
+    use crate::engine::fsrs::Rating;
 
-    fn card(state: CardState, s: Option<f64>) -> Card {
-        Card {
-            id: "x".into(),
-            kind: CardKind::Qa,
-            front: "a".into(),
-            back: Some("b".into()),
-            pair_id: None,
-            deck: "Genel".into(),
-            state,
-            stability: s,
-            difficulty: s.map(|_| 5.0),
-            due_at: None,
-            last_review_at: Some(0),
-            reps: 1,
-            lapses: 0,
-            created_at: 0,
-            updated_at: 0,
-        }
+    const NOW: i64 = 1_764_000_000;
+
+    fn add(c: &rusqlite::Connection, front: &str, reverse: bool) -> Vec<Card> {
+        cards::create(
+            c,
+            NewCard {
+                kind: CardKind::Qa,
+                front: front.into(),
+                back: Some(format!("{front} cevabı")),
+                reverse,
+                deck: None,
+            },
+            NOW,
+        )
+        .unwrap()
     }
 
     #[test]
     fn previews_use_the_four_ratings() {
-        let review = card_previews(&card(CardState::Review, Some(20.0)), 20 * 86_400);
-        assert!(review[1] >= 86_400, "review Hard is days: {review:?}");
-        let relearning = card_previews(&card(CardState::Relearning, Some(3.0)), 60);
-        assert_eq!(relearning[0], 10 * 60, "Unuttum is 10 min");
-        assert!(
-            relearning[1] >= 86_400,
-            "Zor is at least a day: {relearning:?}"
-        );
+        let c = db::open_in_memory().unwrap();
+        let k = add(&c, "x", false).remove(0);
+        let p = card_previews(&c, &k, NOW).unwrap();
+        assert_eq!(p[0], 10 * 60, "Unuttum is 10 min");
+        assert!(p[1] >= 86_400, "Zor is at least a day: {p:?}");
+        let after = cards::apply_review(&c, &k.id, Rating::Again, NOW).unwrap();
+        let p = card_previews(&c, &after, NOW + 600).unwrap();
+        assert_eq!(p[0], 10 * 60);
+        assert!(p[1] >= 86_400 && p[1] <= p[2] && p[2] <= p[3], "{p:?}");
+    }
+
+    #[test]
+    fn session_has_at_most_five_cards_and_never_both_sides_of_a_pair() {
+        let c = db::open_in_memory().unwrap();
+        for i in 0..6 {
+            add(&c, &format!("k{i}"), true);
+        }
+        let s = build_session(&c, NOW, None).unwrap();
+        assert_eq!(s.len(), 5);
+        let mut pairs: Vec<_> = s.iter().filter_map(|k| k.pair_id.clone()).collect();
+        pairs.sort();
+        pairs.dedup();
+        assert_eq!(pairs.len(), 5);
+        assert!(build_session(&c, NOW, Some("Ders")).unwrap().is_empty());
     }
 }

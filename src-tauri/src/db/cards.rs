@@ -3,8 +3,12 @@
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 use uuid::Uuid;
 
+use crate::clock::{LocalClock, SystemClock};
 use crate::domain::{Card, CardKind, DeckCounts, NewCard};
-use crate::engine::fsrs::{CardState, Memory, Rating, due_after, next_state, schedule};
+use crate::engine::exam;
+use crate::engine::fsrs::{
+    CardState, Memory, Rating, due_after, next_state, retrievability, schedule,
+};
 use crate::error::{AppError, AppResult};
 
 const MAX_TEXT: usize = 500;
@@ -238,6 +242,7 @@ pub fn set_deck(conn: &Connection, id: &str, deck: &str, now: i64) -> AppResult<
             params![id, deck, now],
         )?,
     };
+    pull_for_exam(conn, &deck, Some(id), &SystemClock, now)?;
     get(conn, id)
 }
 
@@ -293,7 +298,7 @@ pub fn relearn_count(conn: &Connection, now: i64) -> AppResult<u32> {
     )?)
 }
 
-/// Vadesi gelmiş (yeni olmayan) kartlar: önce az önce unutulanlar, sonra en gecikmiş olanlar.
+/// Vadesi gelmiş (yeni olmayan) kartlar: önce az önce unutulanlar, sonra sınavı yakın kategoriler, sonra en gecikmiş olanlar.
 /// `deck` verilirse sadece o kategori.
 pub fn due_review(
     conn: &Connection,
@@ -301,12 +306,13 @@ pub fn due_review(
     limit: u32,
     deck: Option<&str>,
 ) -> AppResult<Vec<Card>> {
+    let today = SystemClock.to_local(now).format("%Y-%m-%d").to_string();
     query(
         conn,
         &format!(
-            "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY {FORGOTTEN} DESC, due_at LIMIT ?2"
+            "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY {FORGOTTEN} DESC, COALESCE((SELECT exam_day FROM decks WHERE name = cards.deck AND exam_day >= ?4), '9999'), due_at LIMIT ?2"
         ),
-        &[&now, &limit, &deck],
+        &[&now, &limit, &deck, &today],
     )
 }
 
@@ -370,29 +376,231 @@ pub fn counts(
         &[&deck],
     )?;
     let left_today = u32::from(new_per_day).saturating_sub(new_introduced_since(conn, day_start)?);
+    let exam_left: u32 = exam_quotas(conn, &SystemClock, now, day_start)?
+        .iter()
+        .filter(|q| deck.is_none_or(|d| d == q.deck))
+        .map(ExamQuota::left)
+        .sum();
     Ok(DeckCounts {
         due,
-        new_available: new_total.min(left_today),
+        new_available: new_total.min(left_today.max(exam_left)),
         total,
     })
 }
 
-/// Bir cevabı uygular: FSRS ile yeni bellek, sonraki tekrar zamanı ve durum; tekrar kaydı yazar.
-pub fn apply_review(conn: &Connection, id: &str, rating: Rating, now: i64) -> AppResult<Card> {
-    let card = get(conn, id)?;
-    let elapsed = card
-        .last_review_at
-        .map_or(0.0, |l| (now - l).max(0) as f64 / 86_400.0);
-    let mem = match (card.state, card.stability, card.difficulty) {
+/// Sınavı olan kategorinin bugünkü yeni kart hedefi.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExamQuota {
+    pub deck: String,
+    pub exam_at: i64,
+    /// Bugün tanıtılması gereken toplam yeni kart.
+    pub goal: u32,
+    /// Bugün şimdiye kadar tanıtılan.
+    pub introduced: u32,
+}
+
+impl ExamQuota {
+    pub fn left(&self) -> u32 {
+        self.goal.saturating_sub(self.introduced)
+    }
+}
+
+/// Sınavı yaklaşan kategorilerin yeni kart hedefleri, en yakın sınav önce.
+pub fn exam_quotas(
+    conn: &Connection,
+    clk: &dyn LocalClock,
+    now: i64,
+    day_start: i64,
+) -> AppResult<Vec<ExamQuota>> {
+    let today = clk.to_local(now).date();
+    super::decks::exams(conn, clk, now)?
+        .into_iter()
+        .map(|(deck, exam_at)| {
+            let unseen: u32 = conn.query_row(
+                "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND state='new' AND deck=?1",
+                [&deck],
+                |r| r.get(0),
+            )?;
+            let introduced: u32 = conn.query_row(
+                "SELECT COUNT(DISTINCT l.card_id) FROM review_logs l JOIN cards c ON c.id = l.card_id
+                 WHERE l.state_before='new' AND l.reviewed_at >= ?2 AND c.deck=?1 AND c.deleted_at IS NULL",
+                params![deck, day_start],
+                |r| r.get(0),
+            )?;
+            let days_left = (clk.to_local(exam_at).date() - today).num_days();
+            Ok(ExamQuota {
+                goal: exam::new_cards_goal(unseen + introduced, days_left),
+                introduced,
+                deck,
+                exam_at,
+            })
+        })
+        .collect()
+}
+
+/// Oturuma girebilecek yeni kartlar: önce sınav temposu için gerekenler, sonra günlük genel sınırdan kalanlar.
+pub fn new_for_session(
+    conn: &Connection,
+    now: i64,
+    day_start: i64,
+    new_per_day: u8,
+    deck: Option<&str>,
+    limit: u32,
+) -> AppResult<Vec<Card>> {
+    let mut out: Vec<Card> = Vec::new();
+    for q in exam_quotas(conn, &SystemClock, now, day_start)? {
+        if deck.is_none_or(|d| d == q.deck) && q.left() > 0 {
+            out.extend(new_cards(conn, q.left(), Some(&q.deck))?);
+        }
+    }
+    let left_today = u32::from(new_per_day).saturating_sub(new_introduced_since(conn, day_start)?);
+    let taken = u32::try_from(out.len()).unwrap_or(u32::MAX);
+    let room = left_today.saturating_sub(taken);
+    if room > 0 {
+        let others: Vec<Card> = new_cards(conn, taken.saturating_add(room), deck)?
+            .into_iter()
+            .filter(|c| !out.iter().any(|o| o.id == c.id))
+            .take(room as usize)
+            .collect();
+        out.extend(others);
+    }
+    out.truncate(limit as usize);
+    Ok(out)
+}
+
+/// Sınavı en geç bu kadar gün sonra olan kategorilerin hazır kartları sıklaştırılmış oturum gerektirir.
+const EXAM_SOON_DAYS: i64 = 7;
+
+/// Sınavı yakın (≤7 gün) kategorilerde şu an çalışılabilecek kart sayısı.
+pub fn exam_ready(
+    conn: &Connection,
+    clk: &dyn LocalClock,
+    now: i64,
+    day_start: i64,
+) -> AppResult<u32> {
+    let mut n = 0;
+    for q in exam_quotas(conn, clk, now, day_start)? {
+        if q.exam_at - now > EXAM_SOON_DAYS * 86_400 {
+            continue;
+        }
+        let due: u32 = conn.query_row(
+            "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND state != 'new' AND due_at <= ?2 AND deck=?1",
+            params![q.deck, now],
+            |r| r.get(0),
+        )?;
+        n += due + q.left();
+    }
+    Ok(n)
+}
+
+/// Şu an sınav olsa kartların tahmini ne kadarı hatırlanır (0–1). Çalışılmamış kart 0 sayılır.
+pub fn readiness(conn: &Connection, deck: &str, now: i64) -> AppResult<f64> {
+    let cards = query(conn, "deck = ?1", &[&deck])?;
+    if cards.is_empty() {
+        return Ok(0.0);
+    }
+    let sum: f64 = cards
+        .iter()
+        .map(|c| match (c.state, c.stability, c.last_review_at) {
+            (CardState::New, _, _) | (_, None, _) | (_, _, None) => 0.0,
+            (_, Some(s), Some(l)) => retrievability(days(now - l), s),
+        })
+        .sum();
+    Ok(sum / cards.len() as f64)
+}
+
+fn days(secs: i64) -> f64 {
+    secs.max(0) as f64 / 86_400.0
+}
+
+/// Karta özgü sabit 0–1 sayısı (sınav öncesi yükü günlere yaymak için).
+fn spread(id: &str) -> f64 {
+    id.get(id.len().saturating_sub(4)..)
+        .and_then(|t| u32::from_str_radix(t, 16).ok())
+        .map_or(0.5, |n| f64::from(n) / 65_536.0)
+}
+
+fn memory(c: &Card) -> Option<Memory> {
+    match (c.state, c.stability, c.difficulty) {
         (CardState::New, _, _) => None,
         (_, Some(stability), Some(difficulty)) => Some(Memory {
             stability,
             difficulty,
         }),
         _ => None,
+    }
+}
+
+/// Cevaptan sonra kaç saniye sonra tekrar: FSRS aralığı, kategorinin sınavı varsa ona göre öne çekilmiş.
+fn due_secs(id: &str, next: &Memory, rating: Rating, now: i64, exam_at: Option<i64>) -> i64 {
+    let normal = due_after(next, rating).num_seconds();
+    match exam_at {
+        Some(e) if rating != Rating::Again && e > now => {
+            let d = exam::interval_days(
+                *next,
+                0.0,
+                normal as f64 / 86_400.0,
+                days(e - now),
+                spread(id),
+            );
+            (d * 86_400.0).round() as i64
+        }
+        _ => normal,
+    }
+}
+
+/// Düğme altı ipuçları: Unuttum/Zor/Orta/Kolay sonrası süreler (saniye).
+pub fn previews(card: &Card, now: i64, exam_at: Option<i64>) -> [i64; 4] {
+    let mem = memory(card);
+    let elapsed = card.last_review_at.map_or(0.0, |l| days(now - l));
+    [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
+        .map(|r| due_secs(&card.id, &schedule(mem, elapsed, r), r, now, exam_at))
+}
+
+/// Sınav konunca (ya da kart sınavlı kategoriye taşınınca): vadesi sınavdan sonraya düşen kartlar gerekiyorsa öne çekilir.
+/// `only`: sadece bu kart.
+pub fn pull_for_exam(
+    conn: &Connection,
+    deck: &str,
+    only: Option<&str>,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<()> {
+    let Some(exam_at) = super::decks::exam_at(conn, deck, clk, now)? else {
+        return Ok(());
     };
-    let next = schedule(mem, elapsed, rating);
-    let due = now + due_after(&next, rating).num_seconds();
+    let cards = query(
+        conn,
+        "deck = ?1 AND (?2 IS NULL OR id = ?2) AND state != 'new' AND due_at IS NOT NULL",
+        &[&deck, &only],
+    )?;
+    let tx = conn.unchecked_transaction()?;
+    for c in cards {
+        let (Some(mem), Some(due)) = (memory(&c), c.due_at) else {
+            continue;
+        };
+        let since = c.last_review_at.map_or(0.0, |l| days(now - l));
+        let normal = (due - now) as f64 / 86_400.0;
+        let d = exam::interval_days(mem, since, normal, days(exam_at - now), spread(&c.id));
+        let next = now + (d * 86_400.0).round() as i64;
+        if next < due {
+            tx.execute(
+                "UPDATE cards SET due_at=?2, updated_at=?3 WHERE id=?1",
+                params![c.id, next, now],
+            )?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Bir cevabı uygular: FSRS ile yeni bellek, sonraki tekrar zamanı ve durum; tekrar kaydı yazar.
+pub fn apply_review(conn: &Connection, id: &str, rating: Rating, now: i64) -> AppResult<Card> {
+    let card = get(conn, id)?;
+    let elapsed = card.last_review_at.map_or(0.0, |l| days(now - l));
+    let next = schedule(memory(&card), elapsed, rating);
+    let exam_at = super::decks::exam_at(conn, &card.deck, &SystemClock, now)?;
+    let due = now + due_secs(&card.id, &next, rating, now, exam_at);
     let state = next_state(card.state, rating);
     let lapse = u32::from(card.state == CardState::Review && rating == Rating::Again);
     let tx = conn.unchecked_transaction()?;
@@ -711,5 +919,171 @@ mod tests {
         // Artık ayrı kartlar: biri silinince öbürü kalır
         soft_delete(&c, &a.id, NOW + 2).unwrap();
         assert!(get(&c, &b.id).is_ok());
+    }
+
+    use crate::clock::UtcClock;
+    use crate::db::decks;
+
+    fn day(offset: i64) -> String {
+        SystemClock
+            .to_local(NOW + offset * DAY)
+            .format("%Y-%m-%d")
+            .to_string()
+    }
+
+    fn in_deck(c: &Connection, front: &str, deck: &str) -> Card {
+        create(
+            c,
+            NewCard {
+                deck: Some(deck.into()),
+                ..qa(front, "b", false)
+            },
+            NOW,
+        )
+        .unwrap()
+        .remove(0)
+    }
+
+    #[test]
+    fn exam_pulls_the_next_review_before_it() {
+        let c = db::open_in_memory().unwrap();
+        decks::create(&c, "Biyoloji", NOW).unwrap();
+        decks::set_exam(&c, "Biyoloji", Some(&day(5)), &SystemClock, NOW).unwrap();
+        let k = in_deck(&c, "kolay", "Biyoloji");
+        let exam = decks::exam_at(&c, "Biyoloji", &SystemClock, NOW)
+            .unwrap()
+            .unwrap();
+        // Önizleme ile gerçek vade aynı kuralı kullanır
+        let p = previews(&k, NOW, Some(exam));
+        let r = apply_review(&c, &k.id, Rating::Good, NOW).unwrap();
+        assert_eq!(r.due_at, Some(NOW + p[2]));
+        assert!(r.due_at.unwrap() < exam);
+        // Sınavsız kategoride 3 gün sonra da olsa normal FSRS
+        let g = in_deck(&c, "genel", "Genel");
+        let r = apply_review(&c, &g.id, Rating::Easy, NOW).unwrap();
+        assert!(r.due_at.unwrap() > NOW + 13 * DAY);
+        // Unuttum her yerde 10 dk
+        assert_eq!(p[0], 600);
+    }
+
+    #[test]
+    fn setting_an_exam_reschedules_existing_cards_only_earlier() {
+        let c = db::open_in_memory().unwrap();
+        decks::create(&c, "Kimya", NOW).unwrap();
+        let ids: Vec<String> = (0..12)
+            .map(|i| in_deck(&c, &format!("k{i}"), "Kimya").id)
+            .collect();
+        for id in &ids {
+            apply_review(&c, id, Rating::Easy, NOW).unwrap(); // ~16 gün sonra
+        }
+        let before: Vec<i64> = ids
+            .iter()
+            .map(|i| get(&c, i).unwrap().due_at.unwrap())
+            .collect();
+        decks::set_exam(&c, "Kimya", Some(&day(12)), &SystemClock, NOW).unwrap();
+        let exam = decks::exam_at(&c, "Kimya", &SystemClock, NOW)
+            .unwrap()
+            .unwrap();
+        for (id, b) in ids.iter().zip(&before) {
+            let d = get(&c, id).unwrap().due_at.unwrap();
+            assert!(d <= *b && d < exam);
+        }
+        // Kaldırınca kartlara dokunulmaz, sonraki cevaplar normale döner
+        decks::set_exam(&c, "Kimya", None, &SystemClock, NOW).unwrap();
+        assert_eq!(
+            decks::exam_at(&c, "Kimya", &SystemClock, NOW).unwrap(),
+            None
+        );
+        assert!(decks::set_exam(&c, "Kimya", Some("31-12-2026"), &SystemClock, NOW).is_err());
+        assert!(decks::set_exam(&c, "Yok", Some(&day(3)), &SystemClock, NOW).is_err());
+    }
+
+    #[test]
+    fn exam_pace_may_exceed_the_daily_limit_but_only_for_that_deck() {
+        let c = db::open_in_memory().unwrap();
+        decks::create(&c, "Biyoloji", NOW).unwrap();
+        for i in 0..40 {
+            in_deck(&c, &format!("b{i}"), "Biyoloji");
+        }
+        for i in 0..10 {
+            in_deck(&c, &format!("g{i}"), "Genel");
+        }
+        let start = NOW - 100;
+        assert_eq!(counts(&c, NOW, start, 5, None).unwrap().new_available, 5);
+        decks::set_exam(&c, "Biyoloji", Some(&day(6)), &SystemClock, NOW).unwrap();
+        // 40 kart, 6 − 2 = 4 günde → günde 10
+        let q = exam_quotas(&c, &SystemClock, NOW, start).unwrap();
+        assert_eq!((q[0].goal, q[0].left()), (10, 10));
+        assert_eq!(counts(&c, NOW, start, 5, None).unwrap().new_available, 10);
+        assert_eq!(
+            counts(&c, NOW, start, 5, Some("Genel"))
+                .unwrap()
+                .new_available,
+            5
+        );
+        let fresh = new_for_session(&c, NOW, start, 5, None, 20).unwrap();
+        assert_eq!(fresh.len(), 10);
+        assert!(fresh.iter().all(|k| k.deck == "Biyoloji"));
+        // Genel sınır daha büyükse kalan yer diğerlerine açık
+        let fresh = new_for_session(&c, NOW, start, 15, None, 50).unwrap();
+        assert_eq!(fresh.len(), 15);
+        // Bugün tanıtılanlar hedeften düşer, hedef gün içinde değişmez
+        for k in fresh.iter().filter(|k| k.deck == "Biyoloji").take(4) {
+            apply_review(&c, &k.id, Rating::Good, NOW).unwrap();
+        }
+        let q = exam_quotas(&c, &SystemClock, NOW + 60, start).unwrap();
+        assert_eq!((q[0].goal, q[0].introduced, q[0].left()), (10, 4, 6));
+        // Sınav yakın: hazır kart sayısı oturumları sıklaştırır
+        assert_eq!(exam_ready(&c, &SystemClock, NOW + 60, start).unwrap(), 6);
+    }
+
+    #[test]
+    fn cards_of_the_nearest_exam_come_first() {
+        let c = db::open_in_memory().unwrap();
+        decks::create(&c, "Yakın", NOW).unwrap();
+        let g = in_deck(&c, "genel", "Genel");
+        let y = in_deck(&c, "yakın", "Yakın");
+        apply_review(&c, &g.id, Rating::Hard, NOW).unwrap();
+        apply_review(&c, &y.id, Rating::Hard, NOW + 10).unwrap();
+        let later = NOW + 2 * DAY;
+        assert_eq!(due_review(&c, later, 5, None).unwrap()[0].id, g.id);
+        decks::set_exam(&c, "Yakın", Some(&day(9)), &SystemClock, later).unwrap();
+        assert_eq!(due_review(&c, later, 5, None).unwrap()[0].id, y.id);
+    }
+
+    #[test]
+    fn readiness_is_the_expected_recall_now() {
+        let c = db::open_in_memory().unwrap();
+        decks::create(&c, "Tarih", NOW).unwrap();
+        assert_eq!(readiness(&c, "Tarih", NOW).unwrap(), 0.0);
+        let a = in_deck(&c, "a", "Tarih");
+        in_deck(&c, "b", "Tarih");
+        apply_review(&c, &a.id, Rating::Good, NOW).unwrap();
+        assert!((readiness(&c, "Tarih", NOW).unwrap() - 0.5).abs() < 1e-9);
+        assert!(readiness(&c, "Tarih", NOW + 10 * DAY).unwrap() < 0.45);
+        // Kategori listesinde görünür; sınav günü geçince bilgi kaybolur
+        decks::set_exam(&c, "Tarih", Some("2025-12-01"), &UtcClock, NOW).unwrap();
+        let mut v = decks::list(&c, NOW).unwrap();
+        decks::add_exam_info(&c, &mut v, &UtcClock, NOW, NOW - 100).unwrap();
+        let t = v.iter().find(|d| d.name == "Tarih").unwrap();
+        let info = t.exam.as_ref().unwrap();
+        assert_eq!((info.new_goal, info.new_left), (1, 0));
+        assert!(info.days_left > 0);
+        let mut v = decks::list(&c, NOW).unwrap();
+        decks::add_exam_info(&c, &mut v, &UtcClock, NOW + 60 * DAY, NOW).unwrap();
+        assert!(v.iter().all(|d| d.exam.is_none()));
+    }
+
+    #[test]
+    fn moving_a_card_into_an_exam_deck_pulls_it_too() {
+        let c = db::open_in_memory().unwrap();
+        decks::create(&c, "Fizik", NOW).unwrap();
+        decks::set_exam(&c, "Fizik", Some(&day(8)), &SystemClock, NOW).unwrap();
+        let k = in_deck(&c, "x", "Genel");
+        apply_review(&c, &k.id, Rating::Easy, NOW).unwrap();
+        let before = get(&c, &k.id).unwrap().due_at.unwrap();
+        let moved = set_deck(&c, &k.id, "Fizik", NOW).unwrap();
+        assert!(moved.due_at.unwrap() < before);
+        assert!(moved.due_at.unwrap() < NOW + 8 * DAY);
     }
 }

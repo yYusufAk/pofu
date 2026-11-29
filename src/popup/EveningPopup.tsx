@@ -5,7 +5,7 @@ import { soft } from "../shared/motion";
 import type { Task } from "../shared/types";
 import TaskPicker from "./TaskPicker";
 
-const SHOWN_DONE = 3;
+const SHOWN_DONE = 2;
 
 interface Props {
   done: string[];
