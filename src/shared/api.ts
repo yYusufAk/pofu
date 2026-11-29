@@ -4,6 +4,8 @@ import type {
   Deck,
   DayMap,
   DeckCounts,
+  FocusAnswer,
+  FocusSession,
   NewCard,
   Rating,
   DayProfile,
@@ -54,15 +56,32 @@ export const daymapToday = () => call<DayMap>("daymap_today");
 
 export const settingsGet = () => call<Settings>("settings_get");
 export const settingsSave = (settings: Settings) => call<void>("settings_save", { settings });
+export const settingsSetTyped = (on: boolean) => call<void>("settings_set_typed", { on });
 export const autostartEnable = () => call<void>("autostart_enable");
 export const autostartIsEnabled = () => call<boolean>("autostart_is_enabled");
 export const autostartDisable = () => call<void>("autostart_disable");
 export const profileSetTimes = (wakeMin: number, sleepMin: number) => call<DayProfile>("profile_set_times", { wakeMin, sleepMin });
 
-export const popupAction = (taskId: string, action: PopupActionKind, snooze?: SnoozeChoice) =>
-  call<PopupOutcome>("popup_action", { taskId, action, snooze: snooze ?? null });
+export const popupAction = (taskId: string, action: PopupActionKind, snooze?: SnoozeChoice, focusMinutes?: number) =>
+  call<PopupOutcome>("popup_action", { taskId, action, snooze: snooze ?? null, focusMinutes: focusMinutes ?? null });
 export const popupSaveFirstStep = (taskId: string, step: string) => call<void>("popup_save_first_step", { taskId, step });
 export const popupClose = () => call<void>("popup_close");
+export const popupStartReview = () => call<void>("popup_start_review");
+
+export const focusCurrent = () => call<FocusSession | null>("focus_current");
+/** `minutes` verilmezse ayardaki süre; 0 = serbest. */
+export const focusStart = (taskId: string | null, minutes?: number) => call<FocusSession>("focus_start", { taskId, minutes: minutes ?? null });
+export const focusTogglePause = () => call<FocusSession | null>("focus_toggle_pause");
+export const focusEnd = (done: boolean) => call<void>("focus_end", { done });
+export const focusCheckin = (sessionId: string, answer: FocusAnswer) => call<void>("focus_checkin", { sessionId, answer });
+export const onFocusChanged = (cb: () => void) => on<null>("focus:changed", () => cb());
+
+export const ritualMorningSave = (ids: string[]) => call<void>("ritual_morning_save", { ids });
+export const ritualEveningSave = (taskId: string | null, firstStep: string, whenWhere: string) =>
+  call<void>("ritual_evening_save", { taskId, firstStep, whenWhere });
+export const ritualAnswer = (answer: "later" | "skip") => call<void>("ritual_answer", { answer });
+export const taskPick = (id: string, on: boolean) => call<Task>("task_pick", { id, on });
+
 export const popupCurrent = () => call<PopupPayload | null>("popup_current");
 export const devTriggerNow = () => call<void>("dev_trigger_now");
 
@@ -72,10 +91,11 @@ export const reminderUpdate = (id: string, patch: ReminderPatch) => call<Reminde
 export const reminderSetPaused = (id: string, paused: boolean) => call<Reminder>("reminder_set_paused", { id, paused });
 export const reminderDelete = (id: string) => call<void>("reminder_delete", { id });
 export const reminderPreview = (rule: Rule) => call<number[]>("reminder_preview", { rule });
-export const popupReminderAction = (reminderId: string, action: ReminderAction) =>
-  call<void>("popup_reminder_action", { reminderId, action });
+export const popupReminderAction = (reminderId: string, action: ReminderAction, nudgeId?: string) =>
+  call<void>("popup_reminder_action", { reminderId, action, nudgeId: nudgeId ?? null });
 
 export const onPopupShow = (cb: (p: PopupPayload) => void) => on<PopupPayload>("popup:show", cb);
+export const onSettingsChanged = (cb: () => void) => on<null>("settings:changed", () => cb());
 export const onTasksChanged = (cb: () => void) => on<null>("tasks:changed", () => cb());
 export const onQuickAddFocus = (cb: () => void) => on<null>("quickadd:focus", () => cb());
 export const cardsList = (query?: string) => call<Card[]>("cards_list", { query: query ?? null });

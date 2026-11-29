@@ -329,6 +329,15 @@ pub fn new_cards(conn: &Connection, limit: u32, deck: Option<&str>) -> AppResult
     )
 }
 
+/// `since`'ten beri yapılan tekrar sayısı.
+pub fn reviews_since(conn: &Connection, since: i64) -> AppResult<u32> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM review_logs WHERE reviewed_at >= ?1",
+        [since],
+        |r| r.get(0),
+    )?)
+}
+
 /// `since`'ten beri ilk kez çalışılan kart sayısı (günlük yeni kart sınırı için).
 pub fn new_introduced_since(conn: &Connection, since: i64) -> AppResult<u32> {
     Ok(conn.query_row(

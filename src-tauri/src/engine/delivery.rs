@@ -34,7 +34,7 @@ const MAX_WAIT_SECS: u64 = 600;
 /// Hadi öndeyken bu kadar süre dokunulmadıysa kullanıcı uygulamayla uğraşmıyordur; pop-up gelebilir.
 const OWN_APP_IDLE_SECS: u64 = 60;
 /// Bu kadar saniyedir tuşa/fareye dokunulmadıysa kullanıcı yazmanın ortasında değildir.
-const TYPING_PAUSE_SECS: u64 = 2;
+pub const TYPING_PAUSE_SECS: u64 = 2;
 
 pub fn decide(s: &Signals, waited_secs: u64) -> Delivery {
     if s.mode == SystemMode::Locked {

@@ -38,6 +38,8 @@ test("dynamic keys exist", () => {
     ...["qa", "exposure"].flatMap((k) => [`memory.listKinds.${k}`, `memory.listEmpty.${k}`]),
     ...["auto", "manual", "before"].map((k) => `settings.backup.kinds.${k}`),
     ...["newer", "notOurs", "damaged", "failed"].map((k) => `settings.backup.errors.${k}`),
+    ...["correct", "close", "wrong", "empty"].map((v) => `review.verdict.${v}`),
+    ...["again", "hard", "good", "easy"].map((r) => `review.ratings.${r}`),
     ...["system", "light", "dark"].map((th) => `settings.feel.themes.${th}`),
     ...["today", "reminders", "memory", "progress", "settings"].map((n) => `nav.${n}`),
   ];

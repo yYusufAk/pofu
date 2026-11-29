@@ -22,6 +22,30 @@ export interface Task {
   createdAt: number;
   updatedAt: number;
   completedAt: number | null;
+  /** "Günün en önemli 3 işi": seçildiği uyanık gün (YYYY-AA-GG) ve sırası. */
+  pickedDay: string | null;
+  pickedRank: number | null;
+}
+
+export type FocusPhase = "work" | "break";
+export type FocusAnswer = "done" | "continue" | "break" | "stop";
+
+export interface FocusSession {
+  id: string;
+  taskId: string | null;
+  title: string;
+  phase: FocusPhase;
+  startedAt: number;
+  /** 0 = serbest. */
+  plannedSecs: number;
+  pausedAt: number | null;
+  pausedSecs: number;
+}
+
+export interface WaitingReminder {
+  nudgeId: string;
+  reminder: Reminder;
+  fireAt: number;
 }
 
 export type BackupKind = "auto" | "manual" | "before";
@@ -68,6 +92,15 @@ export interface Settings {
   newPerDay: number;
   mascotEnabled: boolean;
   theme: Theme;
+  focusOnStart: boolean;
+  /** Dakika; 0 = serbest. */
+  focusMin: number;
+  breakMin: number;
+  morningPlan: boolean;
+  eveningClose: boolean;
+  welcomeSummary: boolean;
+  typedAnswers: boolean;
+  learnHours: boolean;
 }
 
 export type Theme = "system" | "light" | "dark";
@@ -181,7 +214,11 @@ export interface DeckCounts {
 export type PopupItem =
   | { kind: "task"; task: Task }
   | { kind: "reminder"; reminder: Reminder }
-  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][] };
+  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][]; short: boolean; typed: boolean }
+  | { kind: "focus"; session: FocusSession; minutes: number; focusMin: number; breakMin: number }
+  | { kind: "morning"; tasks: Task[]; picked: string[] }
+  | { kind: "evening"; done: string[]; cards: number; focusMin: number; tasks: Task[] }
+  | { kind: "welcome"; reminders: WaitingReminder[]; task: Task | null; cards: number };
 
 export interface ProgressSummary {
   weekTasksDone: number;

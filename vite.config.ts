@@ -17,7 +17,7 @@ export default defineConfig(() => ({
   },
   build: {
     rollupOptions: {
-      input: { main: "index.html", popup: "popup.html" },
+      input: { main: "index.html", popup: "popup.html", focus: "focus.html" },
     },
   },
   test: { environment: "jsdom" },

@@ -2,6 +2,7 @@ pub mod cardio;
 pub mod chronotype;
 pub mod daymap;
 pub mod delivery;
+pub mod focus;
 pub mod fsrs;
 pub mod recurrence;
 pub mod scheduler;

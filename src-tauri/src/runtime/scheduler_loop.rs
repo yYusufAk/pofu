@@ -7,13 +7,16 @@ use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::popup::{show_item, toast_reminder};
-use super::{AppState, day_start_unix, lock, now_local, now_unix};
+use super::{
+    AppState, bedtime_unix, clear_popup_state, day_key, day_start_unix, focus as focus_rt, lock,
+    now_local, now_unix,
+};
 use crate::clock::{LocalClock, SystemClock};
-use crate::db::{backup, cards, profile, reminders, tasks};
-use crate::domain::DayProfile;
-use crate::engine::daymap::{Window, window_at, window_start};
+use crate::db::{backup, cards, focus, profile, reminders, rituals, tasks};
+use crate::domain::{DayProfile, Settings};
+use crate::engine::daymap::{Window, minutes_since_wake, window_at, window_start};
 use crate::engine::recurrence::{Rule, goal_due_today};
-use crate::engine::scheduler::{ReminderDue, ReviewDue, ShowRequest, TickCtx};
+use crate::engine::scheduler::{FocusTick, ReminderDue, ReviewDue, Ritual, ShowRequest, TickCtx};
 use crate::engine::score::Candidate;
 use crate::engine::snooze::current_wake;
 use crate::error::AppResult;
@@ -24,16 +27,21 @@ const PENDING_POLL: Duration = Duration::from_secs(5);
 const IDLE_POLL_SECS: i64 = 30;
 /// "Haftada N kez" hedefleri esnektir: hedef saatten sonra en fazla 30 dk uygun an kollanır.
 const GOAL_FLEX_SECS: u64 = 30 * 60;
+/// Sabah planı kalkıştan sonraki bu kadar dakika içinde sorulur.
+const MORNING_MIN: u16 = 240;
 /// İkinci dalga haritada yoksa hedef saati: kalkıştan 9 saat sonra.
 const GOAL_FALLBACK_OFFSET_MIN: u16 = 540;
 
 pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Candidate>> {
     let since = day_start_unix(p);
+    let today = day_key(p);
+    let day_end = p.map(bedtime_unix);
     tasks::list_open(db)?
         .into_iter()
         .map(|task| {
             Ok(Candidate {
                 shown_today: profile::nudges_shown_since(db, &task.id, since)?,
+                day_end: day_end.filter(|_| task.picked_day.as_deref() == Some(today.as_str())),
                 task,
             })
         })
@@ -41,7 +49,7 @@ pub fn candidates(db: &Connection, p: Option<&DayProfile>) -> AppResult<Vec<Cand
 }
 
 /// Zamanı gelmiş takvimli hatırlatıcılar + bugün sırası gelen "haftada N kez" hedefleri.
-fn reminder_dues(
+pub(super) fn reminder_dues(
     db: &Connection,
     prof: &DayProfile,
     now: i64,
@@ -109,11 +117,34 @@ fn idle_delay(db: &Connection, now: i64) -> Duration {
     Duration::from_secs(secs.unsigned_abs())
 }
 
+/// Sabah planı kalkıştan sonraki ilk 4 saatte, akşam kapanışı yavaşlama penceresinde sorulur.
+fn ritual_due(
+    db: &Connection,
+    prof: &DayProfile,
+    settings: &Settings,
+    window: Window,
+    now: i64,
+    now_l: NaiveDateTime,
+) -> Option<Ritual> {
+    let day_start = day_start_unix(Some(prof));
+    let due = |kind| rituals::is_due(db, kind, day_start, now).unwrap_or(false);
+    if settings.evening_close && window == Window::WindDown {
+        due("evening").then_some(Ritual::Evening)
+    } else if settings.morning_plan
+        && window != Window::Quiet
+        && minutes_since_wake(prof, now_l.time()) < MORNING_MIN
+    {
+        due("morning").then_some(Ritual::Morning)
+    } else {
+        None
+    }
+}
+
 fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
     let state = app.state::<AppState>();
     let now = now_unix();
     let now_l = now_local();
-    let (prof, settings, cands, dues, idle, review) = {
+    let (prof, settings, cands, dues, idle, review, session, ritual) = {
         let db = lock(&state.db);
         let Ok(Some(prof)) = profile::get_profile(&db) else {
             return Duration::from_secs(IDLE_POLL_SECS.unsigned_abs());
@@ -133,8 +164,16 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
             relearn_ready: cards::relearn_count(&db, now).unwrap_or(0),
         })
         .ok();
-        let idle = idle_delay(&db, now);
-        (prof, settings, cands, dues, idle, review)
+        let window = window_at(&prof, now_l.time());
+        let ritual = ritual_due(&db, &prof, &settings, window, now, now_l);
+        let session = focus::active(&db).unwrap_or(None);
+        let mut idle = idle_delay(&db, now);
+        if let Some(s) = session.as_ref().filter(|s| s.paused_at.is_none()) {
+            // Sayaç bitince soru gecikmesin.
+            let left = (s.target_secs() - s.elapsed(now)).clamp(1, IDLE_POLL_SECS);
+            idle = idle.min(Duration::from_secs(left.unsigned_abs()));
+        }
+        (prof, settings, cands, dues, idle, review, session, ritual)
     };
     let ctx = TickCtx {
         now_unix: now,
@@ -142,8 +181,15 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         window: window_at(&prof, now_l.time()),
         intensity: settings.intensity,
         quiet_until: settings.quiet_until,
+        focus: session.as_ref().map(|s| FocusTick {
+            id: s.id.clone(),
+            over: s.is_over(now),
+        }),
+        ritual,
+        welcome: settings.welcome_summary,
     };
     let snap = signals.snapshot();
+    focus_rt::sync_pill(app, session.is_some(), &snap);
     let popup_alive = app.get_webview_window("popup").is_some();
     let (req, pending) = {
         let mut core = lock(&state.core);
@@ -156,7 +202,7 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
             // Zamanlayıcının açtığı oturum her zaman tüm kategorilerden gelir.
             *lock(&state.review_deck) = None;
             if show_item(app, &item).is_err() {
-                lock(&state.core).on_closed(now_unix());
+                clear_popup_state(&state);
             }
         }
         Some(ShowRequest::Toast(id)) => {
@@ -164,7 +210,8 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         }
         None => {}
     }
-    if pending || !dues.is_empty() {
+    let asking = ctx.focus.as_ref().is_some_and(|f| f.over);
+    if pending || !dues.is_empty() || asking || ctx.ritual.is_some() {
         PENDING_POLL
     } else {
         idle

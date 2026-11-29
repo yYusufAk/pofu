@@ -41,6 +41,22 @@
         "resizable": false,
         "shadow": false,
         "center": true
+      },
+      {
+        "label": "focus",
+        "create": false,
+        "title": "Hadi odak",
+        "url": "focus.html",
+        "width": 330,
+        "height": 88,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "resizable": false,
+        "shadow": false
       }
     ],
     "security": {
@@ -49,7 +65,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

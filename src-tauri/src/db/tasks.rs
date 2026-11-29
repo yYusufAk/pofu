@@ -5,7 +5,7 @@ use crate::domain::{Difficulty, NewTask, Task, TaskPatch, TaskStatus};
 use crate::error::{AppError, AppResult};
 
 const MAX_TITLE: usize = 300;
-const COLS: &str = "id, title, difficulty, due_at, first_step, why, when_where, status, snooze_count, snoozed_until, started_at, parent_id, created_at, updated_at, completed_at";
+const COLS: &str = "id, title, difficulty, due_at, first_step, why, when_where, status, snooze_count, snoozed_until, started_at, parent_id, created_at, updated_at, completed_at, picked_day, picked_rank";
 
 fn row_to_task(r: &Row) -> rusqlite::Result<Task> {
     let status: String = r.get(7)?;
@@ -29,6 +29,8 @@ fn row_to_task(r: &Row) -> rusqlite::Result<Task> {
         created_at: r.get(12)?,
         updated_at: r.get(13)?,
         completed_at: r.get(14)?,
+        picked_day: r.get(15)?,
+        picked_rank: r.get(16)?,
     })
 }
 
@@ -164,6 +166,66 @@ pub fn set_first_step(conn: &Connection, id: &str, step: &str, now: i64) -> AppR
         "UPDATE tasks SET first_step=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL",
         &[&id, &step, &now],
     )
+}
+
+pub const MAX_PICKS: usize = 3;
+
+/// `day` gününün en önemli işlerini (en fazla 3, sırayla) belirler; o günün eski seçimi silinir.
+pub fn set_picks(conn: &Connection, day: &str, ids: &[String], now: i64) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE tasks SET picked_day=NULL, picked_rank=NULL, updated_at=?2 WHERE picked_day=?1",
+        params![day, now],
+    )?;
+    for (i, id) in ids.iter().take(MAX_PICKS).enumerate() {
+        tx.execute(
+            "UPDATE tasks SET picked_day=?2, picked_rank=?3, updated_at=?4 WHERE id=?1 AND deleted_at IS NULL",
+            params![id, day, i64::try_from(i + 1).unwrap_or(1), now],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// `day` için seçilmiş açık görevler, sırayla.
+pub fn picks(conn: &Connection, day: &str) -> AppResult<Vec<Task>> {
+    query(
+        conn,
+        "status='open' AND picked_day=?1 ORDER BY picked_rank",
+        &[&day],
+    )
+}
+
+/// Tek görevi günün işlerine ekler/çıkarır. Yer kalmadıysa (3 açık iş) hata verir.
+pub fn set_pick(conn: &Connection, id: &str, day: &str, on: bool, now: i64) -> AppResult<Task> {
+    let t = get(conn, id)?;
+    let already = t.picked_day.as_deref() == Some(day);
+    if on == already {
+        return Ok(t);
+    }
+    let mut ids: Vec<String> = picks(conn, day)?.into_iter().map(|t| t.id).collect();
+    if on {
+        if ids.len() >= MAX_PICKS {
+            return Err(AppError::Validation("picks full".into()));
+        }
+        ids.push(id.to_owned());
+    } else {
+        ids.retain(|x| x != id);
+    }
+    set_picks(conn, day, &ids, now)?;
+    get(conn, id)
+}
+
+/// `since`'ten beri biten işlerin başlıkları, en yenisi önce.
+pub fn done_titles_since(conn: &Connection, since: i64) -> AppResult<Vec<String>> {
+    Ok(query(
+        conn,
+        "status='done' AND completed_at >= ?1 ORDER BY completed_at DESC",
+        &[&since],
+    )?
+    .into_iter()
+    .map(|t| t.title)
+    .collect())
 }
 
 fn query(conn: &Connection, where_sql: &str, p: &[&dyn ToSql]) -> AppResult<Vec<Task>> {
@@ -333,5 +395,41 @@ mod tests {
             complete(&c, "yok", NOW),
             Err(AppError::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn picks_are_ordered_limited_and_per_day() {
+        let c = db::open_in_memory().unwrap();
+        let ids: Vec<String> = ["a", "b", "c", "d"]
+            .iter()
+            .map(|t| create(&c, new(t), NOW).unwrap().id)
+            .collect();
+        set_picks(&c, "2026-11-29", &[ids[2].clone(), ids[0].clone()], NOW).unwrap();
+        let titles = |day: &str| -> Vec<String> {
+            picks(&c, day)
+                .unwrap()
+                .into_iter()
+                .map(|t| t.title)
+                .collect()
+        };
+        assert_eq!(titles("2026-11-29"), ["c", "a"]);
+        assert!(titles("2026-11-30").is_empty());
+        // Yeniden seçim eskisinin yerine geçer; fazlası alınmaz
+        set_picks(&c, "2026-11-29", &ids, NOW).unwrap();
+        assert_eq!(titles("2026-11-29"), ["a", "b", "c"]);
+        // Tek tek ekle/çıkar
+        assert!(set_pick(&c, &ids[3], "2026-11-29", true, NOW).is_err());
+        set_pick(&c, &ids[1], "2026-11-29", false, NOW).unwrap();
+        set_pick(&c, &ids[3], "2026-11-29", true, NOW).unwrap();
+        assert_eq!(titles("2026-11-29"), ["a", "c", "d"]);
+        // Biten iş yer kaplamaz
+        complete(&c, &ids[0], NOW).unwrap();
+        set_pick(&c, &ids[1], "2026-11-29", true, NOW).unwrap();
+        assert_eq!(titles("2026-11-29"), ["c", "d", "b"]);
+        // Yarın için seçim bugünü bozmaz
+        set_picks(&c, "2026-11-30", &[ids[2].clone()], NOW).unwrap();
+        assert_eq!(titles("2026-11-30"), ["c"]);
+        assert_eq!(titles("2026-11-29"), ["d", "b"]);
+        assert_eq!(done_titles_since(&c, NOW).unwrap(), ["a"]);
     }
 }

@@ -48,11 +48,13 @@ pub fn run() {
             };
             let conn = db::open(&dir.join("hadi.db"))
                 .map_err(|e| Box::new(std::io::Error::other(e.to_string())))?;
+            let _ = db::focus::abandon_stale(&conn, runtime::now_unix());
             app.manage(AppState {
                 db: Mutex::new(conn),
                 data_dir: dir,
                 core: Mutex::new(SchedulerCore::default()),
                 current_nudge: Mutex::new(None),
+                current_payload: Mutex::new(None),
                 review_deck: Mutex::new(None),
             });
             runtime::build_tray(app)?;
@@ -70,8 +72,14 @@ pub fn run() {
             // Pop-up kullanıcı tarafından kapatılırsa (ör. Alt+F4) görev "kapandı" sayılır; bir sonraki gösterimde yeniden oluşturulur.
             if window.label() == "popup" && matches!(event, WindowEvent::CloseRequested { .. }) {
                 let app = window.app_handle();
-                runtime::lock(&app.state::<AppState>().core).on_closed(runtime::now_unix());
-                *runtime::lock(&app.state::<AppState>().current_nudge) = None;
+                runtime::clear_popup_state(&app.state::<AppState>());
+            }
+            // Hap kapatılırsa odak da biter.
+            if window.label() == "focus" && matches!(event, WindowEvent::CloseRequested { .. }) {
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = runtime::focus::finish(&app, "stopped");
+                });
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -86,6 +94,7 @@ pub fn run() {
             commands::profile::daymap_today,
             commands::profile::settings_get,
             commands::profile::settings_save,
+            commands::profile::settings_set_typed,
             commands::profile::autostart_enable,
             commands::profile::autostart_is_enabled,
             commands::profile::autostart_disable,
@@ -94,7 +103,17 @@ pub fn run() {
             commands::popup::popup_save_first_step,
             commands::popup::popup_close,
             commands::popup::popup_current,
+            commands::popup::popup_start_review,
             commands::popup::dev_trigger_now,
+            commands::focus::focus_current,
+            commands::focus::focus_start,
+            commands::focus::focus_toggle_pause,
+            commands::focus::focus_end,
+            commands::focus::focus_checkin,
+            commands::ritual::ritual_morning_save,
+            commands::ritual::ritual_evening_save,
+            commands::ritual::ritual_answer,
+            commands::ritual::task_pick,
             commands::reminders::reminders_list,
             commands::reminders::reminder_create,
             commands::reminders::reminder_update,

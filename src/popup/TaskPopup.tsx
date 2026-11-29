@@ -25,13 +25,14 @@ export default function TaskPopup({ task, mode, children, onStarted, onDone, onS
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onEscape();
-      if (mode === "task" && enterStartsTask(e.key, e.target)) onStarted();
+      if (mode === "main" && enterStartsTask(e.key, e.target)) onStarted();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [mode, onEscape, onStarted]);
 
-  const sub = task.firstStep ? t("popup.firstStep", { step: task.firstStep }) : (task.whenWhere ?? t("popup.nudge"));
+  // Plan (ne zaman, nerede) varsa hatırlatılır: "X olunca Y yaparım" başlamayı kolaylaştırır.
+  const sub = task.firstStep ? t("popup.firstStep", { step: task.firstStep }) : task.whenWhere ? t("popup.plan", { plan: task.whenWhere }) : t("popup.nudge");
 
   return (
     <div>

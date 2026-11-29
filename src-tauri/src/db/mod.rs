@@ -1,9 +1,11 @@
 pub mod backup;
 pub mod cards;
 pub mod decks;
+pub mod focus;
 pub mod profile;
 pub mod progress;
 pub mod reminders;
+pub mod rituals;
 pub mod tasks;
 
 use std::path::Path;

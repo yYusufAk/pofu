@@ -106,6 +106,7 @@ pub fn popup_reminder_action(
     state: State<'_, AppState>,
     reminder_id: String,
     action: ReminderAction,
+    nudge_id: Option<String>,
 ) -> AppResult<()> {
     let now = now_unix();
     {
@@ -133,7 +134,8 @@ pub fn popup_reminder_action(
                 reminders::skip_today(&db, &reminder_id, today, next_day, &SystemClock, now)?;
             }
         }
-        if let Some(n) = lock(&state.current_nudge).clone() {
+        // Hoş geldin özetinde her satırın kendi kaydı vardır; tek hatırlatıcıda açık pop-up'ınki.
+        if let Some(n) = nudge_id.or_else(|| lock(&state.current_nudge).clone()) {
             profile::log_nudge_action(&db, &n, action.as_str(), now)?;
         }
     }

@@ -4,7 +4,9 @@ use chrono::NaiveDateTime;
 
 use crate::domain::Intensity;
 use crate::engine::daymap::Window;
-use crate::engine::delivery::{AWAY_SECS, Delivery, Signals, SystemMode, decide};
+use crate::engine::delivery::{
+    AWAY_SECS, Delivery, Signals, SystemMode, TYPING_PAUSE_SECS, decide,
+};
 use crate::engine::score::{Candidate, hours_to_due, min_gap_min, pick_task};
 
 #[derive(Clone, Debug)]
@@ -14,6 +16,25 @@ pub struct TickCtx {
     pub window: Window,
     pub intensity: Intensity,
     pub quiet_until: Option<i64>,
+    /// Etkin odak oturumu: sürerken sadece tam saatli hatırlatıcılar gelir.
+    pub focus: Option<FocusTick>,
+    /// Bugün sorulması gereken sabah planı / akşam kapanışı.
+    pub ritual: Option<Ritual>,
+    /// Dönüşte birikenler tek kartta toplansın mı.
+    pub welcome: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FocusTick {
+    pub id: String,
+    /// Süre doldu: "Nasıl gitti?" sorulmalı.
+    pub over: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ritual {
+    Morning,
+    Evening,
 }
 
 /// Pop-up'ta gösterilen şey.
@@ -25,6 +46,12 @@ pub enum Item {
     Review,
     /// Az önce "Unuttum" denen kartların kısa tekrarı.
     Relearn,
+    /// Odak (ya da mola) süresi doldu.
+    FocusEnd(String),
+    Morning,
+    Evening,
+    /// Uzaktayken birikenlerin özeti.
+    Welcome,
 }
 
 /// Tekrar için hazır kartlar.
@@ -40,6 +67,12 @@ pub struct ReviewDue {
 pub const REVIEW_GAP_SECS: i64 = 75 * 60;
 /// Unutulan kartların kısa tekrarı, son oturumdan en az bu kadar sonra gelir.
 pub const RELEARN_GAP_SECS: i64 = 10 * 60;
+/// Sabah/akşam sorusu, başka bir pop-up kapandıktan en az bu kadar sonra gelir.
+const RITUAL_GAP_SECS: i64 = 5 * 60;
+/// Odak sorusu cevapsız kapatılırsa bu kadar sonra yeniden sorulur.
+const FOCUS_REASK_SECS: i64 = 5 * 60;
+/// Odak sorusu ve hoş geldin özeti, yazmanın bitmesini en fazla bu kadar bekler.
+const GENTLE_WAIT_SECS: i64 = 120;
 /// Israrcı modda bu kadar kart birikmişse pencere fark etmeksizin oturum açılır (Sessiz hariç).
 const REVIEW_BACKLOG: u32 = 10;
 
@@ -77,6 +110,15 @@ pub struct SchedulerCore {
     last_relearn_closed: Option<i64>,
     /// Son normal oturumdan beri kaç kısa tekrar yapıldı (bıktırmamak için sınırlı).
     relearn_streak: u8,
+    /// Herhangi bir pop-up'ın kapandığı son an.
+    last_any_closed: Option<i64>,
+    focus_over_since: Option<i64>,
+    /// (oturum, şu andan önce sorma)
+    focus_ask_after: Option<(String, i64)>,
+    /// Kullanıcı bilgisayar başında mı (açılışta henüz bilinmiyor → ilk tur "dönüş" sayılır).
+    present: bool,
+    /// Dönüş anı: biriken öğeler tek kartta gösterilmeyi bekliyor olabilir.
+    welcome_since: Option<i64>,
 }
 
 /// Pop-up penceresi bu kadar süre yoksa "gösteriliyor" durumu bırakılır (pencere oluşturulamadı / kapatıldı).
@@ -96,7 +138,10 @@ impl SchedulerCore {
     }
 
     pub fn on_closed(&mut self, now_unix: i64) {
-        match self.showing {
+        if self.showing.is_some() {
+            self.last_any_closed = Some(now_unix);
+        }
+        match self.showing.take() {
             Some(Item::Task(_)) => {
                 self.last_closed = Some(now_unix);
                 self.pending = None;
@@ -109,9 +154,16 @@ impl SchedulerCore {
                 self.last_relearn_closed = Some(now_unix);
                 self.relearn_streak = self.relearn_streak.saturating_add(1);
             }
-            _ => {}
+            Some(Item::FocusEnd(id)) => {
+                self.focus_ask_after = Some((id, now_unix + FOCUS_REASK_SECS));
+                self.last_closed = Some(now_unix);
+            }
+            // Bunlardan hemen sonra bir de görev pop-up'ı gelmesin.
+            Some(Item::Morning | Item::Evening | Item::Welcome) => {
+                self.last_closed = Some(now_unix);
+            }
+            Some(Item::Reminder(_)) | None => {}
         }
-        self.showing = None;
         self.showing_since = None;
     }
 
@@ -192,9 +244,104 @@ impl SchedulerCore {
         self.tick_with_review(ctx, reminders, None, cands, s)
     }
 
+    fn is_away(s: &Signals) -> bool {
+        s.mode == SystemMode::Locked || s.idle_secs >= AWAY_SECS
+    }
+
+    /// Kullanıcının gidip gelmesini izler. Uzakta, kilitli ya da "sessiz"den dönüş bir kez işaretlenir.
+    fn track_presence(&mut self, ctx: &TickCtx, s: &Signals) {
+        let muted = ctx.quiet_until.is_some_and(|q| q > ctx.now_unix);
+        if Self::is_away(s) || muted {
+            self.present = false;
+            self.welcome_since = None;
+        } else if !self.present {
+            self.present = true;
+            self.welcome_since = Some(ctx.now_unix);
+        }
+    }
+
+    /// Dönüşte birikenler: en az 2 hatırlatıcı ya da 1 hatırlatıcı + görev/kart varsa tek kartta özet.
+    /// `Some(r)` → karar verildi (göster ya da biraz bekle); `None` → özet gerekmiyor, normal akış.
+    fn tick_welcome(
+        &mut self,
+        ctx: &TickCtx,
+        reminders: &[ReminderDue],
+        review: Option<&ReviewDue>,
+        cands: &[Candidate],
+        s: &Signals,
+    ) -> Option<Option<ShowRequest>> {
+        let since = self.welcome_since?;
+        if !ctx.welcome || s.mode != SystemMode::Normal {
+            return None;
+        }
+        let quiet = ctx.window == Window::Quiet;
+        let due = reminders.iter().filter(|r| r.exact || !quiet).count();
+        let extra = !quiet
+            && (self.review_in_order(ctx, review)
+                || pick_task(cands, ctx.window, ctx.now_unix, ctx.intensity).is_some());
+        if due < 2 && !(due == 1 && extra) {
+            self.welcome_since = None;
+            return None;
+        }
+        if s.idle_secs >= TYPING_PAUSE_SECS || ctx.now_unix - since >= GENTLE_WAIT_SECS {
+            self.welcome_since = None;
+            return Some(self.show(Item::Welcome, ctx.now_unix));
+        }
+        Some(None)
+    }
+
+    /// Odak sürerken: sadece tam saatli hatırlatıcılar; süre dolunca nazikçe "Nasıl gitti?".
+    fn tick_focus(
+        &mut self,
+        ctx: &TickCtx,
+        f: &FocusTick,
+        reminders: &[ReminderDue],
+        s: &Signals,
+    ) -> Option<ShowRequest> {
+        self.pending = None;
+        self.welcome_since = None;
+        let exact: Vec<ReminderDue> = reminders.iter().filter(|r| r.exact).cloned().collect();
+        if let Some(Some(req)) = self.tick_reminders(ctx, &exact, s) {
+            return Some(req);
+        }
+        if !f.over {
+            self.focus_over_since = None;
+            return None;
+        }
+        let since = *self.focus_over_since.get_or_insert(ctx.now_unix);
+        let postponed = self
+            .focus_ask_after
+            .as_ref()
+            .is_some_and(|(id, t)| *id == f.id && ctx.now_unix < *t);
+        let screen_free = !matches!(s.mode, SystemMode::Fullscreen | SystemMode::Presentation);
+        let calm = s.idle_secs >= TYPING_PAUSE_SECS || ctx.now_unix - since >= GENTLE_WAIT_SECS;
+        if postponed || Self::is_away(s) || !screen_free || !calm {
+            return None;
+        }
+        self.show(Item::FocusEnd(f.id.clone()), ctx.now_unix)
+    }
+
+    fn ritual_ready(&self, ctx: &TickCtx, s: &Signals) -> Option<Item> {
+        let gap_ok = self
+            .last_any_closed
+            .is_none_or(|l| ctx.now_unix - l >= RITUAL_GAP_SECS);
+        if !gap_ok || decide(s, 0) != Delivery::ShowNow {
+            return None;
+        }
+        ctx.ritual.map(|r| match r {
+            Ritual::Morning => Item::Morning,
+            Ritual::Evening => Item::Evening,
+        })
+    }
+
     /// Tekrar oturumu: kart hazırsa, uygun pencerede (düşüş/ikinci dalga/yavaşlama ya da Israrcı birikim),
     /// son oturumdan 75 dk sonra ve bir kırılma noktasında.
     fn review_ready(&self, ctx: &TickCtx, review: Option<&ReviewDue>, s: &Signals) -> bool {
+        self.review_in_order(ctx, review) && decide(s, 0) == Delivery::ShowNow
+    }
+
+    /// Pencere ve aralık uygun mu (kırılma noktasına bakmadan).
+    fn review_in_order(&self, ctx: &TickCtx, review: Option<&ReviewDue>) -> bool {
         let Some(r) = review.filter(|r| r.cards_ready > 0) else {
             return false;
         };
@@ -206,7 +353,7 @@ impl SchedulerCore {
         let gap_ok = self
             .last_review_closed
             .is_none_or(|l| ctx.now_unix - l >= REVIEW_GAP_SECS);
-        window_ok && gap_ok && decide(s, 0) == Delivery::ShowNow
+        window_ok && gap_ok
     }
 
     /// Kısa tekrar: "Unuttum" denen kartların arası dolduysa, pencereye bakmadan bir kırılma noktasında.
@@ -235,8 +382,16 @@ impl SchedulerCore {
         cands: &[Candidate],
         s: &Signals,
     ) -> Option<ShowRequest> {
+        self.track_presence(ctx, s);
         if self.showing.is_some() {
             return None;
+        }
+        if let Some(f) = &ctx.focus {
+            return self.tick_focus(ctx, f, reminders, s);
+        }
+        self.focus_over_since = None;
+        if let Some(decision) = self.tick_welcome(ctx, reminders, review, cands, s) {
+            return decision;
         }
         if let Some(decision) = self.tick_reminders(ctx, reminders, s) {
             return decision;
@@ -244,6 +399,9 @@ impl SchedulerCore {
         if ctx.window == Window::Quiet || ctx.quiet_until.is_some_and(|q| q > ctx.now_unix) {
             self.pending = None;
             return None;
+        }
+        if let Some(item) = self.ritual_ready(ctx, s) {
+            return self.show(item, ctx.now_unix);
         }
         if self.review_ready(ctx, review, s) {
             return self.show(Item::Review, ctx.now_unix);
@@ -313,8 +471,11 @@ mod tests {
                 created_at: T - 3600,
                 updated_at: T - 3600,
                 completed_at: None,
+                picked_day: None,
+                picked_rank: None,
             },
             shown_today: 0,
+            day_end: None,
         }
     }
 
@@ -325,6 +486,9 @@ mod tests {
             window,
             intensity: Intensity::Insistent,
             quiet_until: None,
+            focus: None,
+            ritual: None,
+            welcome: false,
         }
     }
 
@@ -958,6 +1122,226 @@ mod tests {
         assert_eq!(
             core.tick_with_review(&ctx(T, Window::Dip), &[], Some(&relearn(3)), &[], &SHOW),
             Some(ShowRequest::Show(Item::Review))
+        );
+    }
+
+    fn due_exact(id: &str) -> ReminderDue {
+        ReminderDue {
+            id: id.into(),
+            fire_at: T,
+            exact: true,
+            flex_secs: 0,
+        }
+    }
+    fn due_flex(id: &str) -> ReminderDue {
+        ReminderDue {
+            id: id.into(),
+            fire_at: T,
+            exact: false,
+            flex_secs: 1800,
+        }
+    }
+    fn focusing(now: i64, over: bool) -> TickCtx {
+        TickCtx {
+            focus: Some(FocusTick {
+                id: "f1".into(),
+                over,
+            }),
+            ..ctx(now, Window::Peak)
+        }
+    }
+    const AWAY: Signals = Signals {
+        idle_secs: 600,
+        fg_changed_secs_ago: None,
+        mode: SystemMode::Normal,
+        own_app_focused: false,
+    };
+
+    #[test]
+    fn focus_silences_everything_but_exact_reminders() {
+        let mut core = SchedulerCore::default();
+        let cands = [cand("a")];
+        let r = ReviewDue {
+            cards_ready: 20,
+            relearn_ready: 3,
+        };
+        let mut c = focusing(T, false);
+        c.ritual = Some(Ritual::Morning);
+        assert_eq!(
+            core.tick_with_review(&c, &[due_flex("f")], Some(&r), &cands, &SHOW),
+            None
+        );
+        assert_eq!(
+            core.tick_with_review(
+                &c,
+                &[due_flex("f"), due_exact("e")],
+                Some(&r),
+                &cands,
+                &SHOW
+            ),
+            Some(ShowRequest::Show(Item::Reminder("e".into())))
+        );
+    }
+
+    #[test]
+    fn focus_end_asks_at_a_pause_and_again_five_minutes_later_if_ignored() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&focusing(T, true), &[], &[], &TYPING), None);
+        // Yazıyor ama 2 dk'dan fazla beklemez
+        assert_eq!(
+            core.tick(&focusing(T + 120, true), &[], &[], &TYPING),
+            Some(ShowRequest::Show(Item::FocusEnd("f1".into())))
+        );
+        core.on_closed(T + 130);
+        assert_eq!(core.tick(&focusing(T + 200, true), &[], &[], &SHOW), None);
+        assert_eq!(
+            core.tick(&focusing(T + 430, true), &[], &[], &SHOW),
+            Some(ShowRequest::Show(Item::FocusEnd("f1".into())))
+        );
+        core.on_closed(T + 440);
+        // Yeni oturum beklemez
+        let mut next = focusing(T + 450, true);
+        next.focus = Some(FocusTick {
+            id: "f2".into(),
+            over: true,
+        });
+        assert_eq!(
+            core.tick(&next, &[], &[], &SHOW),
+            Some(ShowRequest::Show(Item::FocusEnd("f2".into())))
+        );
+    }
+
+    #[test]
+    fn focus_end_waits_for_return_and_fullscreen() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(core.tick(&focusing(T, true), &[], &[], &AWAY), None);
+        assert_eq!(
+            core.tick(&focusing(T + 900, true), &[], &[], &FULLSCREEN),
+            None
+        );
+        assert!(
+            core.tick(&focusing(T + 905, true), &[], &[], &SHOW)
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn after_a_focus_question_tasks_keep_their_gap() {
+        let mut core = SchedulerCore::default();
+        core.force(Item::FocusEnd("f1".into()), T);
+        core.on_closed(T);
+        let cands = [cand("a")];
+        assert_eq!(
+            core.tick(&ctx(T + 60, Window::Dip), &[], &cands, &SHOW),
+            None
+        );
+        assert!(
+            core.tick(&ctx(T + 25 * 60, Window::Dip), &[], &cands, &SHOW)
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn rituals_come_at_a_breakpoint_and_not_right_after_another_popup() {
+        let mut core = SchedulerCore::default();
+        let at = |now| TickCtx {
+            ritual: Some(Ritual::Morning),
+            ..ctx(now, Window::WarmUp)
+        };
+        assert_eq!(core.tick(&at(T), &[], &[], &TYPING), None);
+        assert_eq!(
+            core.tick(&at(T + 5), &[], &[], &SHOW),
+            Some(ShowRequest::Show(Item::Morning))
+        );
+        core.on_closed(T + 60);
+        assert_eq!(core.tick(&at(T + 120), &[], &[], &SHOW), None);
+        let mut evening = at(T + 60 + 300);
+        evening.ritual = Some(Ritual::Evening);
+        assert_eq!(
+            core.tick(&evening, &[], &[], &SHOW),
+            Some(ShowRequest::Show(Item::Evening))
+        );
+        // Sessiz pencerede sorulmaz
+        let mut night = SchedulerCore::default();
+        let mut q = at(T);
+        q.window = Window::Quiet;
+        assert_eq!(night.tick(&q, &[], &[], &SHOW), None);
+    }
+
+    fn welcoming(now: i64) -> TickCtx {
+        TickCtx {
+            welcome: true,
+            ..ctx(now, Window::Dip)
+        }
+    }
+    const BACK: Signals = Signals {
+        idle_secs: 3,
+        fg_changed_secs_ago: None,
+        mode: SystemMode::Normal,
+        own_app_focused: false,
+    };
+
+    #[test]
+    fn return_collects_waiting_items_into_one_card() {
+        let mut core = SchedulerCore::default();
+        // Başta: kimse yokken bir şey gösterilmez
+        let dues = [due_exact("a"), due_exact("b"), due_flex("c")];
+        assert_eq!(core.tick(&welcoming(T), &dues, &[], &AWAY), None);
+        // Döndü ama yazıyor: tek tek de açma, az bekle
+        assert_eq!(core.tick(&welcoming(T + 10), &dues, &[], &TYPING), None);
+        assert_eq!(
+            core.tick(&welcoming(T + 15), &dues, &[], &BACK),
+            Some(ShowRequest::Show(Item::Welcome))
+        );
+        core.on_closed(T + 40);
+        // Bir kez: sonrasında tek hatırlatıcı normal gelir
+        assert_eq!(
+            core.tick(&welcoming(T + 60), &[due_exact("d")], &[], &BACK),
+            Some(ShowRequest::Show(Item::Reminder("d".into())))
+        );
+    }
+
+    #[test]
+    fn a_single_waiting_reminder_is_shown_directly_unless_there_is_more() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick(&welcoming(T), &[due_exact("a")], &[], &BACK),
+            Some(ShowRequest::Show(Item::Reminder("a".into())))
+        );
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick(&welcoming(T), &[due_exact("a")], &[cand("g")], &BACK),
+            Some(ShowRequest::Show(Item::Welcome))
+        );
+    }
+
+    #[test]
+    fn welcome_can_be_turned_off_and_follows_the_end_of_quiet() {
+        let dues = [due_exact("a"), due_exact("b")];
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick(&ctx(T, Window::Dip), &dues, &[], &BACK),
+            Some(ShowRequest::Show(Item::Reminder("a".into())))
+        );
+        let mut core = SchedulerCore::default();
+        core.tick(&welcoming(T), &[], &[], &BACK);
+        let mut muted = welcoming(T + 60);
+        muted.quiet_until = Some(T + 3600);
+        assert_eq!(core.tick(&muted, &dues, &[], &BACK), None);
+        assert_eq!(
+            core.tick(&welcoming(T + 3601), &dues, &[], &BACK),
+            Some(ShowRequest::Show(Item::Welcome))
+        );
+    }
+
+    #[test]
+    fn reminders_arriving_while_present_are_not_merged() {
+        let mut core = SchedulerCore::default();
+        core.tick(&welcoming(T), &[], &[], &BACK);
+        let dues = [due_exact("a"), due_exact("b")];
+        assert_eq!(
+            core.tick(&welcoming(T + 60), &dues, &[], &BACK),
+            Some(ShowRequest::Show(Item::Reminder("a".into())))
         );
     }
 }

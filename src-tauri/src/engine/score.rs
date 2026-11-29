@@ -13,6 +13,8 @@ const DUE_SOON_HOURS: f64 = 24.0;
 pub struct Candidate {
     pub task: Task,
     pub shown_today: u32,
+    /// Bugünün en önemli işlerindense günün bitişi (unix): o an son tarih gibi sayılır.
+    pub day_end: Option<i64>,
 }
 
 /// 1/(1 + k·saat). Süresi geçmişse 1.0, tarihsizse 0.15.
@@ -81,16 +83,27 @@ pub fn hours_to_due(t: &Task, now: i64) -> Option<f64> {
     t.due_at.map(|d| (d - now) as f64 / 3600.0)
 }
 
+/// Günün en önemli işleri, diğer tarihsiz işlerden günde bu kadar fazla hatırlatılabilir.
+const PICKED_EXTRA: u32 = 2;
+
 fn eligible(c: &Candidate, now: i64, i: Intensity) -> bool {
     let t = &c.task;
     let recently_started = t.started_at.is_some_and(|s| now - s < STARTED_QUIET_SECS);
     let snoozed = t.snoozed_until.is_some_and(|u| u > now);
-    let capped = t.due_at.is_none() && c.shown_today >= daily_cap_undated(i);
+    let cap = daily_cap_undated(i) + if c.day_end.is_some() { PICKED_EXTRA } else { 0 };
+    let capped = t.due_at.is_none() && c.shown_today >= cap;
     !recently_started && !snoozed && !capped
 }
 
-fn score(t: &Task, window: Window, now: i64) -> f64 {
-    let h = hours_to_due(t, now);
+fn score(c: &Candidate, window: Window, now: i64) -> f64 {
+    let t = &c.task;
+    let own = hours_to_due(t, now);
+    // Seçilmiş iş bugün bitsin isteniyor: günün sonu da bir son tarihtir.
+    let h = match (own, c.day_end) {
+        (Some(a), Some(e)) => Some(a.min((e - now) as f64 / 3600.0)),
+        (None, Some(e)) => Some((e - now) as f64 / 3600.0),
+        (own, None) => own,
+    };
     let age_days = (now - t.created_at) as f64 / 86_400.0;
     urgency(h) * fit(window, t.difficulty, h) * neglect_bonus(age_days)
 }
@@ -100,7 +113,7 @@ pub fn pick_task(cands: &[Candidate], window: Window, now: i64, i: Intensity) ->
     cands
         .iter()
         .filter(|c| eligible(c, now, i))
-        .map(|c| (score(&c.task, window, now), &c.task))
+        .map(|c| (score(c, window, now), &c.task))
         .filter(|(s, _)| *s > MIN_SCORE)
         .max_by(|(sa, ta), (sb, tb)| sa.total_cmp(sb).then(tb.created_at.cmp(&ta.created_at)))
         .map(|(_, t)| t.id.clone())
@@ -131,6 +144,8 @@ mod tests {
             created_at: NOW - 3600,
             updated_at: NOW - 3600,
             completed_at: None,
+            picked_day: None,
+            picked_rank: None,
         }
     }
 
@@ -138,6 +153,7 @@ mod tests {
         Candidate {
             task: t,
             shown_today: 0,
+            day_end: None,
         }
     }
 
@@ -203,6 +219,7 @@ mod tests {
         let capped = Candidate {
             task: task("doldu", Difficulty::Easy),
             shown_today: 3,
+            day_end: None,
         };
         assert_eq!(
             pick_task(
@@ -236,5 +253,40 @@ mod tests {
         assert_eq!(daily_cap_undated(Intensity::Insistent), 3);
         assert_eq!(daily_cap_undated(Intensity::Balanced), 2);
         assert_eq!(daily_cap_undated(Intensity::Calm), 1);
+    }
+
+    #[test]
+    fn picked_for_today_comes_before_other_undated_tasks() {
+        let mut cands = vec![
+            c(task("eski", Difficulty::Easy)),
+            c(task("secili", Difficulty::Easy)),
+        ];
+        cands[0].task.created_at = NOW - 6 * 86_400;
+        assert_eq!(
+            pick_task(&cands, Window::WarmUp, NOW, Intensity::Insistent).as_deref(),
+            Some("eski")
+        );
+        cands[1].day_end = Some(NOW + 8 * 3600);
+        assert_eq!(
+            pick_task(&cands, Window::WarmUp, NOW, Intensity::Insistent).as_deref(),
+            Some("secili")
+        );
+    }
+
+    #[test]
+    fn picked_tasks_may_be_shown_a_bit_more_often() {
+        let mut k = c(task("secili", Difficulty::Easy));
+        k.shown_today = 3;
+        assert_eq!(
+            pick_task(&[k.clone()], Window::WarmUp, NOW, Intensity::Insistent),
+            None
+        );
+        k.day_end = Some(NOW + 8 * 3600);
+        assert!(pick_task(&[k.clone()], Window::WarmUp, NOW, Intensity::Insistent).is_some());
+        k.shown_today = 5;
+        assert_eq!(
+            pick_task(&[k], Window::WarmUp, NOW, Intensity::Insistent),
+            None
+        );
     }
 }

@@ -4,13 +4,20 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
+use super::scheduler_loop::{candidates, reminder_dues};
 use super::windows::show_popup_no_activate;
-use super::{AppState, EV_POPUP_SHOW, emit_reminders_changed, lock, now_unix};
+use super::{
+    AppState, EV_POPUP_SHOW, day_key, day_start_unix, emit_reminders_changed, lock, now_local,
+    now_unix,
+};
 use crate::clock::SystemClock;
-use crate::db::{cards, profile, reminders, tasks};
+use crate::db::{cards, focus, profile, reminders, tasks};
 use crate::domain::{Card, Reminder, Task};
+use crate::engine::daymap::{Window, window_at};
+use crate::engine::focus::FocusSession;
 use crate::engine::fsrs::{CardState, Memory, preview};
 use crate::engine::scheduler::Item;
+use crate::engine::score::pick_task;
 use crate::error::{AppError, AppResult};
 
 #[derive(Serialize, Clone, Debug)]
@@ -32,7 +39,44 @@ pub enum PopupItem {
         previews: Vec<[i64; 4]>,
         /// Az önce unutulan kartların kısa tekrarı mı.
         short: bool,
+        /// Cevaplar yazılarak mı veriliyor.
+        typed: bool,
     },
+    /// Odak ya da mola süresi doldu.
+    Focus {
+        session: FocusSession,
+        /// Geçen süre (dakika).
+        minutes: i64,
+        focus_min: u16,
+        break_min: u16,
+    },
+    /// Sabah planı: açık işler ve (dün akşamdan) seçili olanlar.
+    Morning {
+        tasks: Vec<Task>,
+        picked: Vec<String>,
+    },
+    /// Akşam kapanışı: günün özeti ve yarın için iş seçimi.
+    Evening {
+        done: Vec<String>,
+        cards: u32,
+        focus_min: u32,
+        tasks: Vec<Task>,
+    },
+    /// Uzaktayken birikenler.
+    Welcome {
+        reminders: Vec<WaitingReminder>,
+        task: Option<Task>,
+        cards: u32,
+    },
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct WaitingReminder {
+    /// Bu satırın kendi gösterim kaydı (cevap buraya işlenir).
+    pub nudge_id: String,
+    pub reminder: Reminder,
+    pub fire_at: i64,
 }
 
 /// Oturumdaki en fazla kart sayısı.
@@ -54,7 +98,7 @@ pub fn build_session(
     let left = cards::counts(
         db,
         now,
-        super::day_start_unix(prof.as_ref()),
+        day_start_unix(prof.as_ref()),
         settings.new_per_day,
         deck,
     )?
@@ -145,9 +189,107 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
                 cards,
                 previews,
                 short,
+                typed: profile::get_settings(db).unwrap_or_default().typed_answers,
             }
         }
+        Item::FocusEnd(_) => {
+            let session =
+                focus::active(db)?.ok_or_else(|| AppError::NotFound("focus session".into()))?;
+            let s = profile::get_settings(db).unwrap_or_default();
+            PopupItem::Focus {
+                minutes: session.elapsed(now_unix()).min(session.target_secs()) / 60,
+                session,
+                focus_min: s.focus_min,
+                break_min: s.break_min,
+            }
+        }
+        Item::Morning => {
+            let prof = profile::get_profile(db)?;
+            PopupItem::Morning {
+                picked: tasks::picks(db, &day_key(prof.as_ref()))?
+                    .into_iter()
+                    .map(|t| t.id)
+                    .collect(),
+                tasks: tasks::list_open(db)?,
+            }
+        }
+        Item::Evening => {
+            let prof = profile::get_profile(db)?;
+            let since = day_start_unix(prof.as_ref());
+            PopupItem::Evening {
+                done: tasks::done_titles_since(db, since)?,
+                cards: cards::reviews_since(db, since)?,
+                focus_min: focus::minutes_since(db, since, now_unix())?,
+                tasks: tasks::list_open(db)?,
+            }
+        }
+        Item::Welcome => welcome(db)?,
     })
+}
+
+/// Birikenlerin özeti. Hatırlatıcılar burada "gösterildi" sayılıp sonraki zamanına ilerler; her birinin kendi kaydı açılır.
+fn welcome(db: &rusqlite::Connection) -> AppResult<PopupItem> {
+    let now = now_unix();
+    let prof = profile::get_profile(db)?.ok_or_else(|| AppError::NotFound("profile".into()))?;
+    let settings = profile::get_settings(db).unwrap_or_default();
+    let window = window_at(&prof, now_local().time());
+    let quiet = window == Window::Quiet;
+    let mut dues = reminder_dues(db, &prof, now, now_local())?;
+    dues.retain(|d| d.exact || !quiet);
+    dues.sort_by_key(|d| d.fire_at);
+    let mut waiting = Vec::new();
+    for d in dues {
+        let Ok(reminder) = reminders::get(db, &d.id) else {
+            continue;
+        };
+        let nudge_id = profile::log_nudge_shown(db, "reminder", &d.id, now)?;
+        reminders::mark_shown(db, &d.id, &SystemClock, now)?;
+        waiting.push(WaitingReminder {
+            nudge_id,
+            reminder,
+            fire_at: d.fire_at,
+        });
+    }
+    if waiting.is_empty() {
+        return Err(AppError::NotFound("waiting reminders".into()));
+    }
+    let (task, cards) = if quiet {
+        (None, 0)
+    } else {
+        let id = pick_task(
+            &candidates(db, Some(&prof))?,
+            window,
+            now,
+            settings.intensity,
+        );
+        let k = cards::counts(
+            db,
+            now,
+            day_start_unix(Some(&prof)),
+            settings.new_per_day,
+            None,
+        )?;
+        (
+            id.and_then(|id| tasks::get(db, &id).ok()),
+            k.due + k.new_available,
+        )
+    };
+    Ok(PopupItem::Welcome {
+        reminders: waiting,
+        task,
+        cards,
+    })
+}
+
+/// Pencere boyutu (mantıksal piksel): listeli kartlar daha uzun.
+fn size_of(content: &PopupItem) -> (f64, f64) {
+    match content {
+        PopupItem::Morning { .. } | PopupItem::Evening { .. } | PopupItem::Welcome { .. } => {
+            (460.0, 600.0)
+        }
+        PopupItem::Review { typed: true, .. } => (460.0, 480.0),
+        _ => (460.0, 430.0),
+    }
 }
 
 fn kind_and_id(item: &Item) -> (&'static str, &str) {
@@ -156,6 +298,10 @@ fn kind_and_id(item: &Item) -> (&'static str, &str) {
         Item::Reminder(id) => ("reminder", id),
         Item::Review => ("review", "session"),
         Item::Relearn => ("review", "relearn"),
+        Item::FocusEnd(id) => ("focus", id),
+        Item::Morning => ("ritual", "morning"),
+        Item::Evening => ("ritual", "evening"),
+        Item::Welcome => ("welcome", "summary"),
     }
 }
 
@@ -175,10 +321,11 @@ pub fn show_item(app: &AppHandle, item: &Item) -> AppResult<()> {
         payload(&db, nudge_id, content)?
     };
     *lock(&state.current_nudge) = Some(payload.nudge_id.clone());
-    if matches!(item, Item::Reminder(_)) {
+    *lock(&state.current_payload) = Some(payload.clone());
+    if matches!(item, Item::Reminder(_) | Item::Welcome) {
         emit_reminders_changed(app);
     }
-    if !show_popup_no_activate(app) {
+    if !show_popup_no_activate(app, size_of(&payload.item)) {
         return Err(AppError::Other("popup window could not be created".into()));
     }
     app.emit_to("popup", EV_POPUP_SHOW, payload)
@@ -212,18 +359,12 @@ pub fn toast_reminder(app: &AppHandle, reminder_id: &str) -> AppResult<()> {
 }
 
 /// Şu an gösterilen pop-up (pop-up sayfası geç yüklenirse içeriği buradan alır).
-pub fn current_popup(app: &AppHandle) -> AppResult<Option<PopupPayload>> {
+pub fn current_popup(app: &AppHandle) -> Option<PopupPayload> {
     let state = app.state::<AppState>();
-    let Some(item) = lock(&state.core).showing_item().cloned() else {
-        return Ok(None);
-    };
-    let Some(nudge_id) = lock(&state.current_nudge).clone() else {
-        return Ok(None);
-    };
-    let db = lock(&state.db);
-    let deck = lock(&state.review_deck).clone();
-    let content = load(&db, &item, deck.as_deref())?;
-    Ok(Some(payload(&db, nudge_id, content)?))
+    if !lock(&state.core).is_showing() {
+        return None;
+    }
+    lock(&state.current_payload).clone()
 }
 
 #[cfg(test)]

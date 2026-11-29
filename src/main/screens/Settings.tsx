@@ -72,6 +72,9 @@ function Segments<T extends string>({ value, options, onChange, label }: { value
 
 const field = "rounded-xl bg-soft px-3 py-2 text-[15px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
+const FOCUS_MINUTES = [15, 25, 45, 0];
+const BREAK_MINUTES = [5, 10, 15];
+
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const { settings, profile, setSettings, setProfile, setRedoOnboarding, refresh, beginSettingsSave, endSettingsSave } = useApp();
@@ -182,6 +185,40 @@ export default function SettingsScreen() {
         </Row>
       </Section>
 
+      <Section title={t("settings.focus.title")}>
+        <Row label={t("settings.focus.length")} hint={settings.focusMin === 0 ? t("settings.focus.freeHint") : undefined}>
+          <Segments
+            value={String(settings.focusMin)}
+            options={FOCUS_MINUTES.map((m) => [String(m), m === 0 ? t("settings.focus.free") : t("settings.focus.minutes", { n: m })])}
+            onChange={(v) => void update({ focusMin: Number(v) })}
+            label={t("settings.focus.length")}
+          />
+        </Row>
+        <Row label={t("settings.focus.break")}>
+          <Segments
+            value={String(settings.breakMin)}
+            options={BREAK_MINUTES.map((m) => [String(m), t("settings.focus.minutes", { n: m })])}
+            onChange={(v) => void update({ breakMin: Number(v) })}
+            label={t("settings.focus.break")}
+          />
+        </Row>
+        <Row label={t("settings.focus.onStart")} hint={t("settings.focus.onStartHint")}>
+          <Toggle on={settings.focusOnStart} onChange={(focusOnStart) => void update({ focusOnStart })} label={t("settings.focus.onStart")} />
+        </Row>
+      </Section>
+
+      <Section title={t("settings.flow.title")}>
+        <Row label={t("settings.flow.morning")} hint={t("settings.flow.morningHint")}>
+          <Toggle on={settings.morningPlan} onChange={(morningPlan) => void update({ morningPlan })} label={t("settings.flow.morning")} />
+        </Row>
+        <Row label={t("settings.flow.evening")} hint={t("settings.flow.eveningHint")}>
+          <Toggle on={settings.eveningClose} onChange={(eveningClose) => void update({ eveningClose })} label={t("settings.flow.evening")} />
+        </Row>
+        <Row label={t("settings.flow.welcome")} hint={t("settings.flow.welcomeHint")}>
+          <Toggle on={settings.welcomeSummary} onChange={(welcomeSummary) => void update({ welcomeSummary })} label={t("settings.flow.welcome")} />
+        </Row>
+      </Section>
+
       <Section title={t("settings.memory.title")}>
         <Row label={t("settings.memory.newPerDay")}>
           <span className="flex items-center gap-3">
@@ -197,6 +234,9 @@ export default function SettingsScreen() {
             />
             <span className="w-8 text-right font-display text-lg font-bold tabular-nums">{settings.newPerDay}</span>
           </span>
+        </Row>
+        <Row label={t("settings.memory.typed")} hint={t("settings.memory.typedHint")}>
+          <Toggle on={settings.typedAnswers} onChange={(typedAnswers) => void update({ typedAnswers })} label={t("settings.memory.typed")} />
         </Row>
       </Section>
 

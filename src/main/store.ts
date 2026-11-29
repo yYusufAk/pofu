@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { daymapToday, profileGet, remindersList, settingsGet, tasksList } from "../shared/api";
-import type { DayMap, DayProfile, Reminder, Settings, Task } from "../shared/types";
+import { daymapToday, focusCurrent, profileGet, remindersList, settingsGet, tasksList } from "../shared/api";
+import type { DayMap, DayProfile, FocusSession, Reminder, Settings, Task } from "../shared/types";
 
 export type Screen = "today" | "reminders" | "memory" | "progress" | "settings";
 
@@ -11,6 +11,7 @@ interface AppStore {
   daymap: DayMap | null;
   reminders: Reminder[];
   settings: Settings | null;
+  focus: FocusSession | null;
   redoOnboarding: boolean;
   screen: Screen;
   setRedoOnboarding: (v: boolean) => void;
@@ -33,6 +34,7 @@ export const useApp = create<AppStore>((set, get) => ({
   daymap: null,
   reminders: [],
   settings: null,
+  focus: null,
   redoOnboarding: false,
   screen: "today",
   setRedoOnboarding: (redoOnboarding) => set({ redoOnboarding }),
@@ -44,9 +46,9 @@ export const useApp = create<AppStore>((set, get) => ({
   setScreen: (screen) => set({ screen }),
   refresh: async (force = false) => {
     const profile = (force ? null : get().profile) ?? (await profileGet());
-    const [tasks, daymap, settings] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null), settingsGet()]);
+    const [tasks, daymap, settings, focus] = await Promise.all([tasksList(), profile ? daymapToday() : Promise.resolve(null), settingsGet(), focusCurrent()]);
     // Ayarlar ekranı o sırada kaydediyorsa (iyimser güncelleme) eski kopyayla ezme.
-    set((s) => ({ loaded: true, profile, tasks, daymap, settings: s.settingsSaving > 0 ? s.settings : settings }));
+    set((s) => ({ loaded: true, profile, tasks, daymap, focus, settings: s.settingsSaving > 0 ? s.settings : settings }));
   },
   setProfile: (profile) => set({ profile }),
 }));

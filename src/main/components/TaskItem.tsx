@@ -2,15 +2,24 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { listItem } from "../../shared/motion";
 import { useTranslation } from "react-i18next";
-import { taskComplete, taskDelete, taskReopen } from "../../shared/api";
+import { focusStart, taskComplete, taskDelete, taskPick, taskReopen } from "../../shared/api";
 import { formatRemaining } from "../../shared/format";
 import type { Task } from "../../shared/types";
+import { useApp } from "../store";
 import DifficultyDot from "./DifficultyDot";
 import Icon from "./Icon";
 import TaskEditor from "./TaskEditor";
 
-export default function TaskItem({ task }: { task: Task }) {
+/** `on`: her zaman görünür ve renkli; değilse satırın üstüne gelince belirir. */
+const rowBtn = (on = false) =>
+  `grid h-8 w-8 shrink-0 place-items-center rounded-full transition-opacity focus-visible:outline-2 focus-visible:outline-primary ${
+    on ? "text-primary" : "text-muted opacity-0 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+  }`;
+
+/** `picked`: bugünün en önemli işlerinden mi (sırası), `canPick`: seçilebilecek yer var mı. */
+export default function TaskItem({ task, picked = false, canPick = true }: { task: Task; picked?: boolean; canPick?: boolean }) {
   const { t } = useTranslation();
+  const focusing = useApp((s) => s.focus?.taskId === task.id);
   const [editing, setEditing] = useState(false);
   const done = task.status === "done";
   const due = task.dueAt && !done ? formatRemaining(task.dueAt, Math.floor(Date.now() / 1000)) : null;
@@ -53,14 +62,37 @@ export default function TaskItem({ task }: { task: Task }) {
             {due.overdue ? t("today.overdue") : t("today.dueIn", { time: due.text })}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => void taskDelete(task.id)}
-          aria-label={t("today.delete")}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted opacity-0 transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-        >
-          <Icon name="trash" size={18} />
-        </button>
+        <span className="-mr-1 flex shrink-0">
+          {!done && (
+            <>
+              <button
+                type="button"
+                onClick={() => void focusStart(task.id)}
+                disabled={focusing}
+                aria-label={t(focusing ? "today.focusing" : "today.focus")}
+                title={t(focusing ? "today.focusing" : "today.focus")}
+                className={rowBtn(focusing)}
+              >
+                <Icon name="play" size={17} />
+              </button>
+              {(picked || canPick) && (
+                <button
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => void taskPick(task.id, !picked).catch(() => undefined)}
+                  aria-label={t(picked ? "today.unpick" : "today.pick")}
+                  title={t(picked ? "today.unpick" : "today.pick")}
+                  className={rowBtn(picked)}
+                >
+                  <Icon name="star" size={18} className={picked ? "fill-current" : ""} />
+                </button>
+              )}
+            </>
+          )}
+          <button type="button" onClick={() => void taskDelete(task.id)} aria-label={t("today.delete")} className={rowBtn()}>
+            <Icon name="trash" size={18} />
+          </button>
+        </span>
       </div>
       <AnimatePresence initial={false}>{editing && !done && <TaskEditor task={task} onClose={() => setEditing(false)} />}</AnimatePresence>
     </motion.li>

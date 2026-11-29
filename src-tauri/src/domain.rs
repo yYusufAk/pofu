@@ -61,6 +61,11 @@ pub struct Task {
     pub created_at: i64,
     pub updated_at: i64,
     pub completed_at: Option<i64>,
+    /// "Günün en önemli 3 işi": hangi uyanık gün için seçildi (YYYY-AA-GG) ve kaçıncı sırada.
+    #[serde(default)]
+    pub picked_day: Option<String>,
+    #[serde(default)]
+    pub picked_rank: Option<u8>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -109,6 +114,26 @@ pub struct Settings {
     pub mascot_enabled: bool,
     #[serde(default)]
     pub theme: Theme,
+    /// "Başladım" deyince odak sayacı açılsın mı.
+    #[serde(default = "default_true")]
+    pub focus_on_start: bool,
+    /// Odak süresi (dakika); 0 = serbest.
+    #[serde(default = "default_focus_min")]
+    pub focus_min: u16,
+    #[serde(default = "default_break_min")]
+    pub break_min: u16,
+    #[serde(default = "default_true")]
+    pub morning_plan: bool,
+    #[serde(default = "default_true")]
+    pub evening_close: bool,
+    #[serde(default = "default_true")]
+    pub welcome_summary: bool,
+    /// Soru-cevap kartlarında cevabı yazarak çalış.
+    #[serde(default)]
+    pub typed_answers: bool,
+    /// Pop-up'lara verilen cevaplardan verimli saatleri öğren.
+    #[serde(default = "default_true")]
+    pub learn_hours: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -124,6 +149,14 @@ fn default_new_per_day() -> u8 {
     15
 }
 
+fn default_focus_min() -> u16 {
+    25
+}
+
+fn default_break_min() -> u16 {
+    5
+}
+
 fn default_true() -> bool {
     true
 }
@@ -137,6 +170,14 @@ impl Default for Settings {
             new_per_day: default_new_per_day(),
             mascot_enabled: true,
             theme: Theme::System,
+            focus_on_start: true,
+            focus_min: default_focus_min(),
+            break_min: default_break_min(),
+            morning_plan: true,
+            evening_close: true,
+            welcome_summary: true,
+            typed_answers: false,
+            learn_hours: true,
         }
     }
 }

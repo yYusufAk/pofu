@@ -15,6 +15,7 @@
     },
     "addPlaceholder": "Ne yapman gerekiyor?",
     "sections": {
+      "picks": "Bugünün en önemlileri",
       "today": "Bugün",
       "soon": "Yakında",
       "someday": "Ne zaman olursa"
@@ -39,7 +40,11 @@
       "save": "Kaydet",
       "cancel": "Vazgeç",
       "error": "Kaydedilemedi, tekrar dene."
-    }
+    },
+    "focus": "Odaklan",
+    "focusing": "Şu an buna odaklısın",
+    "pick": "Bugünün en önemlilerine ekle",
+    "unpick": "En önemlilerden çıkar"
   },
   "difficulty": {
     "easy": "Kolay",
@@ -81,7 +86,8 @@
     "breakdownPlaceholder": "ör. Dosyayı aç ve başlığı yaz…",
     "save": "Kaydet",
     "twoMinutes": "Sadece 2 dakika başla",
-    "notNow": "Şimdi değil"
+    "notNow": "Şimdi değil",
+    "plan": "Planın: {{plan}}"
   },
   "onboarding": {
     "welcome": "Selam, ben Hadi!",
@@ -411,7 +417,19 @@
     },
     "finished": "Harika, {{count}} kart tamam!",
     "listen": "Dinle",
-    "quit": "Bırak"
+    "quit": "Bırak",
+    "shortKicker": "Kısa tekrar",
+    "typed": "Yazarak cevapla",
+    "typeAnswer": "Cevabı yaz",
+    "check": "Kontrol et",
+    "dontKnow": "Bilmiyorum",
+    "yours": "Senin cevabın: {{answer}}",
+    "verdict": {
+      "correct": "Doğru!",
+      "close": "Çok yakın.",
+      "wrong": "Olmadı, sorun değil.",
+      "empty": "Cevap burada, sorun değil."
+    }
   },
   "settings": {
     "title": "Ayarlar",
@@ -432,7 +450,9 @@
     },
     "memory": {
       "title": "Ezber",
-      "newPerDay": "Günde en fazla yeni kart"
+      "newPerDay": "Günde en fazla yeni kart",
+      "typed": "Cevabı yazarak çalış",
+      "typedHint": "Soru-cevap kartlarında cevabı yazarsın, ben karşılaştırırım. Daha kalıcı öğretir."
     },
     "feel": {
       "title": "Görünüm ve his",
@@ -484,6 +504,25 @@
         "damaged": "Bu yedek dosyası bozuk görünüyor.",
         "failed": "İşlem yapılamadı. Verilerin olduğu gibi duruyor."
       }
+    },
+    "focus": {
+      "title": "Odak",
+      "length": "Odak süresi",
+      "free": "Serbest",
+      "freeHint": "Süre sayılır; 90 dakikada bir mola hatırlatılır.",
+      "minutes": "{{n}} dk",
+      "break": "Mola süresi",
+      "onStart": "\"Başladım\" deyince sayaç aç",
+      "onStartHint": "Köşede küçük bir sayaç açılır; odaktayken araya girmem."
+    },
+    "flow": {
+      "title": "Günün akışı",
+      "morning": "Sabah planı",
+      "morningHint": "Güne başlarken en önemli 3 işini sorarım.",
+      "evening": "Akşam kapanışı",
+      "eveningHint": "Yatmadan önce günü özetler, yarının ilk adımını sorarım.",
+      "welcome": "Hoş geldin özeti",
+      "welcomeHint": "Sen yokken birikenleri tek kartta toplarım."
     }
   },
   "progress": {
@@ -531,6 +570,73 @@
     "minimize": "Küçült",
     "maximize": "Büyüt",
     "restore": "Eski boyutuna getir",
+    "close": "Kapat"
+  },
+  "focus": {
+    "paused": "Duraklatıldı",
+    "over": "Süre doldu",
+    "break": "Mola",
+    "breakOver": "Mola bitti",
+    "pause": "Duraklat",
+    "resume": "Devam et",
+    "done": "Bitirdim",
+    "doneTask": "İşi bitirdim",
+    "stop": "Odağı bırak",
+    "endBreak": "Molayı bitir"
+  },
+  "focusPopup": {
+    "title": "Nasıl gitti?",
+    "sub_one": "{{title}} · {{count}} dakika odaklandın",
+    "sub_other": "{{title}} · {{count}} dakika odaklandın",
+    "started": "Başladın bile!",
+    "starterTitle": "2 dakika geçti, devam mı?",
+    "breakTitle": "Devam edelim mi?",
+    "continue": "Devam",
+    "continueMin": "Devam ({{n}} dk)",
+    "done": "Bitirdim",
+    "break": "{{n}} dk mola",
+    "stop": "Şimdilik bu kadar"
+  },
+  "ritual": {
+    "later": "Sonra sor",
+    "skip": "Bugün geç",
+    "add": "Ekle",
+    "addPlaceholder": "Yeni iş yaz",
+    "morning": {
+      "kicker": "Günaydın!",
+      "title": "Bugünün en önemli 3 işi?",
+      "sub": "Seç; gün boyu önce bunları hatırlatayım.",
+      "subEmpty": "Listen boş. Bugün yapmak istediğin ilk şeyi yaz.",
+      "save": "Günü başlat"
+    },
+    "evening": {
+      "kicker": "Günün kapanışı",
+      "title_one": "Bugün {{count}} iş bitirdin",
+      "title_other": "Bugün {{count}} iş bitirdin",
+      "titleNone": "Bugün de buradaydın, bu da sayılır",
+      "cards_one": "{{count}} kart",
+      "cards_other": "{{count}} kart",
+      "focus_one": "{{count}} dk odak",
+      "focus_other": "{{count}} dk odak",
+      "more_one": "ve {{count}} iş daha",
+      "more_other": "ve {{count}} iş daha",
+      "question": "Yarın ilk işin ne olsun?",
+      "step": "İlk küçük adım (ör. dosyayı aç)",
+      "where": "Ne zaman, nerede? (ör. kahvaltıdan sonra, masada)",
+      "save": "Yarına hazırım",
+      "saved": "Tamamdır, iyi geceler!"
+    }
+  },
+  "welcome": {
+    "kicker": "Hoş geldin!",
+    "title": "Sen yokken birikenler",
+    "done": "Tamam",
+    "later": "Sonra",
+    "allDone": "Hepsi tamam",
+    "task": "Sıradaki iş",
+    "cards_one": "{{count}} kart seni bekliyor",
+    "cards_other": "{{count}} kart seni bekliyor",
+    "study": "Çalış",
     "close": "Kapat"
   }
 }

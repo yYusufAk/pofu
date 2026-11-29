@@ -5,7 +5,7 @@ use crate::domain::{Card, Deck, DeckCounts, NewCard};
 use crate::engine::fsrs::Rating;
 use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
-use crate::runtime::{AppState, day_start_unix, lock, now_unix, show_item};
+use crate::runtime::{AppState, clear_popup_state, day_start_unix, lock, now_unix, show_item};
 
 pub const EV_CARDS_CHANGED: &str = "cards:changed";
 
@@ -153,8 +153,7 @@ pub async fn review_start_now(
     *lock(&state.review_deck) = deck;
     lock(&state.core).force(Item::Review, now_unix());
     if let Err(e) = show_item(&app, &Item::Review) {
-        *lock(&state.review_deck) = None;
-        lock(&state.core).on_closed(now_unix());
+        clear_popup_state(&state);
         return Err(e);
     }
     Ok(())

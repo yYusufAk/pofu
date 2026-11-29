@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { devTriggerNow } from "../../shared/api";
-import { awakeDayEnd } from "../../shared/due";
+import { awakeDayEnd, awakeDayKey } from "../../shared/due";
 import { greetingKey } from "../../shared/format";
 import type { Task } from "../../shared/types";
 import DayStrip from "../components/DayStrip";
@@ -11,7 +11,9 @@ import QuickAdd from "../components/QuickAdd";
 import TaskItem from "../components/TaskItem";
 import { useApp } from "../store";
 
-function Section({ title, tasks }: { title: string; tasks: Task[] }) {
+const MAX_PICKS = 3;
+
+function Section({ title, tasks, picked = false, canPick = true }: { title: string; tasks: Task[]; picked?: boolean; canPick?: boolean }) {
   if (tasks.length === 0) return null;
   return (
     <section className="mt-8">
@@ -19,7 +21,7 @@ function Section({ title, tasks }: { title: string; tasks: Task[] }) {
       <ul>
         <AnimatePresence initial={false}>
           {tasks.map((t) => (
-            <TaskItem key={t.id} task={t} />
+            <TaskItem key={t.id} task={t} picked={picked} canPick={canPick} />
           ))}
         </AnimatePresence>
       </ul>
@@ -35,8 +37,13 @@ export default function Today() {
   const sleepMin = profile?.sleepMin ?? 23 * 60;
   const eod = awakeDayEnd(new Date(), wakeMin, sleepMin);
 
-  const open = tasks.filter((x) => x.status === "open");
+  const allOpen = tasks.filter((x) => x.status === "open");
   const done = tasks.filter((x) => x.status === "done");
+  // Günün en önemli işleri en üstte, kendi bölümünde durur.
+  const todayKey = awakeDayKey(new Date(), wakeMin, sleepMin);
+  const picks = allOpen.filter((x) => x.pickedDay === todayKey).sort((a, b) => (a.pickedRank ?? 9) - (b.pickedRank ?? 9));
+  const canPick = picks.length < MAX_PICKS;
+  const open = allOpen.filter((x) => x.pickedDay !== todayKey);
   const today = open.filter((x) => x.dueAt !== null && x.dueAt <= eod);
   const soon = open.filter((x) => x.dueAt !== null && x.dueAt > eod);
   const someday = open.filter((x) => x.dueAt === null);
@@ -61,15 +68,16 @@ export default function Today() {
       {daymap && <DayStrip map={daymap} />}
       <QuickAdd wakeMin={wakeMin} sleepMin={sleepMin} />
 
-      {open.length === 0 && done.length === 0 && (
+      {allOpen.length === 0 && done.length === 0 && (
         <div className="mt-12 flex flex-col items-center gap-3 text-center text-muted">
           <p>{t("today.empty")}</p>
         </div>
       )}
 
-      <Section title={t("today.sections.today")} tasks={today} />
-      <Section title={t("today.sections.soon")} tasks={soon} />
-      <Section title={t("today.sections.someday")} tasks={someday} />
+      <Section title={t("today.sections.picks")} tasks={picks} picked />
+      <Section title={t("today.sections.today")} tasks={today} canPick={canPick} />
+      <Section title={t("today.sections.soon")} tasks={soon} canPick={canPick} />
+      <Section title={t("today.sections.someday")} tasks={someday} canPick={canPick} />
 
       {done.length > 0 && (
         <section className="mt-8">

@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use super::require_profile;
@@ -10,7 +10,7 @@ use crate::engine::daymap::{
     Window, WindowSpan, minutes_since_wake, spans, validate_times, window_at,
 };
 use crate::error::{AppError, AppResult};
-use crate::runtime::{AppState, lock, now_local, now_unix, sandbox};
+use crate::runtime::{AppState, EV_SETTINGS_CHANGED, lock, now_local, now_unix, sandbox};
 
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -68,6 +68,19 @@ pub fn settings_get(state: State<'_, AppState>) -> AppResult<Settings> {
 #[tauri::command]
 pub fn settings_save(state: State<'_, AppState>, settings: Settings) -> AppResult<()> {
     profile::save_settings_from_ui(&lock(&state.db), &settings)
+}
+
+/// "Yazarak cevapla" tercihi (pop-up'tan): diğer ayarların güncel hâlini ezmez.
+#[tauri::command]
+pub fn settings_set_typed(app: AppHandle, state: State<'_, AppState>, on: bool) -> AppResult<()> {
+    {
+        let db = lock(&state.db);
+        let mut s = profile::get_settings(&db)?;
+        s.typed_answers = on;
+        profile::save_settings(&db, &s)?;
+    }
+    let _ = app.emit(EV_SETTINGS_CHANGED, ());
+    Ok(())
 }
 
 #[tauri::command]
