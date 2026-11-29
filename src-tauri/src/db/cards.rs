@@ -298,7 +298,12 @@ pub fn relearn_count(conn: &Connection, now: i64) -> AppResult<u32> {
     )?)
 }
 
-/// Vadesi gelmiş (yeni olmayan) kartlar: önce az önce unutulanlar, sonra sınavı yakın kategoriler, sonra en gecikmiş olanlar.
+/// Unutma eğrisi sırası. R(t,S) = (1 + 19/81·t/S)^-0,5 yalnızca t/S'ye bağlı ve azalandır; t/S küçükse hatırlama olasılığı
+/// yüksektir. Vadesi gelenlerde önce "unutmak üzere" olanlar (hâlâ kurtarılabilir), çoktan unutulmuş olanlar sonra gelir:
+/// birikim varken en az emekle en çok kartı akılda tutan sıra budur.
+const RECALL: &str = "(CASE WHEN stability > 0 AND last_review_at IS NOT NULL THEN CAST(?1 - last_review_at AS REAL) / stability ELSE 1e18 END)";
+
+/// Vadesi gelmiş (yeni olmayan) kartlar: önce az önce unutulanlar, sonra sınavı yakın kategoriler, kendi içinde unutma eğrisine göre.
 /// `deck` verilirse sadece o kategori.
 pub fn due_review(
     conn: &Connection,
@@ -310,7 +315,7 @@ pub fn due_review(
     query(
         conn,
         &format!(
-            "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY {FORGOTTEN} DESC, COALESCE((SELECT exam_day FROM decks WHERE name = cards.deck AND exam_day >= ?4), '9999'), due_at LIMIT ?2"
+            "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY {FORGOTTEN} DESC, COALESCE((SELECT exam_day FROM decks WHERE name = cards.deck AND exam_day >= ?4), '9999'), {RECALL} LIMIT ?2"
         ),
         &[&now, &limit, &deck, &today],
     )
@@ -731,7 +736,7 @@ mod tests {
     }
 
     #[test]
-    fn due_cards_capped_and_most_overdue_first() {
+    fn due_cards_capped_and_most_recallable_first() {
         let c = db::open_in_memory().unwrap();
         let mut ids = vec![];
         for i in 0..300 {
@@ -749,8 +754,9 @@ mod tests {
         }
         let due = due_review(&c, NOW, 5, None).unwrap();
         assert_eq!(due.len(), 5);
-        assert_eq!(due[0].id, ids[0]);
-        assert!(due.windows(2).all(|w| w[0].due_at <= w[1].due_at));
+        // Aynı kararlılıkta en son çalışılan kart, hatırlanma olasılığı en yüksek olandır
+        assert_eq!(due[0].id, ids[299]);
+        assert!(due.windows(2).all(|w| w[0].due_at >= w[1].due_at));
     }
 
     #[test]
@@ -1043,8 +1049,8 @@ mod tests {
         decks::create(&c, "Yakın", NOW).unwrap();
         let g = in_deck(&c, "genel", "Genel");
         let y = in_deck(&c, "yakın", "Yakın");
-        apply_review(&c, &g.id, Rating::Hard, NOW).unwrap();
-        apply_review(&c, &y.id, Rating::Hard, NOW + 10).unwrap();
+        apply_review(&c, &y.id, Rating::Hard, NOW).unwrap();
+        apply_review(&c, &g.id, Rating::Hard, NOW + 10).unwrap();
         let later = NOW + 2 * DAY;
         assert_eq!(due_review(&c, later, 5, None).unwrap()[0].id, g.id);
         decks::set_exam(&c, "Yakın", Some(&day(9)), &SystemClock, later).unwrap();
@@ -1085,5 +1091,36 @@ mod tests {
         let moved = set_deck(&c, &k.id, "Fizik", NOW).unwrap();
         assert!(moved.due_at.unwrap() < before);
         assert!(moved.due_at.unwrap() < NOW + 8 * DAY);
+    }
+
+    #[test]
+    fn due_cards_follow_the_forgetting_curve_not_the_due_date() {
+        let c = db::open_in_memory().unwrap();
+        let mk = |front: &str, stability: f64, days_ago: i64| {
+            let k = in_deck(&c, front, "Genel");
+            c.execute(
+                "UPDATE cards SET state='review', stability=?2, difficulty=5, last_review_at=?3, due_at=?4, reps=3 WHERE id=?1",
+                params![k.id, stability, NOW - days_ago * DAY, NOW - days_ago * DAY + (stability * 86_400.0) as i64],
+            )
+            .unwrap();
+        };
+        // S=2, 6 gün önce: 4 gün gecikmiş, R ≈ 0,77
+        mk("zayıf", 2.0, 6);
+        // S=100, 110 gün önce: 10 gün gecikmiş ama R ≈ 0,89 (vadeye göre bu önce gelirdi)
+        mk("sağlam", 100.0, 110);
+        // S=10, 60 gün önce: R ≈ 0,65
+        mk("unutulmuş", 10.0, 60);
+        let order: Vec<String> = due_review(&c, NOW, 5, None)
+            .unwrap()
+            .into_iter()
+            .map(|k| k.front)
+            .collect();
+        assert_eq!(order, ["sağlam", "zayıf", "unutulmuş"]);
+        let recall: Vec<f64> = due_review(&c, NOW, 5, None)
+            .unwrap()
+            .iter()
+            .map(|k| retrievability(days(NOW - k.last_review_at.unwrap()), k.stability.unwrap()))
+            .collect();
+        assert!(recall.windows(2).all(|w| w[0] >= w[1]), "{recall:?}");
     }
 }

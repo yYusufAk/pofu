@@ -319,7 +319,9 @@ impl SchedulerCore {
             .is_some_and(|(id, t)| *id == f.id && ctx.now_unix < *t);
         let screen_free = !matches!(s.mode, SystemMode::Fullscreen | SystemMode::Presentation);
         let calm = s.idle_secs >= TYPING_PAUSE_SECS || ctx.now_unix - since >= GENTLE_WAIT_SECS;
-        if postponed || Self::is_away(s) || !screen_free || !calm {
+        // Müsait değilken soru da gelmez (hap süreyi göstermeye devam eder).
+        let muted = ctx.quiet_until.is_some_and(|q| q > ctx.now_unix);
+        if muted || postponed || Self::is_away(s) || !screen_free || !calm {
             return None;
         }
         self.show(Item::FocusEnd(f.id.clone()), ctx.now_unix)
@@ -1416,5 +1418,17 @@ mod tests {
         assert!(gap_ok(1.0, 25) && !gap_ok(1.0, 24));
         assert!(gap_ok(1.5, 20) && !gap_ok(1.5, 19));
         assert!(!gap_ok(0.6, 40) && gap_ok(0.6, 42));
+    }
+
+    #[test]
+    fn focus_question_waits_while_muted() {
+        let mut core = SchedulerCore::default();
+        let mut c = focusing(T, true);
+        c.quiet_until = Some(T + 600);
+        assert_eq!(core.tick(&c, &[due_exact("e")], &[], &SHOW), None);
+        assert_eq!(
+            core.tick(&focusing(T + 601, true), &[], &[], &SHOW),
+            Some(ShowRequest::Show(Item::FocusEnd("f1".into())))
+        );
     }
 }

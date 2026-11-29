@@ -270,8 +270,8 @@ fn size_of(content: &PopupItem) -> (f64, f64) {
         PopupItem::Morning { .. } | PopupItem::Evening { .. } | PopupItem::Welcome { .. } => {
             (460.0, 600.0)
         }
-        PopupItem::Review { typed: true, .. } => (460.0, 480.0),
-        _ => (460.0, 430.0),
+        PopupItem::Review { typed: true, .. } => (460.0, 500.0),
+        _ => (460.0, 480.0),
     }
 }
 

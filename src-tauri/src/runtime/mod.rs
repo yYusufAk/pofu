@@ -1,5 +1,6 @@
 //! Uygulama çalışma zamanı: paylaşılan durum, zaman yardımcıları ve olay adları.
 
+pub mod availability;
 pub mod focus;
 pub mod popup;
 pub mod sandbox;

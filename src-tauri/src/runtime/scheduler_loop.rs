@@ -8,8 +8,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::popup::{show_item, toast_reminder};
 use super::{
-    AppState, EV_SETTINGS_CHANGED, bedtime_unix, clear_popup_state, day_key, day_start_unix,
-    focus as focus_rt, lock, now_local, now_unix,
+    AppState, EV_SETTINGS_CHANGED, availability, bedtime_unix, clear_popup_state, day_key,
+    day_start_unix, focus as focus_rt, lock, now_local, now_unix,
 };
 use crate::clock::{LocalClock, SystemClock};
 use crate::db::{backup, cards, focus, learn, profile, reminders, rituals, tasks};
@@ -251,7 +251,7 @@ fn scheduler_step(
         now_local: now_l,
         window: window_at(&prof, now_l.time()),
         intensity: settings.intensity,
-        quiet_until: settings.quiet_until,
+        quiet_until: availability::current(&settings).until,
         focus: session.as_ref().map(|s| FocusTick {
             id: s.id.clone(),
             over: s.is_over(now),
