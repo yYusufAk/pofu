@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { deckCreate, deckDelete, deckRename } from "../../shared/api";
 import { soft } from "../../shared/motion";
 import type { Deck } from "../../shared/types";
+import DeckExam from "./DeckExam";
 
 const DEFAULT_DECK = "Genel";
 
@@ -69,6 +70,7 @@ export default function DeckBar({
   };
 
   const editable = selected !== null && selected !== DEFAULT_DECK;
+  const current = decks.find((d) => d.name === selected);
 
   return (
     <div>
@@ -116,7 +118,7 @@ export default function DeckBar({
       </div>
 
       <AnimatePresence initial={false}>
-        {(editable || error) && (
+        {(current || error) && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -163,6 +165,7 @@ export default function DeckBar({
                   </button>
                 </>
               )}
+              {current && mode.kind !== "rename" && mode.kind !== "confirmDelete" && <DeckExam key={current.name} deck={current} />}
               {editable && (mode.kind === "idle" || mode.kind === "add") && (
                 <>
                   <button type="button" onClick={() => open({ kind: "rename" }, selected)} className="h-8 rounded-full px-3 text-muted hover:bg-card hover:text-ink">

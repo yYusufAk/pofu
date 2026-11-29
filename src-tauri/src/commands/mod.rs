@@ -1,10 +1,13 @@
 //! Arayüzün çağırdığı Tauri komutları, alana göre bölünmüş.
 
+pub mod backup;
 pub mod cards;
+pub mod focus;
 pub mod popup;
 pub mod profile;
 pub mod progress;
 pub mod reminders;
+pub mod ritual;
 pub mod tasks;
 
 use crate::db;

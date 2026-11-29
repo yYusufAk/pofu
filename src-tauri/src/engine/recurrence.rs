@@ -654,7 +654,15 @@ mod tests {
 
     #[test]
     fn once_validation() {
-        let ok = |year, month, day, time| validate(&Rule::Once { year, month, day, time }).is_ok();
+        let ok = |year, month, day, time| {
+            validate(&Rule::Once {
+                year,
+                month,
+                day,
+                time,
+            })
+            .is_ok()
+        };
         assert!(ok(2026, 11, 27, 0));
         assert!(!ok(2026, 2, 30, 600));
         assert!(!ok(2026, 13, 1, 600));

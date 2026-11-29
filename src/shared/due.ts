@@ -15,6 +15,12 @@ export function awakeDayDate(now: Date, wakeMin: number, sleepMin: number): Date
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
 }
 
+/** Uyanık günün anahtarı: "2026-11-29" (Rust'taki gün anahtarıyla aynı biçim). */
+export function awakeDayKey(now: Date, wakeMin: number, sleepMin: number): string {
+  const d = awakeDayDate(now, wakeMin, sleepMin);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function endOf(day: Date, wakeMin: number, sleepMin: number): number {
   const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, wakeMin + awakeLen(wakeMin, sleepMin));
   return end.getTime() / 1000;

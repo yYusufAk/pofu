@@ -1,6 +1,6 @@
 [package]
 name = "hadi"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hadi — ertelemeye karşı nazik hatırlatıcı"
 authors = ["Yusuf"]
 edition = "2024"

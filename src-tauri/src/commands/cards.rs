@@ -1,11 +1,12 @@
 use tauri::{AppHandle, Emitter, State};
 
+use crate::clock::SystemClock;
 use crate::db::{cards, decks, profile};
 use crate::domain::{Card, Deck, DeckCounts, NewCard};
 use crate::engine::fsrs::Rating;
 use crate::engine::scheduler::Item;
 use crate::error::{AppError, AppResult};
-use crate::runtime::{AppState, day_start_unix, lock, now_unix, show_item};
+use crate::runtime::{AppState, clear_popup_state, day_start_unix, lock, now_unix, show_item};
 
 pub const EV_CARDS_CHANGED: &str = "cards:changed";
 
@@ -34,7 +35,37 @@ pub fn cards_counts(state: State<'_, AppState>, deck: Option<String>) -> AppResu
 
 #[tauri::command]
 pub fn decks_list(state: State<'_, AppState>) -> AppResult<Vec<Deck>> {
-    decks::list(&lock(&state.db), now_unix())
+    let db = lock(&state.db);
+    let now = now_unix();
+    let prof = profile::get_profile(&db)?;
+    let mut v = decks::list(&db, now)?;
+    decks::add_exam_info(
+        &db,
+        &mut v,
+        &SystemClock,
+        now,
+        day_start_unix(prof.as_ref()),
+    )?;
+    Ok(v)
+}
+
+/// Kategorinin sınav gününü koyar (YYYY-AA-GG) ya da kaldırır.
+#[tauri::command]
+pub fn deck_set_exam(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    day: Option<String>,
+) -> AppResult<()> {
+    decks::set_exam(
+        &lock(&state.db),
+        &name,
+        day.as_deref(),
+        &SystemClock,
+        now_unix(),
+    )?;
+    changed(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -125,10 +156,13 @@ pub fn review_answer(
     rating: Rating,
 ) -> AppResult<ReviewResult> {
     let now = now_unix();
-    let card = cards::apply_review(&lock(&state.db), &card_id, rating, now)?;
+    let (card, previews) = {
+        let db = lock(&state.db);
+        let card = cards::apply_review(&db, &card_id, rating, now)?;
+        let previews = crate::runtime::popup::card_previews(&db, &card, now)?;
+        (card, previews)
+    };
     changed(&app);
-    // Kart oturumda yeniden gelirse ("Tekrar") düğme ipuçları yeni durumdan hesaplanmalı.
-    let previews = crate::runtime::popup::card_previews(&card, now);
     Ok(ReviewResult { card, previews })
 }
 
@@ -153,8 +187,7 @@ pub async fn review_start_now(
     *lock(&state.review_deck) = deck;
     lock(&state.core).force(Item::Review, now_unix());
     if let Err(e) = show_item(&app, &Item::Review) {
-        *lock(&state.review_deck) = None;
-        lock(&state.core).on_closed(now_unix());
+        clear_popup_state(&state);
         return Err(e);
     }
     Ok(())
@@ -194,21 +227,4 @@ pub fn cards_import(
 #[tauri::command]
 pub fn cards_export_csv(state: State<'_, AppState>) -> AppResult<String> {
     crate::engine::cardio::export_csv(&cards::list(&lock(&state.db), None)?)
-}
-
-/// Tam yedek: profil, ayarlar, görevler, hatırlatıcılar ve kartlar (JSON).
-#[tauri::command]
-pub fn backup_json(state: State<'_, AppState>) -> AppResult<String> {
-    let db = lock(&state.db);
-    let doc = serde_json::json!({
-        "app": "Hadi",
-        "version": 1,
-        "exportedAt": now_unix(),
-        "profile": profile::get_profile(&db)?,
-        "settings": profile::get_settings(&db)?,
-        "tasks": crate::db::tasks::list_visible(&db, 0)?,
-        "reminders": crate::db::reminders::list(&db)?,
-        "cards": cards::list(&db, None)?,
-    });
-    serde_json::to_string_pretty(&doc).map_err(|e| AppError::Other(e.to_string()))
 }

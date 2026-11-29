@@ -10,21 +10,37 @@ pub mod runtime;
 use std::sync::Mutex;
 
 use tauri::{Manager, RunEvent, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::engine::scheduler::SchedulerCore;
-use crate::runtime::{AppState, open_main};
+use crate::runtime::{AppState, open_main, sandbox};
 
 const QUICK_ADD_SHORTCUT: &str = "ctrl+alt+space";
 const AUTOSTART_ARG: &str = "--autostart";
 
+/// Otomatik başlatma açıksa kayıttaki yolu bu exe'ye tazeler (uygulama taşınmış ya da kurulum dosyasıyla
+/// yeni yere kurulmuş olabilir). Kapalıysa dokunmaz.
+fn refresh_autostart(app: &tauri::AppHandle) {
+    if cfg!(debug_assertions) || sandbox::active() {
+        return;
+    }
+    let auto = app.autolaunch();
+    if auto.is_enabled().unwrap_or(false) {
+        let _ = auto.enable();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let mut builder = tauri::Builder::default();
+    if !sandbox::active() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             open_main(app, false)
-        }))
+        }));
+    }
+    let app = builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_ARG]),
@@ -39,17 +55,26 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
+            let dir = match sandbox::data_dir_override() {
+                Some(d) => d,
+                None => app.path().app_data_dir()?,
+            };
             let conn = db::open(&dir.join("hadi.db"))
                 .map_err(|e| Box::new(std::io::Error::other(e.to_string())))?;
+            let _ = db::focus::abandon_stale(&conn, runtime::now_unix());
             app.manage(AppState {
                 db: Mutex::new(conn),
+                data_dir: dir,
                 core: Mutex::new(SchedulerCore::default()),
                 current_nudge: Mutex::new(None),
+                current_payload: Mutex::new(None),
                 review_deck: Mutex::new(None),
             });
+            refresh_autostart(app.handle());
             runtime::build_tray(app)?;
-            let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
+            if !sandbox::active() {
+                let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
+            }
             runtime::spawn_scheduler(app.handle().clone());
             // Windows açılışında (otomatik başlatma) sadece tray'de sessizce başla; elle açılışta ana pencereyi göster.
             if !std::env::args().any(|a| a == AUTOSTART_ARG) {
@@ -61,8 +86,14 @@ pub fn run() {
             // Pop-up kullanıcı tarafından kapatılırsa (ör. Alt+F4) görev "kapandı" sayılır; bir sonraki gösterimde yeniden oluşturulur.
             if window.label() == "popup" && matches!(event, WindowEvent::CloseRequested { .. }) {
                 let app = window.app_handle();
-                runtime::lock(&app.state::<AppState>().core).on_closed(runtime::now_unix());
-                *runtime::lock(&app.state::<AppState>().current_nudge) = None;
+                runtime::clear_popup_state(&app.state::<AppState>());
+            }
+            // Hap kapatılırsa odak da biter.
+            if window.label() == "focus" && matches!(event, WindowEvent::CloseRequested { .. }) {
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = runtime::focus::finish(&app, "stopped");
+                });
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -77,6 +108,8 @@ pub fn run() {
             commands::profile::daymap_today,
             commands::profile::settings_get,
             commands::profile::settings_save,
+            commands::profile::settings_set_typed,
+            commands::profile::learn_reset,
             commands::profile::autostart_enable,
             commands::profile::autostart_is_enabled,
             commands::profile::autostart_disable,
@@ -85,7 +118,17 @@ pub fn run() {
             commands::popup::popup_save_first_step,
             commands::popup::popup_close,
             commands::popup::popup_current,
+            commands::popup::popup_start_review,
             commands::popup::dev_trigger_now,
+            commands::focus::focus_current,
+            commands::focus::focus_start,
+            commands::focus::focus_toggle_pause,
+            commands::focus::focus_end,
+            commands::focus::focus_checkin,
+            commands::ritual::ritual_morning_save,
+            commands::ritual::ritual_evening_save,
+            commands::ritual::ritual_answer,
+            commands::ritual::task_pick,
             commands::reminders::reminders_list,
             commands::reminders::reminder_create,
             commands::reminders::reminder_update,
@@ -108,7 +151,13 @@ pub fn run() {
             commands::cards::deck_rename,
             commands::cards::deck_delete,
             commands::cards::card_set_deck,
-            commands::cards::backup_json,
+            commands::cards::deck_set_exam,
+            commands::backup::backups_list,
+            commands::backup::backup_now,
+            commands::backup::backup_restore,
+            commands::backup::backup_restore_json,
+            commands::backup::backup_json,
+            commands::backup::backup_open_folder,
             commands::progress::progress_summary,
         ])
         .build(tauri::generate_context!())

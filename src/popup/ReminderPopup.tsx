@@ -55,9 +55,12 @@ export default function ReminderPopup({ reminder, celebrating, onAction }: Props
           {t("reminderPopup.snooze10")}
         </button>
       </div>
-      <button type="button" disabled={celebrating} onClick={() => onAction("skipToday")} className="mx-auto mt-3 block rounded-full px-4 py-1.5 text-sm text-muted hover:text-ink">
-        {t("reminderPopup.skipToday")}
-      </button>
+      {/* Tek seferlik hatırlatıcının "yarını" yok. */}
+      {reminder.rule.type !== "once" && (
+        <button type="button" disabled={celebrating} onClick={() => onAction("skipToday")} className="mx-auto mt-3 block rounded-full px-4 py-1.5 text-sm text-muted hover:text-ink">
+          {t("reminderPopup.skipToday")}
+        </button>
+      )}
     </div>
   );
 }

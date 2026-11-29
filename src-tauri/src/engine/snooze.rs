@@ -43,6 +43,17 @@ pub fn current_wake(now: NaiveDateTime, p: &DayProfile) -> NaiveDateTime {
     }
 }
 
+/// `now` hangi uyanık güne ait: uyanıkken son kalkışın günü, uyku saatlerinde yaklaşan gün
+/// (arayüzdeki `awakeDayDate` ile aynı kural).
+pub fn awake_day(now: NaiveDateTime, p: &DayProfile) -> chrono::NaiveDate {
+    let cur = current_wake(now, p);
+    if (now - cur).num_minutes() < i64::from(awake_len(p)) {
+        cur.date()
+    } else {
+        next_wake(now, p).date()
+    }
+}
+
 fn offset(p: &DayProfile, w: Window, fallback: u16) -> Duration {
     Duration::minutes(i64::from(window_start(p, w).unwrap_or(fallback)))
 }
@@ -172,5 +183,24 @@ mod tests {
         // gece 02:00, yatış 00:00: uyku penceresinin ilk yarısı → hâlâ dünün günü
         let (day, _) = skip_bounds(dt("2026-11-27 02:00"), &pr);
         assert_eq!(day, dt("2026-11-26 00:00").date());
+    }
+
+    #[test]
+    fn awake_day_matches_the_frontend_rule() {
+        let at = |s: &str| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap();
+        let day = |s: &str, p: &DayProfile| awake_day(at(s), p).to_string();
+        // 08:30–00:00
+        let a = crate::engine::daymap::tests::p("08:30", "00:00", Chronotype::Neither);
+        assert_eq!(day("2026-11-29 12:00", &a), "2026-11-29");
+        assert_eq!(day("2026-11-29 23:59", &a), "2026-11-29");
+        assert_eq!(day("2026-11-30 03:00", &a), "2026-11-30");
+        assert_eq!(day("2026-11-30 08:30", &a), "2026-11-30");
+        // 08:00–02:00: gece 01:00 hâlâ dün
+        let b = crate::engine::daymap::tests::p("08:00", "02:00", Chronotype::Neither);
+        assert_eq!(day("2026-11-30 01:00", &b), "2026-11-29");
+        assert_eq!(day("2026-11-30 03:00", &b), "2026-11-30");
+        // 06:00–22:00: gece yarısından önceki uyku yarına aittir
+        let c = crate::engine::daymap::tests::p("06:00", "22:00", Chronotype::Neither);
+        assert_eq!(day("2026-11-29 23:00", &c), "2026-11-30");
     }
 }

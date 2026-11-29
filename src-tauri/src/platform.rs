@@ -85,6 +85,10 @@ mod win {
 impl SystemSignals for WindowsSignals {
     #[cfg(windows)]
     fn snapshot(&mut self) -> Signals {
+        #[cfg(debug_assertions)]
+        if let Some(s) = crate::runtime::sandbox::signals() {
+            return s;
+        }
         let fg = win::foreground();
         if self.last_fg.is_some_and(|prev| prev != fg) {
             self.last_change = Some(Instant::now());

@@ -242,6 +242,23 @@ pub fn mark_fired(
     )
 }
 
+/// Geri yüklemeden sonra: zamanı geçmiş oluşumlar gösterilmeden sonraki zamanına ilerler, bekleyen ertelemeler silinir.
+pub fn skip_missed(conn: &Connection, clk: &dyn LocalClock, now: i64) -> AppResult<()> {
+    for r in list(conn)? {
+        if r.next_fire_at.is_some_and(|f| f <= now) {
+            mark_fired(conn, &r.id, clk, now)?;
+        } else if r.snoozed_until.is_some_and(|s| s <= now) {
+            exec_on(
+                conn,
+                &r.id,
+                "UPDATE reminders SET snoozed_until=NULL, updated_at=?2 WHERE id=?1 AND deleted_at IS NULL",
+                &[&r.id, &now],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// "Tamam" sonrası: pop-up açıkken sonraki oluşumun vakti geçtiyse ilerletir (aynı hatırlatıcı hemen tekrar çıkmasın).
 pub fn advance_if_past(
     conn: &Connection,

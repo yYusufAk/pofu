@@ -1,8 +1,10 @@
 //! Ezber kategorileri (desteler). Kartlar kategoriyi adıyla taşır; "Genel" her zaman vardır ve silinemez.
 
+use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::domain::Deck;
+use crate::clock::LocalClock;
+use crate::domain::{Deck, ExamInfo};
 use crate::error::{AppError, AppResult};
 
 pub const DEFAULT_DECK: &str = "Genel";
@@ -116,7 +118,8 @@ pub fn list(conn: &Connection, now: i64) -> AppResult<Vec<Deck>> {
         "SELECT d.name,
                 COUNT(c.id),
                 COALESCE(SUM(CASE WHEN c.state != 'new' AND c.due_at <= ?1 THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN c.state = 'new' THEN 1 ELSE 0 END), 0)
+                COALESCE(SUM(CASE WHEN c.state = 'new' THEN 1 ELSE 0 END), 0),
+                d.exam_day
          FROM decks d LEFT JOIN cards c ON c.deck = d.name AND c.deleted_at IS NULL
          GROUP BY d.name ORDER BY d.created_at, d.rowid",
     )?;
@@ -126,9 +129,100 @@ pub fn list(conn: &Connection, now: i64) -> AppResult<Vec<Deck>> {
             total: r.get(1)?,
             due: r.get(2)?,
             fresh: r.get(3)?,
+            exam_day: r.get(4)?,
+            exam: None,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Sınav, gününde yerel saatle bu saatte sayılır.
+const EXAM_HOUR: u32 = 9;
+
+fn exam_unix(day: &str, clk: &dyn LocalClock) -> Option<i64> {
+    let d = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+    Some(clk.to_unix(d.and_hms_opt(EXAM_HOUR, 0, 0)?))
+}
+
+/// Geçmemiş sınavlar: (kategori, sınav anı), en yakını önce.
+pub fn exams(conn: &Connection, clk: &dyn LocalClock, now: i64) -> AppResult<Vec<(String, i64)>> {
+    let mut stmt = conn.prepare("SELECT name, exam_day FROM decks WHERE exam_day IS NOT NULL")?;
+    let rows: Vec<(String, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut v: Vec<(String, i64)> = rows
+        .into_iter()
+        .filter_map(|(n, d)| Some((n, exam_unix(&d, clk)?)))
+        .filter(|(_, at)| *at > now)
+        .collect();
+    v.sort_by_key(|(_, at)| *at);
+    Ok(v)
+}
+
+/// Kategorinin geçmemiş sınav anı.
+pub fn exam_at(
+    conn: &Connection,
+    deck: &str,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<Option<i64>> {
+    Ok(exams(conn, clk, now)?
+        .into_iter()
+        .find(|(n, _)| n == deck)
+        .map(|(_, at)| at))
+}
+
+/// Sınav tarihini koyar (`Some("YYYY-AA-GG")`) ya da kaldırır; koyunca kartların vadesi gerekiyorsa öne çekilir.
+pub fn set_exam(
+    conn: &Connection,
+    deck: &str,
+    day: Option<&str>,
+    clk: &dyn LocalClock,
+    now: i64,
+) -> AppResult<()> {
+    if let Some(d) = day
+        && exam_unix(d, clk).is_none()
+    {
+        return Err(AppError::Validation("exam day".into()));
+    }
+    let n = conn.execute(
+        "UPDATE decks SET exam_day=?2 WHERE name=?1",
+        params![deck, day],
+    )?;
+    if n == 0 {
+        return Err(AppError::NotFound(deck.to_owned()));
+    }
+    super::cards::pull_for_exam(conn, deck, None, clk, now)
+}
+
+/// Kategorilere sınav hazırlığını ekler.
+pub fn add_exam_info(
+    conn: &Connection,
+    decks: &mut [Deck],
+    clk: &dyn LocalClock,
+    now: i64,
+    day_start: i64,
+) -> AppResult<()> {
+    let today = clk.to_local(now).date();
+    let quotas = super::cards::exam_quotas(conn, clk, now, day_start)?;
+    for d in decks {
+        let Some(day) = d
+            .exam_day
+            .as_deref()
+            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+            .filter(|e| *e >= today)
+        else {
+            continue;
+        };
+        let q = quotas.iter().find(|q| q.deck == d.name);
+        d.exam = Some(ExamInfo {
+            days_left: (day - today).num_days(),
+            readiness: super::cards::readiness(conn, &d.name, now)?,
+            new_goal: q.map_or(0, |q| q.goal),
+            new_left: q.map_or(0, |q| q.left()),
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]

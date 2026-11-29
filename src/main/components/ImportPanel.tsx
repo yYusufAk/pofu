@@ -2,17 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { backupJson, cardsExportCsv, cardsImport } from "../../shared/api";
 import { decodeText } from "../../shared/decode";
-
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-const stamp = () => new Date().toISOString().slice(0, 10);
+import { downloadText, stamp } from "../../shared/download";
 
 /** `deck`: içe aktarılan kartların gideceği kategori. */
 export default function ImportPanel({ deck }: { deck: string }) {
@@ -64,10 +54,10 @@ export default function ImportPanel({ deck }: { deck: string }) {
       <div>
         <p className="font-semibold">{t("memory.io.exportTitle")}</p>
         <div className="mt-3 flex flex-col items-start gap-2">
-          <button type="button" className={btn} onClick={() => void cardsExportCsv().then((csv) => download(`hadi-kartlar-${stamp()}.csv`, csv, "text/csv"))}>
+          <button type="button" className={btn} onClick={() => void cardsExportCsv().then((csv) => downloadText(`hadi-kartlar-${stamp()}.csv`, csv, "text/csv"))}>
             {t("memory.io.exportCsv")}
           </button>
-          <button type="button" className={btn} onClick={() => void backupJson().then((j) => download(`hadi-yedek-${stamp()}.json`, j, "application/json"))}>
+          <button type="button" className={btn} onClick={() => void backupJson().then((j) => downloadText(`hadi-yedek-${stamp()}.json`, j, "application/json"))}>
             {t("memory.io.backup")}
           </button>
         </div>

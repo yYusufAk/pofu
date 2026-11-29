@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cardCreate, cardsCreateMany } from "../../shared/api";
 import { parseBulk, summarize } from "../../shared/bulk";
+import { languageLabel } from "../../shared/cardLabels";
 
 type Tab = "single" | "bulk" | "import";
 
@@ -27,6 +28,9 @@ export default function CardComposer({
   const [bulk, setBulk] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Dil kategorilerinde kutular "İngilizcesi / Türkçesi", diğerlerinde "Soru / Cevap".
+  const lang = languageLabel(deck, t("memory.langs", { returnObjects: true }) as Record<string, string>);
 
   const parsed = useMemo(() => parseBulk(bulk), [bulk]);
   const sum = summarize(parsed);
@@ -108,8 +112,8 @@ export default function CardComposer({
             void addSingle();
           }}
         >
-          <input value={front} maxLength={500} onChange={(e) => setFront(e.target.value)} placeholder={t("memory.frontPlaceholder")} aria-label={t("memory.front")} className={field} />
-          <input value={back} maxLength={500} onChange={(e) => setBack(e.target.value)} placeholder={t("memory.backPlaceholder")} aria-label={t("memory.back")} className={field} />
+          <input value={front} maxLength={500} onChange={(e) => setFront(e.target.value)} placeholder={lang ?? t("memory.frontPlaceholder")} aria-label={lang ?? t("memory.front")} className={field} />
+          <input value={back} maxLength={500} onChange={(e) => setBack(e.target.value)} placeholder={t(lang ? "memory.langBackPlaceholder" : "memory.backPlaceholder")} aria-label={t(lang ? "memory.langBack" : "memory.back")} className={field} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             {deckPicker}
             <button type="submit" disabled={!front.trim() || busy} className="rounded-full bg-primary px-6 py-2.5 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40">

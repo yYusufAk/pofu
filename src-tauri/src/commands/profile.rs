@@ -1,16 +1,17 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use super::require_profile;
-use crate::db::profile;
+use crate::clock::SystemClock;
+use crate::db::{learn, profile};
 use crate::domain::{DayProfile, Settings};
 use crate::engine::chronotype::{classify, rmeq_score};
 use crate::engine::daymap::{
     Window, WindowSpan, minutes_since_wake, spans, validate_times, window_at,
 };
 use crate::error::{AppError, AppResult};
-use crate::runtime::{AppState, lock, now_local, now_unix};
+use crate::runtime::{AppState, EV_SETTINGS_CHANGED, lock, now_local, now_unix, sandbox};
 
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -43,9 +44,12 @@ pub fn profile_save(state: State<'_, AppState>, input: ProfileInput) -> AppResul
         sleep_min: input.sleep_min,
         rmeq_score: score,
         chronotype: classify(score),
+        learned_shift_min: 0,
     };
-    profile::save_profile(&lock(&state.db), &p, now_unix())?;
-    Ok(p)
+    let db = lock(&state.db);
+    profile::save_profile(&db, &p, now_unix())?;
+    // Öğrenilmiş kayma korunur: kayıttaki güncel hâli döndür.
+    require_profile(&db)
 }
 
 #[tauri::command]
@@ -66,12 +70,55 @@ pub fn settings_get(state: State<'_, AppState>) -> AppResult<Settings> {
 }
 
 #[tauri::command]
-pub fn settings_save(state: State<'_, AppState>, settings: Settings) -> AppResult<()> {
-    profile::save_settings_from_ui(&lock(&state.db), &settings)
+pub fn settings_save(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> AppResult<()> {
+    let shifted = {
+        let db = lock(&state.db);
+        let before = profile::get_settings(&db)?.learn_hours;
+        profile::save_settings_from_ui(&db, &settings)?;
+        // "Saatlerimi öğren" açılıp kapanınca gün haritası hemen güncellensin.
+        match profile::get_profile(&db)? {
+            Some(p) if before != settings.learn_hours => {
+                learn::refresh_shift(&db, &SystemClock, &p, settings.learn_hours, now_unix())?
+            }
+            _ => false,
+        }
+    };
+    if shifted {
+        let _ = app.emit(EV_SETTINGS_CHANGED, ());
+    }
+    Ok(())
+}
+
+/// Öğrenilen saatleri siler; gün haritası başlangıç hâline döner.
+#[tauri::command]
+pub fn learn_reset(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    learn::reset(&lock(&state.db), now_unix())?;
+    let _ = app.emit(EV_SETTINGS_CHANGED, ());
+    Ok(())
+}
+
+/// "Yazarak cevapla" tercihi (pop-up'tan): diğer ayarların güncel hâlini ezmez.
+#[tauri::command]
+pub fn settings_set_typed(app: AppHandle, state: State<'_, AppState>, on: bool) -> AppResult<()> {
+    {
+        let db = lock(&state.db);
+        let mut s = profile::get_settings(&db)?;
+        s.typed_answers = on;
+        profile::save_settings(&db, &s)?;
+    }
+    let _ = app.emit(EV_SETTINGS_CHANGED, ());
+    Ok(())
 }
 
 #[tauri::command]
 pub fn autostart_enable(app: AppHandle) -> AppResult<()> {
+    if sandbox::active() {
+        return Ok(());
+    }
     app.autolaunch()
         .enable()
         .map_err(|e| AppError::Other(e.to_string()))
@@ -79,6 +126,9 @@ pub fn autostart_enable(app: AppHandle) -> AppResult<()> {
 
 #[tauri::command]
 pub fn autostart_is_enabled(app: AppHandle) -> AppResult<bool> {
+    if sandbox::active() {
+        return Ok(false);
+    }
     app.autolaunch()
         .is_enabled()
         .map_err(|e| AppError::Other(e.to_string()))
@@ -102,6 +152,9 @@ pub fn profile_set_times(
 
 #[tauri::command]
 pub fn autostart_disable(app: AppHandle) -> AppResult<()> {
+    if sandbox::active() {
+        return Ok(());
+    }
     app.autolaunch()
         .disable()
         .map_err(|e| AppError::Other(e.to_string()))

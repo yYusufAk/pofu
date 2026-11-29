@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { autostartDisable, autostartEnable, autostartIsEnabled, backupJson, profileSetTimes, settingsSave } from "../../shared/api";
+import { autostartDisable, autostartEnable, autostartIsEnabled, learnReset, profileSetTimes, settingsSave } from "../../shared/api";
 import { minToHHMM } from "../../shared/format";
 import { chime } from "../../shared/sound";
 import type { Intensity, Settings, Theme } from "../../shared/types";
+import BackupSection from "../components/BackupSection";
 import { useApp } from "../store";
 
 const toMin = (v: string) => {
@@ -70,6 +71,9 @@ function Segments<T extends string>({ value, options, onChange, label }: { value
 }
 
 const field = "rounded-xl bg-soft px-3 py-2 text-[15px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+const FOCUS_MINUTES = [15, 25, 45, 0];
+const BREAK_MINUTES = [5, 10, 15];
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
@@ -173,11 +177,58 @@ export default function SettingsScreen() {
             {t("settings.day.retakeButton")}
           </button>
         </Row>
+        <Row label={t("settings.day.learn")} hint={t("settings.day.learnHint")}>
+          <Toggle on={settings.learnHours} onChange={(learnHours) => void update({ learnHours })} label={t("settings.day.learn")} />
+        </Row>
+        {settings.learnHours && (
+          <Row
+            label={t("settings.day.learned")}
+            hint={profile.learnedShiftMin === 0 ? t("settings.day.learnedNone") : t(profile.learnedShiftMin > 0 ? "settings.day.learnedLater" : "settings.day.learnedEarlier", { count: Math.abs(profile.learnedShiftMin) })}
+          >
+            <button type="button" onClick={() => void learnReset().then(() => refresh(true)).then(flash)} className="rounded-full bg-soft px-4 py-2 text-sm font-medium hover:bg-line">
+              {t("settings.day.learnReset")}
+            </button>
+          </Row>
+        )}
       </Section>
 
       <Section title={t("settings.reminding.title")}>
         <Row label={t("settings.reminding.intensity")}>
           <Segments value={settings.intensity} options={intensities} onChange={(intensity) => void update({ intensity })} label={t("settings.reminding.intensity")} />
+        </Row>
+      </Section>
+
+      <Section title={t("settings.focus.title")}>
+        <Row label={t("settings.focus.length")} hint={settings.focusMin === 0 ? t("settings.focus.freeHint") : undefined}>
+          <Segments
+            value={String(settings.focusMin)}
+            options={FOCUS_MINUTES.map((m) => [String(m), m === 0 ? t("settings.focus.free") : t("settings.focus.minutes", { n: m })])}
+            onChange={(v) => void update({ focusMin: Number(v) })}
+            label={t("settings.focus.length")}
+          />
+        </Row>
+        <Row label={t("settings.focus.break")}>
+          <Segments
+            value={String(settings.breakMin)}
+            options={BREAK_MINUTES.map((m) => [String(m), t("settings.focus.minutes", { n: m })])}
+            onChange={(v) => void update({ breakMin: Number(v) })}
+            label={t("settings.focus.break")}
+          />
+        </Row>
+        <Row label={t("settings.focus.onStart")} hint={t("settings.focus.onStartHint")}>
+          <Toggle on={settings.focusOnStart} onChange={(focusOnStart) => void update({ focusOnStart })} label={t("settings.focus.onStart")} />
+        </Row>
+      </Section>
+
+      <Section title={t("settings.flow.title")}>
+        <Row label={t("settings.flow.morning")} hint={t("settings.flow.morningHint")}>
+          <Toggle on={settings.morningPlan} onChange={(morningPlan) => void update({ morningPlan })} label={t("settings.flow.morning")} />
+        </Row>
+        <Row label={t("settings.flow.evening")} hint={t("settings.flow.eveningHint")}>
+          <Toggle on={settings.eveningClose} onChange={(eveningClose) => void update({ eveningClose })} label={t("settings.flow.evening")} />
+        </Row>
+        <Row label={t("settings.flow.welcome")} hint={t("settings.flow.welcomeHint")}>
+          <Toggle on={settings.welcomeSummary} onChange={(welcomeSummary) => void update({ welcomeSummary })} label={t("settings.flow.welcome")} />
         </Row>
       </Section>
 
@@ -196,6 +247,9 @@ export default function SettingsScreen() {
             />
             <span className="w-8 text-right font-display text-lg font-bold tabular-nums">{settings.newPerDay}</span>
           </span>
+        </Row>
+        <Row label={t("settings.memory.typed")} hint={t("settings.memory.typedHint")}>
+          <Toggle on={settings.typedAnswers} onChange={(typedAnswers) => void update({ typedAnswers })} label={t("settings.memory.typed")} />
         </Row>
       </Section>
 
@@ -216,6 +270,10 @@ export default function SettingsScreen() {
         </Row>
       </Section>
 
+      <Section title={t("settings.backup.title")}>
+        <BackupSection />
+      </Section>
+
       <Section title={t("settings.system.title")}>
         <Row label={t("settings.system.autostart")} hint={t("settings.system.autostartHint")}>
           {autostart !== null && (
@@ -232,23 +290,8 @@ export default function SettingsScreen() {
         <Row label={t("settings.system.shortcut")}>
           <kbd className="rounded-lg bg-soft px-2.5 py-1 font-sans text-sm">Ctrl + Alt + Space</kbd>
         </Row>
-        <Row label={t("settings.system.backup")}>
-          <button
-            type="button"
-            onClick={() =>
-              void backupJson().then((j) => {
-                const url = URL.createObjectURL(new Blob([j], { type: "application/json" }));
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `hadi-yedek-${new Date().toISOString().slice(0, 10)}.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              })
-            }
-            className="rounded-full bg-soft px-4 py-2 text-sm font-medium hover:bg-line"
-          >
-            {t("settings.system.backup")}
-          </button>
+        <Row label={t("settings.system.version")}>
+          <span className="text-sm text-muted tabular-nums">{__APP_VERSION__}</span>
         </Row>
       </Section>
     </div>

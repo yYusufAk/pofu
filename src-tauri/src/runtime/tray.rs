@@ -5,7 +5,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager};
 
 use super::windows::open_main;
-use super::{AppState, bedtime_unix, lock, now_unix};
+use super::{AppState, bedtime_unix, focus, lock, now_unix};
 use crate::db::profile;
 
 fn set_quiet_until(app: &AppHandle, until: i64) {
@@ -24,6 +24,7 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         &[
             &MenuItem::with_id(h, "quick_add", "Hızlı ekle", true, None::<&str>)?,
             &MenuItem::with_id(h, "today", "Bugün", true, None::<&str>)?,
+            &MenuItem::with_id(h, "focus", "Odak başlat", true, None::<&str>)?,
             &MenuItem::with_id(h, "quiet_hour", "1 saat sessiz", true, None::<&str>)?,
             &MenuItem::with_id(h, "stop_today", "Bugünlük dur", true, None::<&str>)?,
             &PredefinedMenuItem::separator(h)?,
@@ -31,7 +32,11 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         ],
     )?;
     let mut tray = TrayIconBuilder::with_id("hadi")
-        .tooltip("Hadi")
+        .tooltip(if super::sandbox::active() {
+            "Hadi (test)"
+        } else {
+            "Hadi"
+        })
         .menu(&menu)
         .show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
@@ -40,6 +45,7 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     tray.on_menu_event(|app, event| match event.id.as_ref() {
         "quick_add" => open_main(app, true),
         "today" => open_main(app, false),
+        "focus" => focus::start_later(app, None, None),
         "quiet_hour" => set_quiet_until(app, now_unix() + 3600),
         "stop_today" => {
             let bed = {

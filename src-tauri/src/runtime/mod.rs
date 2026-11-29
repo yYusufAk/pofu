@@ -1,30 +1,37 @@
 //! Uygulama çalışma zamanı: paylaşılan durum, zaman yardımcıları ve olay adları.
 
+pub mod focus;
 pub mod popup;
+pub mod sandbox;
 pub mod scheduler_loop;
 pub mod tray;
 pub mod windows;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use chrono::{Local, NaiveDateTime, Utc};
 use rusqlite::Connection;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::domain::DayProfile;
 use crate::engine::daymap::awake_len;
 use crate::engine::scheduler::SchedulerCore;
-use crate::engine::snooze::current_wake;
+use crate::engine::snooze::{awake_day, current_wake, next_wake};
 
 pub use popup::{PopupPayload, current_popup, show_item, show_task};
 pub use scheduler_loop::{candidates, spawn_scheduler};
 pub use tray::build_tray;
-pub use windows::{close_popup, open_main};
+pub use windows::{close_pill, close_popup, open_main};
 
 pub struct AppState {
     pub db: Mutex<Connection>,
+    /// Veritabanı ve yedeklerin durduğu klasör.
+    pub data_dir: PathBuf,
     pub core: Mutex<SchedulerCore>,
     pub current_nudge: Mutex<Option<String>>,
+    /// Gösterilen pop-up'ın içeriği (sayfa geç yüklenirse buradan alır; yeniden hesaplanmaz).
+    pub current_payload: Mutex<Option<PopupPayload>>,
     /// "Bu kategoriyi çalış" ile açılan oturumun kategorisi; pop-up kapanınca temizlenir.
     pub review_deck: Mutex<Option<String>>,
 }
@@ -33,6 +40,8 @@ pub const EV_TASKS_CHANGED: &str = "tasks:changed";
 pub const EV_POPUP_SHOW: &str = "popup:show";
 pub const EV_QUICKADD_FOCUS: &str = "quickadd:focus";
 pub const EV_REMINDERS_CHANGED: &str = "reminders:changed";
+pub const EV_DATA_RESTORED: &str = "data:restored";
+pub const EV_SETTINGS_CHANGED: &str = "settings:changed";
 
 pub fn now_unix() -> i64 {
     Utc::now().timestamp()
@@ -66,6 +75,49 @@ pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 pub fn emit_reminders_changed(app: &AppHandle) {
     let _ = app.emit(EV_REMINDERS_CHANGED, ());
+}
+
+/// Pop-up kapandı: zamanlayıcı ve içerik durumu temizlenir (pencereye dokunmaz).
+pub fn clear_popup_state(state: &AppState) {
+    lock(&state.core).on_closed(now_unix());
+    *lock(&state.current_nudge) = None;
+    *lock(&state.current_payload) = None;
+    *lock(&state.review_deck) = None;
+}
+
+/// İçinde bulunulan uyanık günün anahtarı (YYYY-AA-GG); profil yoksa takvim günü.
+pub fn day_key(p: Option<&DayProfile>) -> String {
+    let now = now_local();
+    p.map_or_else(|| now.date(), |p| awake_day(now, p))
+        .format("%Y-%m-%d")
+        .to_string()
+}
+
+/// Bir sonraki uyanık günün anahtarı (akşam kapanışında "yarın").
+pub fn next_day_key(p: &DayProfile) -> String {
+    next_wake(now_local(), p)
+        .date()
+        .format("%Y-%m-%d")
+        .to_string()
+}
+
+/// Geri yükleme sonrası: açık pop-up kapanır, zamanlayıcı sıfırdan başlar, arayüz her şeyi yeniden okur.
+pub fn after_restore(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    clear_popup_state(&state);
+    *lock(&state.core) = SchedulerCore::default();
+    close_popup(app);
+    close_pill(app);
+    for ev in [
+        EV_DATA_RESTORED,
+        focus::EV_FOCUS_CHANGED,
+        EV_TASKS_CHANGED,
+        EV_REMINDERS_CHANGED,
+        crate::commands::cards::EV_CARDS_CHANGED,
+        crate::commands::backup::EV_BACKUPS_CHANGED,
+    ] {
+        let _ = app.emit(ev, ());
+    }
 }
 
 pub fn emit_tasks_changed(app: &AppHandle) {

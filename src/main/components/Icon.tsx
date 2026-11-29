@@ -8,6 +8,9 @@ const paths = {
   calendar: "M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 10h16M9 3v4M15 3v4",
   chevron: "M9 6l6 6-6 6",
   dots: "M6 12h.01M12 12h.01M18 12h.01",
+  pencil: "M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19 4 20ZM13.5 7l3.5 3.5",
+  play: "M8 5.5v13l10.5-6.5L8 5.5Z",
+  star: "M12 4.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7L12 4.5Z",
 } as const;
 
 export type IconName = keyof typeof paths;

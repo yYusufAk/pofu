@@ -1,5 +1,5 @@
 // Tarayıcıda (Tauri olmadan) arayüzü geliştirmek ve ekran görüntüsü almak için bellek içi sahte arka uç.
-import type { Card, DayMap, Deck, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
+import type { BackupInfo, Card, FocusSession, PopupItem, PopupPayload, DayMap, Deck, DayProfile, NewCard, NewReminder, NewTask, Reminder, Settings, Task, TaskPatch, Window, WindowSpan } from "./types";
 
 type Listener = (payload: unknown) => void;
 
@@ -8,6 +8,13 @@ const now = () => Math.floor(Date.now() / 1000);
 
 let tasks: Task[] = [];
 let reminders: Reminder[] = [];
+let focus: FocusSession | null = null;
+const localDay = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const exams: Record<string, string | null> = {};
+let backups: BackupInfo[] = [];
 let cards: Card[] = [];
 let decks: string[] = ["Genel", "İngilizce", "Ders"];
 const fold = (s: string) => s.replace(/[İIı]/g, "i").toLowerCase();
@@ -21,8 +28,8 @@ function ensureDeck(raw?: string | null): string {
 }
 // Tarayıcı önizlemesinde ?demo ile onboarding atlanır (sadece sahte arka uç).
 let profile: DayProfile | null =
-  typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither" } : null;
-let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, mascotEnabled: true, theme: "system" };
+  typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither", learnedShiftMin: 60 } : null;
+let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, mascotEnabled: true, theme: "system", focusOnStart: true, focusMin: 25, breakMin: 5, morningPlan: true, eveningClose: true, welcomeSummary: true, typedAnswers: false, learnHours: true };
 
 function emit(event: string, payload: unknown = null) {
   listeners.get(event)?.forEach((l) => l(payload));
@@ -46,6 +53,8 @@ function makeTask(input: NewTask): Task {
     createdAt: t,
     updatedAt: t,
     completedAt: null,
+    pickedDay: null,
+    pickedRank: null,
   };
 }
 
@@ -72,6 +81,41 @@ function fakeDayMap(p: DayProfile): DayMap {
   const since = (d.getHours() * 60 + d.getMinutes() - p.wakeMin + 1440) % 1440;
   const current = spans.find((s) => since >= s.start && since < s.end)?.window ?? "quiet";
   return { wakeMin: p.wakeMin, spans, current, minutesSinceWake: since };
+}
+
+/** Tarayıcı önizlemesi: popup.html#morning, #evening, #welcome, #focus, #break, #review, #typed, #short ile her kart görülebilir. */
+function fakePopup(): PopupPayload | null {
+  if (typeof location === "undefined") return null;
+  const kind = location.hash.slice(1);
+  const t = now();
+  const demo = (title: string, dueAt: number | null = null): Task => ({ ...makeTask({ title, difficulty: "medium", dueAt }) });
+  if (tasks.length === 0) tasks = [demo("Rapor taslağını bitir", t + 5 * 3600), demo("Biyoloji 3. ünite notlarını çıkar"), demo("Anneanneyi ara"), demo("Spor çantasını hazırla"), demo("Fatura öde", t + 2 * 86400)];
+  const rem = (title: string, ago: number) => ({
+    nudgeId: crypto.randomUUID(),
+    fireAt: t - ago,
+    reminder: { id: crypto.randomUUID(), title, rule: { type: "weekly" as const, days: 127, times: [540] }, flexMin: null, paused: false, nextFireAt: t + 86400, snoozedUntil: null, skippedDay: null, createdAt: t, updatedAt: t },
+  });
+  const session: FocusSession = { id: "s", taskId: tasks[0].id, title: tasks[0].title, phase: "work", startedAt: t - 1500, plannedSecs: 1500, pausedAt: null, pausedSecs: 0 };
+  const cardsOf = () => [
+    ...fakeCards({ kind: "qa", front: "procrastinate", back: "ertelemek / oyalanmak", reverse: false, deck: "İngilizce" }),
+    ...fakeCards({ kind: "exposure", front: "Mitokondri hücrenin enerji santralidir.", back: null, reverse: false }),
+    ...fakeCards({ kind: "qa", front: "Fotosentez nerede gerçekleşir?", back: "Kloroplast", reverse: false, deck: "Biyoloji" }),
+  ];
+  const previews = (n: number) => Array.from({ length: n }, () => [600, 86400, 3 * 86400, 14 * 86400] as [number, number, number, number]);
+  const items: Record<string, () => PopupItem> = {
+    task: () => ({ kind: "task", task: tasks[0] }),
+    morning: () => ({ kind: "morning", tasks, picked: [tasks[1].id] }),
+    evening: () => ({ kind: "evening", done: ["E-postaları yanıtla", "Market", "Ödev 2", "Sunum"], cards: 12, focusMin: 50, tasks }),
+    welcome: () => ({ kind: "welcome", reminders: [rem("İlacını al", 5400), rem("Su iç", 1800), rem("Esneme molası", 600)], task: tasks[0], cards: 8 }),
+    focus: () => ({ kind: "focus", session, minutes: 25, focusMin: 25, breakMin: 5 }),
+    starter: () => ({ kind: "focus", session: { ...session, plannedSecs: 120 }, minutes: 2, focusMin: 25, breakMin: 5 }),
+    break: () => ({ kind: "focus", session: { ...session, phase: "break", plannedSecs: 300 }, minutes: 5, focusMin: 25, breakMin: 5 }),
+    review: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: false, typed: false }),
+    short: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: true, typed: false }),
+    typed: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: false, typed: true }),
+  };
+  const make = items[kind];
+  return make ? { nudgeId: "fake", item: make(), soundEnabled: false, mascotEnabled: true, theme: "system" } : null;
 }
 
 function fakeCards(i: NewCard): Card[] {
@@ -134,7 +178,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   profile_save: (a) => {
     const i = a.input as { wakeMin: number; sleepMin: number; rmeqAnswers: number[] };
     const score = i.rmeqAnswers.reduce((x, y) => x + y, 0);
-    profile = { wakeMin: i.wakeMin, sleepMin: i.sleepMin, rmeqScore: score, chronotype: "neither" };
+    profile = { wakeMin: i.wakeMin, sleepMin: i.sleepMin, rmeqScore: score, chronotype: "neither", learnedShiftMin: 0 };
     return profile;
   },
   daymap_today: () => {
@@ -144,6 +188,14 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   settings_get: () => settings,
   settings_save: (a) => {
     settings = a.settings as Settings;
+  },
+  learn_reset: () => {
+    if (profile) profile = { ...profile, learnedShiftMin: 0 };
+    emit("settings:changed");
+  },
+  settings_set_typed: (a) => {
+    settings = { ...settings, typedAnswers: a.on as boolean };
+    emit("settings:changed");
   },
   autostart_enable: () => undefined,
   autostart_is_enabled: () => false,
@@ -156,7 +208,45 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   popup_action: () => ({ offerBreakdown: false }),
   popup_save_first_step: () => undefined,
   popup_close: () => undefined,
-  popup_current: () => null,
+  popup_start_review: () => undefined,
+  popup_current: () => fakePopup(),
+  focus_current: () => focus,
+  focus_start: (a) => {
+    const task = tasks.find((x) => x.id === a.taskId);
+    const minutes = (a.minutes as number | null) ?? settings.focusMin;
+    focus = { id: crypto.randomUUID(), taskId: task?.id ?? null, title: task?.title ?? "Odak", phase: "work", startedAt: now(), plannedSecs: minutes * 60, pausedAt: null, pausedSecs: 0 };
+    emit("focus:changed");
+    emit("tasks:changed");
+    return focus;
+  },
+  focus_toggle_pause: () => {
+    if (focus) focus = focus.pausedAt ? { ...focus, pausedAt: null, pausedSecs: focus.pausedSecs + now() - focus.pausedAt } : { ...focus, pausedAt: now() };
+    emit("focus:changed");
+    return focus;
+  },
+  focus_end: () => {
+    focus = null;
+    emit("focus:changed");
+  },
+  focus_checkin: () => {
+    focus = null;
+    emit("focus:changed");
+  },
+  ritual_morning_save: (a) => {
+    const ids = a.ids as string[];
+    tasks = tasks.map((x) => ({ ...x, pickedDay: ids.includes(x.id) ? localDay() : x.pickedDay === localDay() ? null : x.pickedDay, pickedRank: ids.includes(x.id) ? ids.indexOf(x.id) + 1 : null }));
+    emit("tasks:changed");
+  },
+  ritual_evening_save: () => undefined,
+  ritual_answer: () => undefined,
+  task_pick: (a) => {
+    const x = find(a.id as string);
+    const n = tasks.filter((y) => y.status === "open" && y.pickedDay === localDay()).length;
+    if (a.on && n >= 3) throw new Error("geçersiz: picks full");
+    Object.assign(x, { pickedDay: a.on ? localDay() : null, pickedRank: a.on ? n + 1 : null });
+    emit("tasks:changed");
+    return x;
+  },
   dev_trigger_now: () => {
     const t = tasks.find((x) => x.status === "open");
     if (t) emit("popup:show", { nudgeId: "fake", item: { kind: "task", task: t } });
@@ -222,8 +312,21 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   decks_list: (): Deck[] =>
     decks.map((name) => {
       const inDeck = cards.filter((c) => c.deck === name);
-      return { name, total: inDeck.length, due: 0, fresh: inDeck.filter((c) => c.state === "new").length };
+      const examDay = exams[name] ?? null;
+      const daysLeft = examDay ? Math.round((new Date(`${examDay}T00:00`).getTime() - new Date(`${localDay()}T00:00`).getTime()) / 86_400_000) : -1;
+      return {
+        name,
+        total: inDeck.length,
+        due: 0,
+        fresh: inDeck.filter((c) => c.state === "new").length,
+        examDay,
+        exam: daysLeft >= 0 ? { daysLeft, readiness: 0.64, newGoal: 6, newLeft: 4 } : null,
+      };
     }),
+  deck_set_exam: (a) => {
+    exams[a.name as string] = a.day as string | null;
+    emit("cards:changed");
+  },
   deck_create: (a) => {
     const name = String(a.name).trim();
     if (!name || decks.some((d) => fold(d) === fold(name))) throw new Error("deck exists");
@@ -272,10 +375,27 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   cards_import: () => 0,
   cards_export_csv: () => "front,back\n",
   backup_json: () => "{}",
+  backups_list: () => backups,
+  backup_now: () => {
+    backups = [{ name: `hadi-elle-${now()}.db`, kind: "manual", createdAt: now(), size: 84_000 }, ...backups];
+    return backups;
+  },
+  backup_restore: () => emit("data:restored"),
+  backup_restore_json: (a) => {
+    if (!String(a.text).includes("Hadi")) throw new Error("geçersiz: backup: not a Hadi backup");
+    emit("data:restored");
+  },
+  backup_open_folder: () => undefined,
+  card_update: (a) => {
+    cards = cards.map((c) => (c.id === a.id ? { ...c, front: a.front as string, back: (a.back as string | null) ?? null, kind: a.back ? "qa" : "exposure" } : c));
+    emit("cards:changed");
+    return cards.find((c) => c.id === a.id);
+  },
   progress_summary: () => ({
     weekTasksDone: tasks.filter((t) => t.status === "done").length + 12,
     weekRemindersDone: 9,
     weekReviews: 86,
+    weekFocusMin: 135,
     activeDaysWeek: 5,
     activeDaysMask: 0b0011011,
     hours: [0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 9, 7, 3, 2, 2, 4, 5, 6, 4, 3, 2, 1, 0, 0],
