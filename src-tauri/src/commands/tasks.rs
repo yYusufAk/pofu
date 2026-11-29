@@ -3,7 +3,7 @@ use tauri::{AppHandle, State};
 use crate::db::{profile, tasks};
 use crate::domain::{NewTask, Task, TaskPatch};
 use crate::error::AppResult;
-use crate::runtime::{AppState, day_start_unix, emit_tasks_changed, lock, now_unix};
+use crate::runtime::{AppState, day_start_unix, emit_tasks_changed, focus, lock, now_unix};
 
 #[tauri::command]
 pub fn tasks_list(state: State<'_, AppState>) -> AppResult<Vec<Task>> {
@@ -34,6 +34,7 @@ pub fn task_update(
 #[tauri::command]
 pub fn task_complete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Task> {
     let t = tasks::complete(&lock(&state.db), &id, now_unix())?;
+    focus::task_gone(&app, &id);
     emit_tasks_changed(&app);
     Ok(t)
 }
@@ -48,6 +49,7 @@ pub fn task_reopen(app: AppHandle, state: State<'_, AppState>, id: String) -> Ap
 #[tauri::command]
 pub fn task_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
     tasks::soft_delete(&lock(&state.db), &id, now_unix())?;
+    focus::task_gone(&app, &id);
     emit_tasks_changed(&app);
     Ok(())
 }

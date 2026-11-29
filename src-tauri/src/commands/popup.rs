@@ -52,7 +52,7 @@ pub fn popup_action(
 ) -> AppResult<PopupOutcome> {
     let now = now_unix();
     let mut offer = false;
-    let mut focus = false;
+    let mut start_focus = false;
     {
         let db = lock(&state.db);
         let task = tasks::get(&db, &task_id)?;
@@ -62,7 +62,7 @@ pub fn popup_action(
             }
             PopupActionKind::Started => {
                 tasks::mark_started(&db, &task_id, now)?;
-                focus = focus_minutes.is_some() || profile::get_settings(&db)?.focus_on_start;
+                start_focus = focus_minutes.is_some() || profile::get_settings(&db)?.focus_on_start;
             }
             PopupActionKind::Snooze | PopupActionKind::NotToday => {
                 let p = require_profile(&db)?;
@@ -82,8 +82,11 @@ pub fn popup_action(
             profile::log_nudge_action(&db, &n, action.as_str(), now)?;
         }
     }
+    if matches!(action, PopupActionKind::Done | PopupActionKind::Delete) {
+        focus::task_gone(&app, &task_id);
+    }
     emit_tasks_changed(&app);
-    if focus {
+    if start_focus {
         focus::start_later(&app, Some(task_id), focus_minutes);
     }
     Ok(PopupOutcome {

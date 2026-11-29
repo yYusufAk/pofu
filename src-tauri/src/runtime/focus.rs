@@ -92,6 +92,22 @@ pub fn finish(app: &AppHandle, outcome: &str) -> AppResult<Option<FocusSession>>
     Ok(ended)
 }
 
+/// Görev başka yerden bitirildi ya da silindi: ona odaklanılıyorsa sayaç da kapanır.
+/// Senkron komutlardan çağrılır; pencereyi async görevde kapatır.
+pub fn task_gone(app: &AppHandle, task_id: &str) {
+    let state = app.state::<AppState>();
+    let focused = focus::active(&lock(&state.db))
+        .ok()
+        .flatten()
+        .is_some_and(|s| s.task_id.as_deref() == Some(task_id));
+    if focused {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = finish(&app, "task_gone");
+        });
+    }
+}
+
 /// Her zamanlayıcı turunda: oturum varsa hap açık (tam ekranda gizli), yoksa kapalı olsun.
 pub fn sync_pill(app: &AppHandle, active: bool, s: &Signals) {
     if !active {
