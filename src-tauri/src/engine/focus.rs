@@ -26,6 +26,9 @@ pub struct FocusSession {
 /// Serbest odakta bu kadar sonra "mola ister misin?" diye sorulur.
 pub const FLOW_CHECK_SECS: i64 = 90 * 60;
 
+/// Bu kadar süre duraklatılmış kalan odak kendiliğinden biter (unutulmuş duraklama hatırlatmaları susturmasın).
+pub const PAUSE_LIMIT_SECS: i64 = 30 * 60;
+
 impl FocusSession {
     /// Duraklamalar hariç geçen süre.
     pub fn elapsed(&self, now: i64) -> i64 {
@@ -38,6 +41,11 @@ impl FocusSession {
         } else {
             FLOW_CHECK_SECS
         }
+    }
+
+    /// Duraklatılıp unutulmuş mu?
+    pub fn pause_expired(&self, now: i64) -> bool {
+        self.paused_at.is_some_and(|p| now - p >= PAUSE_LIMIT_SECS)
     }
 
     /// Süre doldu mu? Duraklatılmışken dolmaz.
@@ -83,6 +91,15 @@ mod tests {
         f.paused_secs = 400;
         assert_eq!(f.elapsed(2000), 600);
         assert!(f.is_over(2900));
+    }
+
+    #[test]
+    fn forgotten_pause_expires() {
+        let mut f = s(1500);
+        assert!(!f.pause_expired(1_000_000));
+        f.paused_at = Some(2000);
+        assert!(!f.pause_expired(2000 + 29 * 60));
+        assert!(f.pause_expired(2000 + 30 * 60));
     }
 
     #[test]

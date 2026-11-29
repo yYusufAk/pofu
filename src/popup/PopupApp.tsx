@@ -320,7 +320,7 @@ export default function PopupApp() {
             animate={popupCard.animate}
             exit={{ ...exitAnim, transition: soft(0.22) }}
             transition={popupCard.transition}
-            className="relative w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-lift)]"
+            className="relative w-[420px] rounded-[var(--radius-card)] bg-card p-6 text-ink shadow-[var(--shadow-float)]"
           >
             {payload.mascotEnabled && (
               <motion.div

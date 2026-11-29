@@ -119,8 +119,13 @@ pub fn popup_current(app: AppHandle) -> Option<PopupPayload> {
 /// Hoş geldin özetinden tekrar oturumuna geçer (aynı pencerede).
 #[tauri::command]
 pub async fn popup_start_review(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
-    clear_popup_state(&state);
-    lock(&state.core).force(Item::Review, now_unix());
+    {
+        // Tek kilitte: zamanlayıcı arada başka bir şey göstermesin.
+        let mut core = lock(&state.core);
+        core.on_closed(now_unix());
+        core.force(Item::Review, now_unix());
+    }
+    *lock(&state.review_deck) = None;
     if let Err(e) = show_item(&app, &Item::Review) {
         clear_popup_state(&state);
         close_popup(&app);

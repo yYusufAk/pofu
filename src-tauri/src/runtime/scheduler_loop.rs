@@ -248,6 +248,10 @@ fn scheduler_step(
         welcome: settings.welcome_summary,
     };
     let snap = signals.snapshot();
+    if session.as_ref().is_some_and(|s| s.pause_expired(now)) {
+        let _ = focus_rt::finish(app, "stopped");
+        return PENDING_POLL;
+    }
     focus_rt::sync_pill(app, session.is_some(), &snap);
     let popup_alive = app.get_webview_window("popup").is_some();
     let (req, pending) = {

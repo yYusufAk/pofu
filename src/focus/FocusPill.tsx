@@ -80,7 +80,7 @@ export default function FocusPill() {
         initial={popupCard.initial}
         animate={popupCard.animate}
         transition={popupCard.transition}
-        className="flex h-[62px] w-[306px] cursor-grab select-none items-center gap-2 rounded-full bg-card pl-1.5 pr-3 text-ink shadow-[0_2px_6px_rgb(30_34_64/0.16),0_6px_14px_rgb(30_34_64/0.14)] ring-1 ring-line active:cursor-grabbing"
+        className="flex h-[62px] w-[306px] cursor-grab select-none items-center gap-2 rounded-full bg-card pl-1.5 pr-3 text-ink shadow-[var(--shadow-float)] ring-1 ring-line active:cursor-grabbing"
       >
         <span className="pointer-events-none relative grid h-[50px] w-[50px] shrink-0 place-items-center">
           <svg width={50} height={50} viewBox="0 0 50 50" className="absolute inset-0 -rotate-90" aria-hidden="true">

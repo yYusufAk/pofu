@@ -17,7 +17,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::domain::DayProfile;
 use crate::engine::daymap::awake_len;
 use crate::engine::scheduler::SchedulerCore;
-use crate::engine::snooze::{current_wake, next_wake};
+use crate::engine::snooze::{awake_day, current_wake, next_wake};
 
 pub use popup::{PopupPayload, current_popup, show_item, show_task};
 pub use scheduler_loop::{candidates, spawn_scheduler};
@@ -88,7 +88,7 @@ pub fn clear_popup_state(state: &AppState) {
 /// İçinde bulunulan uyanık günün anahtarı (YYYY-AA-GG); profil yoksa takvim günü.
 pub fn day_key(p: Option<&DayProfile>) -> String {
     let now = now_local();
-    p.map_or_else(|| now.date(), |p| current_wake(now, p).date())
+    p.map_or_else(|| now.date(), |p| awake_day(now, p))
         .format("%Y-%m-%d")
         .to_string()
 }
