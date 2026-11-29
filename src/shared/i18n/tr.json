@@ -304,10 +304,10 @@
       "bulk": "Toplu yapıştır",
       "import": "İçe aktar"
     },
-    "front": "İngilizcesi",
-    "frontPlaceholder": "İngilizcesi (ör. procrastinate)",
-    "back": "Türkçesi",
-    "backPlaceholder": "Türkçesi (ör. ertelemek) — boş bırakırsan hatırlatma kartı olur",
+    "front": "Soru",
+    "frontPlaceholder": "Soru (ör. Mitokondri ne işe yarar?)",
+    "back": "Cevap",
+    "backPlaceholder": "Cevap (boş bırakırsan hatırlatma kartı olur)",
     "add": "Ekle",
     "bulkPlaceholder": "Her satıra bir kart:\napple - elma\nbook: kitap\nMitokondri hücrenin enerji santralidir.",
     "bulkSummary": "{{qa}} soru-cevap, {{exposure}} hatırlatma kartı",
@@ -356,6 +356,27 @@
     "listEmpty": {
       "qa": "Burada henüz soru-cevap kartı yok.",
       "exposure": "Burada henüz hatırlatma kartı yok. Arka yüzü boş bıraktığın kartlar buraya gelir."
+    },
+    "langBack": "Türkçesi",
+    "langBackPlaceholder": "Türkçesi (boş bırakırsan hatırlatma kartı olur)",
+    "langs": {
+      "ingilizce": "İngilizcesi",
+      "almanca": "Almancası",
+      "fransizca": "Fransızcası",
+      "ispanyolca": "İspanyolcası",
+      "italyanca": "İtalyancası",
+      "rusca": "Rusçası",
+      "arapca": "Arapçası",
+      "japonca": "Japoncası",
+      "korece": "Korecesi",
+      "cince": "Çincesi",
+      "portekizce": "Portekizcesi",
+      "farsca": "Farsçası",
+      "latince": "Latincesi",
+      "osmanlica": "Osmanlıcası",
+      "yunanca": "Yunancası",
+      "felemenkce": "Felemenkçesi",
+      "isvecce": "İsveççesi"
     }
   },
   "review": {

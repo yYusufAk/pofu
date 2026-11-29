@@ -31,7 +31,11 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         ],
     )?;
     let mut tray = TrayIconBuilder::with_id("hadi")
-        .tooltip("Hadi")
+        .tooltip(if super::sandbox::active() {
+            "Hadi (test)"
+        } else {
+            "Hadi"
+        })
         .menu(&menu)
         .show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {

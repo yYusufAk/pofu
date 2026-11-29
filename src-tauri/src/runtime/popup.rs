@@ -30,6 +30,8 @@ pub enum PopupItem {
     Review {
         cards: Vec<Card>,
         previews: Vec<[i64; 4]>,
+        /// Az önce unutulan kartların kısa tekrarı mı.
+        short: bool,
     },
 }
 
@@ -124,14 +126,26 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
         Item::Reminder(id) => PopupItem::Reminder {
             reminder: reminders::get(db, id)?,
         },
-        Item::Review => {
+        Item::Review | Item::Relearn => {
             let now = now_unix();
-            let cards = build_session(db, now, deck)?;
+            let short = *item == Item::Relearn;
+            let cards = if short {
+                cards::bury_siblings(
+                    cards::relearn_due(db, now, SESSION_SIZE * 4)?,
+                    SESSION_SIZE as usize,
+                )
+            } else {
+                build_session(db, now, deck)?
+            };
             if cards.is_empty() {
                 return Err(AppError::NotFound("review cards".into()));
             }
             let previews = cards.iter().map(|c| card_previews(c, now)).collect();
-            PopupItem::Review { cards, previews }
+            PopupItem::Review {
+                cards,
+                previews,
+                short,
+            }
         }
     })
 }
@@ -141,6 +155,7 @@ fn kind_and_id(item: &Item) -> (&'static str, &str) {
         Item::Task(id) => ("task", id),
         Item::Reminder(id) => ("reminder", id),
         Item::Review => ("review", "session"),
+        Item::Relearn => ("review", "relearn"),
     }
 }
 

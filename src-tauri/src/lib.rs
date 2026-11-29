@@ -13,18 +13,21 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::engine::scheduler::SchedulerCore;
-use crate::runtime::{AppState, open_main};
+use crate::runtime::{AppState, open_main, sandbox};
 
 const QUICK_ADD_SHORTCUT: &str = "ctrl+alt+space";
 const AUTOSTART_ARG: &str = "--autostart";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let mut builder = tauri::Builder::default();
+    if !sandbox::active() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             open_main(app, false)
-        }))
+        }));
+    }
+    let app = builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_ARG]),
@@ -39,17 +42,23 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
+            let dir = match sandbox::data_dir_override() {
+                Some(d) => d,
+                None => app.path().app_data_dir()?,
+            };
             let conn = db::open(&dir.join("hadi.db"))
                 .map_err(|e| Box::new(std::io::Error::other(e.to_string())))?;
             app.manage(AppState {
                 db: Mutex::new(conn),
+                data_dir: dir,
                 core: Mutex::new(SchedulerCore::default()),
                 current_nudge: Mutex::new(None),
                 review_deck: Mutex::new(None),
             });
             runtime::build_tray(app)?;
-            let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
+            if !sandbox::active() {
+                let _ = app.global_shortcut().register(QUICK_ADD_SHORTCUT);
+            }
             runtime::spawn_scheduler(app.handle().clone());
             // Windows açılışında (otomatik başlatma) sadece tray'de sessizce başla; elle açılışta ana pencereyi göster.
             if !std::env::args().any(|a| a == AUTOSTART_ARG) {

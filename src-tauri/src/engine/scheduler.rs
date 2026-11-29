@@ -23,16 +23,23 @@ pub enum Item {
     Reminder(String),
     /// Ezber tekrar oturumu (içerik gösterim anında seçilir).
     Review,
+    /// Az önce "Unuttum" denen kartların kısa tekrarı.
+    Relearn,
 }
 
-/// Tekrar için hazır kart sayısı (vadesi gelmiş + günlük sınır dahilindeki yeni kartlar).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Tekrar için hazır kartlar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ReviewDue {
+    /// Vadesi gelmiş + günlük sınır dahilindeki yeni kartlar.
     pub cards_ready: u32,
+    /// Bunların içinde az önce unutulup kısa arası dolmuş olanlar.
+    pub relearn_ready: u32,
 }
 
 /// İki tekrar oturumu arasında en az bu kadar süre olur.
 pub const REVIEW_GAP_SECS: i64 = 75 * 60;
+/// Unutulan kartların kısa tekrarı, son oturumdan en az bu kadar sonra gelir.
+pub const RELEARN_GAP_SECS: i64 = 10 * 60;
 /// Israrcı modda bu kadar kart birikmişse pencere fark etmeksizin oturum açılır (Sessiz hariç).
 const REVIEW_BACKLOG: u32 = 10;
 
@@ -67,6 +74,9 @@ pub struct SchedulerCore {
     last_closed: Option<i64>,
     /// Son tekrar oturumunun kapandığı an.
     last_review_closed: Option<i64>,
+    last_relearn_closed: Option<i64>,
+    /// Son normal oturumdan beri kaç kısa tekrar yapıldı (bıktırmamak için sınırlı).
+    relearn_streak: u8,
 }
 
 /// Pop-up penceresi bu kadar süre yoksa "gösteriliyor" durumu bırakılır (pencere oluşturulamadı / kapatıldı).
@@ -91,7 +101,14 @@ impl SchedulerCore {
                 self.last_closed = Some(now_unix);
                 self.pending = None;
             }
-            Some(Item::Review) => self.last_review_closed = Some(now_unix),
+            Some(Item::Review) => {
+                self.last_review_closed = Some(now_unix);
+                self.relearn_streak = 0;
+            }
+            Some(Item::Relearn) => {
+                self.last_relearn_closed = Some(now_unix);
+                self.relearn_streak = self.relearn_streak.saturating_add(1);
+            }
             _ => {}
         }
         self.showing = None;
@@ -192,6 +209,24 @@ impl SchedulerCore {
         window_ok && gap_ok && decide(s, 0) == Delivery::ShowNow
     }
 
+    /// Kısa tekrar: "Unuttum" denen kartların arası dolduysa, pencereye bakmadan bir kırılma noktasında.
+    /// Normal oturumlar arasında üst üste en fazla Israrcı 3 / Dengeli 1 / Sakin 0 kez.
+    fn relearn_ready(&self, ctx: &TickCtx, review: Option<&ReviewDue>, s: &Signals) -> bool {
+        if review.is_none_or(|r| r.relearn_ready == 0) {
+            return false;
+        }
+        let max = match ctx.intensity {
+            Intensity::Insistent => 3,
+            Intensity::Balanced => 1,
+            Intensity::Calm => 0,
+        };
+        let gap_ok = self
+            .last_review_closed
+            .max(self.last_relearn_closed)
+            .is_none_or(|l| ctx.now_unix - l >= RELEARN_GAP_SECS);
+        self.relearn_streak < max && gap_ok && decide(s, 0) == Delivery::ShowNow
+    }
+
     pub fn tick_with_review(
         &mut self,
         ctx: &TickCtx,
@@ -212,6 +247,9 @@ impl SchedulerCore {
         }
         if self.review_ready(ctx, review, s) {
             return self.show(Item::Review, ctx.now_unix);
+        }
+        if self.relearn_ready(ctx, review, s) {
+            return self.show(Item::Relearn, ctx.now_unix);
         }
         if let Some(p) = &self.pending
             && !cands.iter().any(|c| c.task.id == p.task_id)
@@ -680,7 +718,10 @@ mod tests {
     }
 
     fn review(n: u32) -> ReviewDue {
-        ReviewDue { cards_ready: n }
+        ReviewDue {
+            cards_ready: n,
+            ..ReviewDue::default()
+        }
     }
     const REVIEW: Option<ShowRequest> = Some(ShowRequest::Show(Item::Review));
 
@@ -835,6 +876,88 @@ mod tests {
         assert_eq!(
             core.tick_with_review(&ctx(T, Window::Quiet), &[], Some(&review(30)), &[], &SHOW),
             None
+        );
+    }
+
+    fn relearn(n: u32) -> ReviewDue {
+        ReviewDue {
+            cards_ready: n,
+            relearn_ready: n,
+        }
+    }
+
+    #[test]
+    fn forgotten_cards_come_back_after_ten_minutes_in_any_window() {
+        let mut core = SchedulerCore::default();
+        core.force(Item::Review, T);
+        core.on_closed(T);
+        let at = |core: &mut SchedulerCore, now| {
+            core.tick_with_review(&ctx(now, Window::Peak), &[], Some(&relearn(2)), &[], &SHOW)
+        };
+        assert_eq!(at(&mut core, T + 9 * 60), None);
+        assert_eq!(
+            at(&mut core, T + 10 * 60),
+            Some(ShowRequest::Show(Item::Relearn))
+        );
+    }
+
+    #[test]
+    fn relearn_is_limited_between_normal_sessions() {
+        let mut core = SchedulerCore::default();
+        let mut now = T;
+        let mut shown = 0;
+        for _ in 0..6 {
+            now += 11 * 60;
+            if core
+                .tick_with_review(&ctx(now, Window::Peak), &[], Some(&relearn(1)), &[], &SHOW)
+                .is_some()
+            {
+                shown += 1;
+                core.on_closed(now);
+            }
+        }
+        assert_eq!(shown, 3, "Israrcı: en fazla 3 kısa tekrar");
+        // Normal oturum sayacı sıfırlar
+        core.force(Item::Review, now);
+        core.on_closed(now);
+        assert_eq!(
+            core.tick_with_review(
+                &ctx(now + 11 * 60, Window::Peak),
+                &[],
+                Some(&relearn(1)),
+                &[],
+                &SHOW
+            ),
+            Some(ShowRequest::Show(Item::Relearn))
+        );
+    }
+
+    #[test]
+    fn relearn_respects_typing_quiet_and_calm() {
+        let mut core = SchedulerCore::default();
+        let r = relearn(1);
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Peak), &[], Some(&r), &[], &TYPING),
+            None
+        );
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Quiet), &[], Some(&r), &[], &SHOW),
+            None
+        );
+        let mut calm = ctx(T, Window::Peak);
+        calm.intensity = Intensity::Calm;
+        assert_eq!(
+            core.tick_with_review(&calm, &[], Some(&r), &[], &SHOW),
+            None
+        );
+    }
+
+    #[test]
+    fn normal_session_wins_over_relearn_when_both_ready() {
+        let mut core = SchedulerCore::default();
+        assert_eq!(
+            core.tick_with_review(&ctx(T, Window::Dip), &[], Some(&relearn(3)), &[], &SHOW),
+            Some(ShowRequest::Show(Item::Review))
         );
     }
 }

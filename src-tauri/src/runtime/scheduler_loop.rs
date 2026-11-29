@@ -130,6 +130,7 @@ fn scheduler_step(app: &AppHandle, signals: &mut WindowsSignals) -> Duration {
         )
         .map(|k| ReviewDue {
             cards_ready: k.due + k.new_available,
+            relearn_ready: cards::relearn_count(&db, now).unwrap_or(0),
         })
         .ok();
         let idle = idle_delay(&db, now);

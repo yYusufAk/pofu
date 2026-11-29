@@ -1,10 +1,12 @@
 //! Uygulama çalışma zamanı: paylaşılan durum, zaman yardımcıları ve olay adları.
 
 pub mod popup;
+pub mod sandbox;
 pub mod scheduler_loop;
 pub mod tray;
 pub mod windows;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use chrono::{Local, NaiveDateTime, Utc};
@@ -23,6 +25,8 @@ pub use windows::{close_popup, open_main};
 
 pub struct AppState {
     pub db: Mutex<Connection>,
+    /// Veritabanı ve yedeklerin durduğu klasör.
+    pub data_dir: PathBuf,
     pub core: Mutex<SchedulerCore>,
     pub current_nudge: Mutex<Option<String>>,
     /// "Bu kategoriyi çalış" ile açılan oturumun kategorisi; pop-up kapanınca temizlenir.

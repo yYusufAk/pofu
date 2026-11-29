@@ -230,7 +230,29 @@ pub fn list(conn: &Connection, q: Option<&str>) -> AppResult<Vec<Card>> {
     }
 }
 
-/// Vadesi gelmiş (yeni olmayan) kartlar, en gecikmiş önce.
+/// Az önce unutulmuş kart: "Unuttum" sonrası kısa arayla (≤1 sa) planlanmış öğrenme/yeniden öğrenme kartı.
+const FORGOTTEN: &str = "(state IN ('learning','relearning') AND last_review_at IS NOT NULL AND due_at - last_review_at <= 3600)";
+
+/// Kısa arası dolmuş unutulan kartlar (kısa tekrar oturumu için).
+pub fn relearn_due(conn: &Connection, now: i64, limit: u32) -> AppResult<Vec<Card>> {
+    query(
+        conn,
+        &format!("{FORGOTTEN} AND due_at <= ?1 ORDER BY due_at LIMIT ?2"),
+        &[&now, &limit],
+    )
+}
+
+pub fn relearn_count(conn: &Connection, now: i64) -> AppResult<u32> {
+    Ok(conn.query_row(
+        &format!(
+            "SELECT COUNT(*) FROM cards WHERE deleted_at IS NULL AND {FORGOTTEN} AND due_at <= ?1"
+        ),
+        [now],
+        |r| r.get(0),
+    )?)
+}
+
+/// Vadesi gelmiş (yeni olmayan) kartlar: önce az önce unutulanlar, sonra en gecikmiş olanlar.
 /// `deck` verilirse sadece o kategori.
 pub fn due_review(
     conn: &Connection,
@@ -240,7 +262,9 @@ pub fn due_review(
 ) -> AppResult<Vec<Card>> {
     query(
         conn,
-        "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY due_at LIMIT ?2",
+        &format!(
+            "state != 'new' AND due_at IS NOT NULL AND due_at <= ?1 AND (?3 IS NULL OR deck = ?3) ORDER BY {FORGOTTEN} DESC, due_at LIMIT ?2"
+        ),
         &[&now, &limit, &deck],
     )
 }
@@ -578,5 +602,28 @@ mod tests {
         assert!(create_many(&c, vec![qa("x", "y", false), exposure(" ")], NOW).is_err());
         assert!(c.is_autocommit());
         assert_eq!(list(&c, None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn forgotten_cards_are_separate_and_come_first() {
+        let c = db::open_in_memory().unwrap();
+        let old = create(&c, qa("eski", "b", false), NOW).unwrap().remove(0);
+        apply_review(&c, &old.id, Rating::Good, NOW).unwrap(); // 3 gün sonra
+        let now = NOW + 10 * DAY;
+        let lost = create(&c, qa("unutulan", "b", false), now)
+            .unwrap()
+            .remove(0);
+        apply_review(&c, &lost.id, Rating::Again, now).unwrap();
+        let hard = create(&c, qa("zor", "b", false), now).unwrap().remove(0);
+        apply_review(&c, &hard.id, Rating::Hard, now).unwrap(); // 1 gün: kısa tekrar sayılmaz
+
+        assert_eq!(relearn_count(&c, now + 9 * 60).unwrap(), 0);
+        assert_eq!(relearn_count(&c, now + 10 * 60).unwrap(), 1);
+        assert_eq!(relearn_due(&c, now + 10 * 60, 5).unwrap()[0].id, lost.id);
+        assert_eq!(relearn_count(&c, now + 2 * DAY).unwrap(), 1);
+        // Oturumda günlerdir gecikmiş karttan önce gelir
+        let due = due_review(&c, now + 10 * 60, 5, None).unwrap();
+        assert_eq!(due[0].id, lost.id);
+        assert_eq!(due[1].id, old.id);
     }
 }

@@ -10,7 +10,7 @@ use crate::engine::daymap::{
     Window, WindowSpan, minutes_since_wake, spans, validate_times, window_at,
 };
 use crate::error::{AppError, AppResult};
-use crate::runtime::{AppState, lock, now_local, now_unix};
+use crate::runtime::{AppState, lock, now_local, now_unix, sandbox};
 
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -72,6 +72,9 @@ pub fn settings_save(state: State<'_, AppState>, settings: Settings) -> AppResul
 
 #[tauri::command]
 pub fn autostart_enable(app: AppHandle) -> AppResult<()> {
+    if sandbox::active() {
+        return Ok(());
+    }
     app.autolaunch()
         .enable()
         .map_err(|e| AppError::Other(e.to_string()))
@@ -79,6 +82,9 @@ pub fn autostart_enable(app: AppHandle) -> AppResult<()> {
 
 #[tauri::command]
 pub fn autostart_is_enabled(app: AppHandle) -> AppResult<bool> {
+    if sandbox::active() {
+        return Ok(false);
+    }
     app.autolaunch()
         .is_enabled()
         .map_err(|e| AppError::Other(e.to_string()))
@@ -102,6 +108,9 @@ pub fn profile_set_times(
 
 #[tauri::command]
 pub fn autostart_disable(app: AppHandle) -> AppResult<()> {
+    if sandbox::active() {
+        return Ok(());
+    }
     app.autolaunch()
         .disable()
         .map_err(|e| AppError::Other(e.to_string()))

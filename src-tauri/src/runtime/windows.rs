@@ -34,6 +34,9 @@ fn open_main_now(app: &AppHandle) {
         && let Ok(builder) = tauri::WebviewWindowBuilder::from_config(app, &cfg)
         && let Ok(w) = builder.build()
     {
+        if super::sandbox::active() {
+            let _ = w.set_title("Hadi (test)");
+        }
         let _ = w.set_focus();
     }
 }
