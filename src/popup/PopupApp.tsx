@@ -8,6 +8,7 @@ import {
   focusStart,
   onPopupShow,
   popupAction,
+  popupBusy,
   popupClose,
   popupCurrent,
   popupReminderAction,
@@ -22,6 +23,7 @@ import { applyTheme } from "../shared/theme";
 import type { FocusAnswer, PopupActionKind, PopupItem, PopupPayload, ReminderAction, SnoozeChoice } from "../shared/types";
 import Pofu, { type Mood } from "../shared/Pofu";
 import BreakdownPrompt from "./BreakdownPrompt";
+import BusyRow from "./BusyRow";
 import EveningPopup from "./EveningPopup";
 import FocusPopup from "./FocusPopup";
 import MorningPopup from "./MorningPopup";
@@ -342,6 +344,16 @@ export default function PopupApp() {
               </motion.div>
             )}
             {content()}
+            {(item.kind === "task" || item.kind === "reminder" || item.kind === "review") && mode === "main" && (
+              <BusyRow
+                onPick={(m) =>
+                  void once(async () => {
+                    await popupBusy(m);
+                    leave("sink");
+                  })
+                }
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>

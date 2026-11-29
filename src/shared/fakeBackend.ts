@@ -29,7 +29,7 @@ function ensureDeck(raw?: string | null): string {
 // Tarayıcı önizlemesinde ?demo ile onboarding atlanır (sadece sahte arka uç).
 let profile: DayProfile | null =
   typeof location !== "undefined" && location.search.includes("demo") ? { wakeMin: 480, sleepMin: 1440, rmeqScore: 14, chronotype: "neither", learnedShiftMin: 60 } : null;
-let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, mascotEnabled: true, theme: "system", focusOnStart: true, focusMin: 25, breakMin: 5, morningPlan: true, eveningClose: true, welcomeSummary: true, typedAnswers: false, learnHours: true };
+let settings: Settings = { intensity: "insistent", soundEnabled: true, quietUntil: null, newPerDay: 15, mascotEnabled: true, theme: "system", focusOnStart: true, focusMin: 25, breakMin: 5, morningPlan: true, eveningClose: true, welcomeSummary: true, typedAnswers: false, learnHours: true, busy: [], busyOffUntil: null };
 
 function emit(event: string, payload: unknown = null) {
   listeners.get(event)?.forEach((l) => l(payload));
@@ -391,6 +391,17 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     emit("cards:changed");
     return cards.find((c) => c.id === a.id);
   },
+  availability_get: () => ({ until: settings.quietUntil && settings.quietUntil > now() ? settings.quietUntil : null, source: settings.quietUntil ? "manual" : null }),
+  mute_set: (a) => {
+    settings = { ...settings, quietUntil: now() + ((a.minutes as number | null) ?? 180) * 60 };
+    emit("settings:changed");
+    return settings.quietUntil;
+  },
+  mute_clear: () => {
+    settings = { ...settings, quietUntil: null };
+    emit("settings:changed");
+  },
+  popup_busy: () => undefined,
   speak_english: () => {
     throw new Error("tarayıcıda yerleşik ses yok");
   },

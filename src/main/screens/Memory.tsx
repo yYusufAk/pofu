@@ -2,6 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cardsCounts, cardsList, decksList, onCardsChanged, reviewStartNow } from "../../shared/api";
+import { type CardSort, sortCards } from "../../shared/recall";
 import type { Card, CardKind, Deck, DeckCounts } from "../../shared/types";
 import CardComposer from "../components/CardComposer";
 import CardItem from "../components/CardItem";
@@ -19,6 +20,16 @@ function readDeck(): string | null {
   }
 }
 
+const SORT_KEY = "hadi.memory.sort";
+
+function readSort(): CardSort {
+  try {
+    return localStorage.getItem(SORT_KEY) === "newest" ? "newest" : "recall";
+  } catch {
+    return "recall";
+  }
+}
+
 export default function Memory() {
   const { t } = useTranslation();
   const [cards, setCards] = useState<Card[]>([]);
@@ -26,6 +37,8 @@ export default function Memory() {
   const [query, setQuery] = useState("");
   // Soru-cevap kartları ve hatırlatma kartları ayrı listelerde durur.
   const [kind, setKind] = useState<CardKind>("qa");
+  // Varsayılan: unutma eğrisi (unutulma riski en yüksek önce).
+  const [sort, setSort] = useState<CardSort>(readSort);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [deck, setDeckState] = useState<string | null>(readDeck);
 
@@ -70,7 +83,20 @@ export default function Memory() {
   const ready = counts.due + counts.newAvailable;
   const names = decks.map((d) => d.name);
   const inDeck = deck ? cards.filter((c) => c.deck === deck) : cards;
-  const shown = inDeck.filter((c) => c.kind === kind);
+  const shown = sortCards(
+    inDeck.filter((c) => c.kind === kind),
+    sort,
+    Date.now() / 1000,
+  );
+
+  function changeSort(s: CardSort) {
+    setSort(s);
+    try {
+      localStorage.setItem(SORT_KEY, s);
+    } catch {
+      /* sadece bu oturumda hatırlanır */
+    }
+  }
   const kindCount = (k: CardKind) => inDeck.filter((c) => c.kind === k).length;
   const allTotal = decks.reduce((n, d) => n + d.total, 0);
   const exam = decks.find((d) => d.name === deck)?.exam ?? null;
@@ -143,13 +169,24 @@ export default function Memory() {
             </button>
           ))}
         </div>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("memory.search")}
-          aria-label={t("memory.search")}
-          className="w-full rounded-2xl bg-card px-4 py-2.5 text-[15px] shadow-[var(--shadow-soft)] outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary"
-        />
+        <div className="flex gap-2">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("memory.search")}
+            aria-label={t("memory.search")}
+            className="min-w-0 flex-1 rounded-2xl bg-card px-4 py-2.5 text-[15px] shadow-[var(--shadow-soft)] outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary"
+          />
+          <select
+            value={sort}
+            onChange={(e) => changeSort(e.target.value as CardSort)}
+            aria-label={t("memory.sort.label")}
+            className="shrink-0 cursor-pointer rounded-2xl bg-card px-4 py-2.5 text-sm text-muted shadow-[var(--shadow-soft)] outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <option value="recall">{t("memory.sort.recall")}</option>
+            <option value="newest">{t("memory.sort.newest")}</option>
+          </select>
+        </div>
         {shown.length === 0 ? (
           <p className="mt-12 text-center text-muted">{cards.length === 0 ? t("memory.empty") : inDeck.length === 0 ? t("memory.decks.empty") : t(`memory.listEmpty.${kind}`)}</p>
         ) : (

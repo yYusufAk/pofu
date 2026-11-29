@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cardDelete, cardSetDeck, cardUpdate } from "../../shared/api";
 import { languageLabel } from "../../shared/cardLabels";
 import { listItem, soft } from "../../shared/motion";
+import { recall } from "../../shared/recall";
 import { formatNext } from "../../shared/rules";
 import { speak } from "../../shared/speech";
 import type { Card } from "../../shared/types";
@@ -91,6 +92,7 @@ function CardEditor({ card, onClose }: { card: Card; onClose: () => void }) {
 export default function CardItem({ card, decks, showDeck }: { card: Card; decks: string[]; showDeck: boolean }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  const chance = recall(card, Date.now() / 1000);
   const when = card.state === "new" ? t("memory.isNew") : card.dueAt ? t("memory.next", { when: formatNext(card.dueAt, new Date()) }) : "";
 
   return (
@@ -133,7 +135,14 @@ export default function CardItem({ card, decks, showDeck }: { card: Card; decks:
             </option>
           ))}
         </select>
-        <span className={`shrink-0 text-sm tabular-nums ${card.state === "new" ? "text-primary" : "text-muted"}`}>{when}</span>
+        <span className={`shrink-0 text-right text-sm tabular-nums ${card.state === "new" ? "text-primary" : "text-muted"}`}>
+          <span className="block">{when}</span>
+          {chance !== null && (
+            <span className={`block text-xs ${chance < 0.8 ? "text-primary-strong" : ""}`} title={t("memory.recallHint")}>
+              {t("memory.recall", { pct: Math.round(chance * 100) })}
+            </span>
+          )}
+        </span>
         <span className="-mr-1 flex shrink-0">
           <button type="button" onClick={() => setEditing(!editing)} aria-label={t("memory.edit")} aria-expanded={editing} className={`${iconBtn} hover:text-ink`}>
             <Icon name="pencil" size={17} />

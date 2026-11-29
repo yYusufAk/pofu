@@ -103,6 +103,22 @@ export interface Settings {
   welcomeSummary: boolean;
   typedAnswers: boolean;
   learnHours: boolean;
+  /** Haftalık dolu saatler. */
+  busy: BusyRange[];
+  busyOffUntil: number | null;
+}
+
+/** `day` 0 = Pazartesi; [from, to) dakika. */
+export interface BusyRange {
+  day: number;
+  from: number;
+  to: number;
+}
+
+export interface AvailabilityInfo {
+  /** Bu ana kadar hatırlatma gelmez; null = müsait. */
+  until: number | null;
+  source: "manual" | "schedule" | null;
 }
 
 export type Theme = "system" | "light" | "dark";
