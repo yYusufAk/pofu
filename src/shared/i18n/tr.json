@@ -55,7 +55,8 @@
       "save": "Kaydet",
       "skip": "Geç",
       "worked": "{{time}} çalışıldı",
-      "add": "Harcanan süreyi ekle"
+      "add": "Harcanan süreyi ekle",
+      "measured": "Sayaçla {{time}} sürdü, kaydettim."
     },
     "archive": {
       "show": "Daha eski tamamlananlar",
@@ -654,7 +655,8 @@
     "done": "Bitirdim",
     "doneTask": "İşi bitirdim",
     "stop": "Odağı bırak",
-    "endBreak": "Molayı bitir"
+    "endBreak": "Molayı bitir",
+    "saved": "{{time}} kaydedildi"
   },
   "focusPopup": {
     "title": "Nasıl gitti?",

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { focusStart, taskComplete, taskDelete, taskPick, taskReopen } from "../../shared/api";
 import { cheer } from "../../shared/PofuStage";
 import { chime } from "../../shared/sound";
+import { elapsedSecs } from "../../shared/focusTime";
 import { formatMinutes } from "../../shared/format";
 import { formatPast, formatRemaining } from "../../shared/format";
 import type { Task } from "../../shared/types";
@@ -23,7 +24,8 @@ const rowBtn = (on = false) =>
 /** `picked`: bugünün en önemli işlerinden mi (sırası), `canPick`: seçilebilecek yer var mı. */
 export default function TaskItem({ task, picked = false, canPick = true }: { task: Task; picked?: boolean; canPick?: boolean }) {
   const { t } = useTranslation();
-  const focusing = useApp((s) => s.focus?.taskId === task.id);
+  const focus = useApp((s) => s.focus);
+  const focusing = focus?.taskId === task.id;
   const [editing, setEditing] = useState(false);
   const [logging, setLogging] = useState(false);
   const sound = useApp((s) => s.settings?.soundEnabled ?? true);
@@ -37,7 +39,8 @@ export default function TaskItem({ task, picked = false, canPick = true }: { tas
     }
     if (sound) chime("done");
     cheer();
-    markJustDone({ id: task.id, title: task.title });
+    const measured = focusing && focus && focus.phase === "work" ? Math.floor(elapsedSecs(focus, Date.now() / 1000) / 60) : 0;
+    markJustDone({ id: task.id, title: task.title, measured: measured >= 1 ? measured : undefined });
     void taskComplete(task.id);
   }
   const done = task.status === "done";

@@ -1,6 +1,6 @@
 import type { Difficulty } from "../../shared/types";
 
-const size: Record<Difficulty, number> = { easy: 6, medium: 9, hard: 12 };
+const size: Record<Difficulty, number> = { easy: 8, medium: 10, hard: 12 };
 
 export default function DifficultyDot({ value, muted = false }: { value: Difficulty; muted?: boolean }) {
   const s = size[value];

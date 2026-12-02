@@ -30,7 +30,7 @@
 
 :root {
   /* Zorluk: mavi temayla uyumlu pastel sarı, turuncu, mercan kırmızı. */
-  --color-easy: #f2c94c;
+  --color-easy: #f6d572;
   --color-medium: #f39c5a;
   --color-hard: #e86a6a;
 }
@@ -41,7 +41,7 @@
     --color-card: #1c1f3a;
     --color-primary: #7c93ff;
     --color-pofu: #a3b6ff;
-    --color-easy: #f6d77a;
+    --color-easy: #f9e08f;
     --color-medium: #f7b07a;
     --color-hard: #f28b8b;
     --color-primary-strong: #97a9ff;
@@ -64,7 +64,7 @@
   --color-card: #1c1f3a;
   --color-primary: #7c93ff;
   --color-pofu: #a3b6ff;
-  --color-easy: #f6d77a;
+  --color-easy: #f9e08f;
   --color-medium: #f7b07a;
   --color-hard: #f28b8b;
   --color-primary-strong: #97a9ff;

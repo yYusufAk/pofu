@@ -2,7 +2,8 @@ import { motion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { focusCurrent, focusEnd, focusTogglePause, onFocusChanged, settingsGet } from "../shared/api";
-import { focusClock } from "../shared/focusTime";
+import { elapsedSecs, focusClock } from "../shared/focusTime";
+import { formatMinutes } from "../shared/format";
 import { popupCard, soft } from "../shared/motion";
 import Pofu from "../shared/Pofu";
 import { chime } from "../shared/sound";
@@ -36,6 +37,7 @@ export default function FocusPill() {
   const [session, setSession] = useState<FocusSession | null>(null);
   const [now, setNow] = useState(() => Date.now() / 1000);
   const [finishing, setFinishing] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [prefs, setPrefs] = useState({ mascot: true, sound: true });
 
   const refresh = useCallback(async () => {
@@ -44,6 +46,7 @@ export default function FocusPill() {
     setPrefs({ mascot: settings.mascotEnabled, sound: settings.soundEnabled });
     setSession(s);
     setFinishing(false);
+    setSaved(null);
     setNow(Date.now() / 1000);
   }, []);
 
@@ -61,15 +64,19 @@ export default function FocusPill() {
   const { text, progress, over } = focusClock(session, now);
   const rest = session.phase === "break";
   const paused = session.pausedAt !== null;
-  const label = paused ? t("focus.paused") : over ? t(rest ? "focus.breakOver" : "focus.over") : rest ? t("focus.break") : session.title;
+  const label = saved ? saved : paused ? t("focus.paused") : over ? t(rest ? "focus.breakOver" : "focus.over") : rest ? t("focus.break") : session.title;
 
-  function finish() {
-    if (finishing) return;
+  /** Bitirince ya da bırakınca çalışılan süre kendiliğinden kaydedilir; kısa bir an gösterilir. */
+  function end(done: boolean) {
+    if (finishing || !session) return;
     setFinishing(true);
-    if (prefs.sound) chime("done");
+    if (done && prefs.sound) chime("done");
+    const min = rest ? 0 : Math.floor(elapsedSecs(session, Date.now() / 1000) / 60);
+    if (min >= 1) setSaved(t("focus.saved", { time: formatMinutes(min) }));
     // Halka dolsun, sonra kapansın.
-    setTimeout(() => void focusEnd(true), 650);
+    setTimeout(() => void focusEnd(done), min >= 1 ? 1400 : 650);
   }
+  const finish = () => end(true);
 
   return (
     <div className="grid h-screen w-screen place-items-center">
@@ -117,7 +124,7 @@ export default function FocusPill() {
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </RoundButton>
         )}
-        <RoundButton label={t(rest ? "focus.endBreak" : "focus.stop")} onClick={() => void focusEnd(false)}>
+        <RoundButton label={t(rest ? "focus.endBreak" : "focus.stop")} onClick={() => end(false)}>
           <path d="M7 7l10 10M17 7L7 17" />
         </RoundButton>
       </motion.div>
