@@ -28,26 +28,27 @@ pub fn tasks_archive(state: State<'_, AppState>, before: i64, limit: u32) -> App
     with_minutes(&db, tasks::done_before(&db, before, limit.min(200))?)
 }
 
-/// Bu işe harcanan süreyi elle kaydeder (biten ya da süren iş).
+/// Bu işin toplam süresini ayarlar (biten ya da süren iş); mevcut sürenin üstüne eklemez.
 #[tauri::command]
-pub fn task_log_time(
+pub fn task_set_time(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
     minutes: u32,
 ) -> AppResult<()> {
-    if !(1..=24 * 60).contains(&minutes) {
+    if minutes > 24 * 60 {
         return Err(crate::error::AppError::Validation("minutes".into()));
     }
     {
         let db = lock(&state.db);
         let t = tasks::get(&db, &id)?;
-        focus_store::log_manual(
+        focus_store::set_task_total(
             &db,
             &id,
             &t.title,
             minutes,
             t.completed_at.unwrap_or_else(now_unix),
+            now_unix(),
         )?;
     }
     emit_tasks_changed(&app);
