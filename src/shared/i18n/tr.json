@@ -44,7 +44,26 @@
     "focus": "Odaklan",
     "focusing": "Şu an buna odaklısın",
     "pick": "Bugünün en önemlilerine ekle",
-    "unpick": "En önemlilerden çıkar"
+    "unpick": "En önemlilerden çıkar",
+    "doneWeek_one": "Bu hafta {{count}} iş bitti",
+    "doneWeek_other": "Bu hafta {{count}} iş bitti",
+    "time": {
+      "question": "Ne kadar sürdü?",
+      "min": "{{n}} dk",
+      "hour": "{{n}} saat",
+      "custom": "dakika",
+      "save": "Kaydet",
+      "skip": "Geç",
+      "worked": "{{time}} çalışıldı",
+      "add": "Harcanan süreyi ekle"
+    },
+    "archive": {
+      "show": "Daha eski tamamlananlar",
+      "hide": "Eskileri gizle",
+      "more": "Daha fazla",
+      "empty": "Daha eski tamamlanan iş yok.",
+      "search": "Eski işlerde ara"
+    }
   },
   "difficulty": {
     "easy": "Kolay",
@@ -590,7 +609,14 @@
     "dayEmpty": "boş",
     "focus": "{{time}} odaklandın",
     "learnedLater": "Cevaplarından öğrendim: zirven {{from}}–{{to}} (başlangıca göre {{time}} sonra).",
-    "learnedEarlier": "Cevaplarından öğrendim: zirven {{from}}–{{to}} (başlangıca göre {{time}} önce)."
+    "learnedEarlier": "Cevaplarından öğrendim: zirven {{from}}–{{to}} (başlangıca göre {{time}} önce).",
+    "workTitle": "Çalışma süren",
+    "workToday": "Bugün {{time}} çalıştın",
+    "workNone": "Odak sayacını kullandıkça ya da işlere süre ekledikçe burada görünür.",
+    "workHoursTitle": "En verimli çalıştığın saatler",
+    "workHoursHint": "Son 4 haftada sayaçla ve elle girdiğin çalışma süreleri.",
+    "workPeak": "En çok {{a}}–{{b}} arası çalışıyorsun.",
+    "topTasks": "Bu hafta en çok emek verdiğin işler"
   },
   "weekdaysShort": [
     "Pzt",
@@ -641,7 +667,8 @@
     "continueMin": "Devam ({{n}} dk)",
     "done": "Bitirdim",
     "break": "{{n}} dk mola",
-    "stop": "Şimdilik bu kadar"
+    "stop": "Şimdilik bu kadar",
+    "doneFree": "Bitirdim, serbest devam"
   },
   "ritual": {
     "later": "Sonra sor",
@@ -696,6 +723,7 @@
     "hours": "{{n}} saat",
     "today": "Bugün boyunca",
     "until": "Saate kadar",
-    "ok": "Tamam"
+    "ok": "Tamam",
+    "free": "Serbest çalış"
   }
 }

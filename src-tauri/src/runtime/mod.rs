@@ -66,6 +66,14 @@ pub fn day_start_unix(p: Option<&DayProfile>) -> i64 {
     }
 }
 
+/// Bu haftanın (Pazartesi) uyanık gününün başlangıcı.
+pub fn week_start_unix(p: Option<&DayProfile>) -> i64 {
+    let start = day_start_unix(p);
+    let local = crate::clock::LocalClock::to_local(&crate::clock::SystemClock, start);
+    let back = i64::from(chrono::Datelike::weekday(&local.date()).num_days_from_monday());
+    local_to_unix(local - chrono::Duration::days(back))
+}
+
 /// Bugünün yatış saati (unix).
 pub fn bedtime_unix(p: &DayProfile) -> i64 {
     local_to_unix(current_wake(now_local(), p) + chrono::Duration::minutes(i64::from(awake_len(p))))

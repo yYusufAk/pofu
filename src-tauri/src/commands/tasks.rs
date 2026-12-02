@@ -1,15 +1,57 @@
 use tauri::{AppHandle, State};
 
-use crate::db::{profile, tasks};
+use crate::db::{focus as focus_store, profile, tasks};
 use crate::domain::{NewTask, Task, TaskPatch};
 use crate::error::AppResult;
-use crate::runtime::{AppState, day_start_unix, emit_tasks_changed, focus, lock, now_unix};
+use crate::runtime::{AppState, emit_tasks_changed, focus, lock, now_unix, week_start_unix};
 
 #[tauri::command]
 pub fn tasks_list(state: State<'_, AppState>) -> AppResult<Vec<Task>> {
     let db = lock(&state.db);
     let p = profile::get_profile(&db)?;
-    tasks::list_visible(&db, day_start_unix(p.as_ref()))
+    // Bu hafta bitenler de listede durur ("Tamamlananlar"); daha eskiler arşivde.
+    with_minutes(&db, tasks::list_visible(&db, week_start_unix(p.as_ref()))?)
+}
+
+fn with_minutes(db: &rusqlite::Connection, mut v: Vec<Task>) -> AppResult<Vec<Task>> {
+    let m = focus_store::minutes_by_task(db, now_unix())?;
+    for t in &mut v {
+        t.worked_min = m.get(&t.id).copied().unwrap_or(0);
+    }
+    Ok(v)
+}
+
+/// Eski tamamlananlar: `before`'dan önce bitenler, sayfa sayfa.
+#[tauri::command]
+pub fn tasks_archive(state: State<'_, AppState>, before: i64, limit: u32) -> AppResult<Vec<Task>> {
+    let db = lock(&state.db);
+    with_minutes(&db, tasks::done_before(&db, before, limit.min(200))?)
+}
+
+/// Bu işe harcanan süreyi elle kaydeder (biten ya da süren iş).
+#[tauri::command]
+pub fn task_log_time(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    minutes: u32,
+) -> AppResult<()> {
+    if !(1..=24 * 60).contains(&minutes) {
+        return Err(crate::error::AppError::Validation("minutes".into()));
+    }
+    {
+        let db = lock(&state.db);
+        let t = tasks::get(&db, &id)?;
+        focus_store::log_manual(
+            &db,
+            &id,
+            &t.title,
+            minutes,
+            t.completed_at.unwrap_or_else(now_unix),
+        )?;
+    }
+    emit_tasks_changed(&app);
+    Ok(())
 }
 
 #[tauri::command]

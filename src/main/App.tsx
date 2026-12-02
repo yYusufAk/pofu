@@ -6,7 +6,7 @@ import { applyTheme } from "../shared/theme";
 import Nav from "./components/Nav";
 import TitleBar from "./components/TitleBar";
 import PofuGallery from "./PofuGallery";
-import PofuWalker from "../shared/PofuWalker";
+import PofuStage from "../shared/PofuStage";
 import Memory from "./screens/Memory";
 import Onboarding from "./screens/Onboarding";
 import Progress from "./screens/Progress";
@@ -63,18 +63,11 @@ export default function App() {
               ) : screen === "settings" ? (
                 <SettingsScreen />
               ) : (
-                <>
-                  <Today />
-                  {/* ekranın içinde: Bugün ile birlikte solup belirir */}
-                  {(settings?.mascotEnabled ?? true) && (
-                    <div className="pointer-events-none fixed inset-x-0 bottom-3 left-[72px] mx-auto max-w-[680px] px-8">
-                      <PofuWalker size={60} />
-                    </div>
-                  )}
-                </>
+                <Today />
               )}
             </motion.div>
           </AnimatePresence>
+          {(settings?.mascotEnabled ?? true) && <PofuStage />}
         </main>
       </div>
     );

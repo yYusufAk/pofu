@@ -100,6 +100,7 @@ pub fn events(
     let mut stmt = conn.prepare(
         "SELECT f.started_at, t.difficulty FROM focus_sessions f JOIN tasks t ON t.id = f.task_id
          WHERE f.phase='work' AND f.deleted_at IS NULL AND f.started_at >= ?1
+           AND (f.outcome IS NULL OR f.outcome != 'manual')
            AND NOT EXISTS (SELECT 1 FROM nudges n WHERE n.ref_id = t.id AND n.action IN ('started','done') AND ABS(n.action_at - f.started_at) <= ?2)
            AND NOT EXISTS (SELECT 1 FROM focus_sessions g WHERE g.task_id = f.task_id AND g.id != f.id AND g.started_at < f.started_at AND f.started_at - COALESCE(g.ended_at, f.started_at) <= ?2)
          UNION ALL
