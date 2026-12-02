@@ -129,7 +129,7 @@ pub fn minutes_since(conn: &Connection, since: i64, now: i64) -> AppResult<u32> 
         "SELECT COALESCE(SUM(MAX(0, MIN(COALESCE(ended_at, ?2) - started_at - paused_secs,
                                         CASE WHEN planned_secs > 0 THEN planned_secs + ?3 ELSE ?3 END))), 0)
          FROM focus_sessions WHERE deleted_at IS NULL AND phase='work' AND started_at >= ?1
-           AND (outcome IS NULL OR outcome != 'abandoned')",
+           AND (outcome IS NULL OR outcome NOT IN ('abandoned', 'corrected'))",
         params![since, now, FLOW_CHECK_SECS],
         |r| r.get(0),
     )?;
@@ -152,7 +152,7 @@ pub fn work_pieces(conn: &Connection, since: i64, now: i64) -> AppResult<Vec<Wor
                                        CASE WHEN planned_secs > 0 THEN planned_secs + ?3 ELSE ?3 END)),
                 task_id, title
          FROM focus_sessions WHERE deleted_at IS NULL AND phase='work' AND started_at >= ?1
-           AND (outcome IS NULL OR outcome != 'abandoned') ORDER BY started_at",
+           AND (outcome IS NULL OR outcome NOT IN ('abandoned', 'corrected')) ORDER BY started_at",
     )?;
     let rows = stmt.query_map(params![since, now, FLOW_CHECK_SECS], |r| {
         Ok(WorkPiece {
@@ -186,7 +186,62 @@ pub fn log_manual(
     minutes: u32,
     end: i64,
 ) -> AppResult<()> {
-    let secs = i64::from(minutes) * 60;
+    insert_manual(conn, task_id, title, i64::from(minutes) * 60, end)
+}
+
+/// Bu işin toplam süresini `minutes` yapar (üstüne eklemez).
+/// Önceki elle girişler silinir; sayacın ölçtüğü süre yetiyorsa fark elle eklenir,
+/// toplam sayaçtan azsa sayaç oturumları "düzeltildi" sayılır ve süre tek parça yazılır.
+pub fn set_task_total(
+    conn: &Connection,
+    task_id: &str,
+    title: &str,
+    minutes: u32,
+    end: i64,
+    now: i64,
+) -> AppResult<()> {
+    conn.execute(
+        "UPDATE focus_sessions SET deleted_at=?2, updated_at=?2
+         WHERE task_id=?1 AND outcome='manual' AND deleted_at IS NULL",
+        params![task_id, now],
+    )?;
+    let timer: i64 = work_pieces(conn, 0, now)?
+        .iter()
+        .filter(|p| p.task_id.as_deref() == Some(task_id))
+        .map(|p| p.secs)
+        .sum();
+    let want = i64::from(minutes) * 60;
+    if want >= timer {
+        if want > timer {
+            insert_manual(conn, task_id, title, want - timer, end)?;
+        }
+    } else {
+        // Süren oturuma dokunulmaz; sadece bitmiş sayaç oturumları.
+        conn.execute(
+            "UPDATE focus_sessions SET outcome='corrected', updated_at=?2
+             WHERE task_id=?1 AND phase='work' AND ended_at IS NOT NULL AND deleted_at IS NULL
+               AND (outcome IS NULL OR outcome NOT IN ('abandoned', 'corrected', 'manual'))",
+            params![task_id, now],
+        )?;
+        let left: i64 = work_pieces(conn, 0, now)?
+            .iter()
+            .filter(|p| p.task_id.as_deref() == Some(task_id))
+            .map(|p| p.secs)
+            .sum();
+        if want > left {
+            insert_manual(conn, task_id, title, want - left, end)?;
+        }
+    }
+    Ok(())
+}
+
+fn insert_manual(
+    conn: &Connection,
+    task_id: &str,
+    title: &str,
+    secs: i64,
+    end: i64,
+) -> AppResult<()> {
     conn.execute(
         "INSERT INTO focus_sessions (id, task_id, title, phase, started_at, planned_secs, ended_at, outcome, created_at, updated_at)
          VALUES (?1, ?2, ?3, 'work', ?4, ?5, ?6, 'manual', ?6, ?6)",
@@ -282,5 +337,37 @@ mod tests {
         );
         assert_eq!(p[1].start, T + 5 * 3600 - 2400);
         assert_eq!(minutes_since(&c, T, T + 6 * 3600 + 600).unwrap(), 165);
+    }
+
+    #[test]
+    fn setting_total_replaces_instead_of_adding() {
+        let c = db::open_in_memory().unwrap();
+        let mins = |c: &Connection| {
+            minutes_by_task(c, T + 9 * 3600)
+                .unwrap()
+                .get("a")
+                .copied()
+                .unwrap_or(0)
+        };
+        log_manual(&c, "a", "A", 30, T).unwrap();
+        set_task_total(&c, "a", "A", 60, T, T + 100).unwrap();
+        assert_eq!(mins(&c), 60);
+        set_task_total(&c, "a", "A", 45, T, T + 200).unwrap();
+        assert_eq!(mins(&c), 45);
+        // Sayaçla 20 dk + elle: toplam 50 olunca fark 30 elle yazılır
+        start(&c, Some("a"), "A", Phase::Work, 1500, T + 3600).unwrap();
+        end_active(&c, "done", T + 3600 + 1200).unwrap();
+        set_task_total(&c, "a", "A", 50, T, T + 2 * 3600).unwrap();
+        assert_eq!(mins(&c), 50);
+        // Sayaçtan az: sayaç düzeltilir, toplam yine istenen
+        set_task_total(&c, "a", "A", 10, T, T + 3 * 3600).unwrap();
+        assert_eq!(mins(&c), 10);
+        set_task_total(&c, "a", "A", 0, T, T + 4 * 3600).unwrap();
+        assert_eq!(mins(&c), 0);
+        // Başka işe dokunulmaz
+        log_manual(&c, "b", "B", 15, T).unwrap();
+        set_task_total(&c, "a", "A", 25, T, T + 5 * 3600).unwrap();
+        let m = minutes_by_task(&c, T + 9 * 3600).unwrap();
+        assert_eq!((m.get("a"), m.get("b")), (Some(&25), Some(&15)));
     }
 }

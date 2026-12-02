@@ -131,7 +131,7 @@ export default function TaskItem({ task, picked = false, canPick = true }: { tas
         </span>
       </div>
       <AnimatePresence initial={false}>{editing && !done && <TaskEditor task={task} onClose={() => setEditing(false)} />}</AnimatePresence>
-      <AnimatePresence initial={false}>{logging && done && <TimeLog taskId={task.id} onClose={() => setLogging(false)} />}</AnimatePresence>
+      <AnimatePresence initial={false}>{logging && done && <TimeLog taskId={task.id} current={task.workedMin} onClose={() => setLogging(false)} />}</AnimatePresence>
     </motion.li>
   );
 }

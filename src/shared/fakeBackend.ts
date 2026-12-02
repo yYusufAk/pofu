@@ -172,9 +172,9 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     return t;
   },
   tasks_archive: () => [],
-  task_log_time: (a) => {
+  task_set_time: (a) => {
     const t = find(a.id as string);
-    t.workedMin += a.minutes as number;
+    t.workedMin = a.minutes as number;
     emit("tasks:changed");
   },
   task_delete: (a) => {

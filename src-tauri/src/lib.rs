@@ -104,7 +104,7 @@ pub fn run() {
             commands::tasks::task_reopen,
             commands::tasks::task_delete,
             commands::tasks::tasks_archive,
-            commands::tasks::task_log_time,
+            commands::tasks::task_set_time,
             commands::profile::profile_get,
             commands::profile::profile_save,
             commands::profile::daymap_today,

@@ -50,7 +50,8 @@ export const taskUpdate = (id: string, patch: TaskPatch) => call<Task>("task_upd
 export const taskComplete = (id: string) => call<Task>("task_complete", { id });
 export const taskReopen = (id: string) => call<Task>("task_reopen", { id });
 export const tasksArchive = (before: number, limit = 40) => call<Task[]>("tasks_archive", { before, limit });
-export const taskLogTime = (id: string, minutes: number) => call<void>("task_log_time", { id, minutes });
+/** Görevin toplam süresini ayarlar (üstüne eklemez). */
+export const taskSetTime = (id: string, minutes: number) => call<void>("task_set_time", { id, minutes });
 export const taskDelete = (id: string) => call<void>("task_delete", { id });
 
 export const profileGet = () => call<DayProfile | null>("profile_get");

@@ -55,8 +55,9 @@
       "save": "Kaydet",
       "skip": "Geç",
       "worked": "{{time}} çalışıldı",
-      "add": "Harcanan süreyi ekle",
-      "measured": "Sayaçla {{time}} sürdü, kaydettim."
+      "add": "Harcanan süreyi düzenle",
+      "measured": "Sayaçla {{time}} sürdü, kaydettim.",
+      "total": "Toplam {{time}}. Değiştir:"
     },
     "archive": {
       "show": "Daha eski tamamlananlar",
