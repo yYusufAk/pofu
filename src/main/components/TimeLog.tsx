@@ -2,12 +2,23 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { taskLogTime } from "../../shared/api";
+import { formatMinutes } from "../../shared/format";
 import { soft } from "../../shared/motion";
 import { create } from "zustand";
 
 /** Az önce bitirilen iş: süre sorusu liste değişse de ekranda kalsın. */
-export const useJustDone = create<{ task: { id: string; title: string } | null }>(() => ({ task: null }));
-export const markJustDone = (task: { id: string; title: string } | null) => useJustDone.setState({ task });
+type JustDone = { id: string; title: string; /** Sayaçla ölçülen dakika: varsa sorulmaz. */ measured?: number };
+export const useJustDone = create<{ task: JustDone | null }>(() => ({ task: null }));
+export const markJustDone = (task: JustDone | null) => useJustDone.setState({ task });
+
+function Measured({ minutes }: { minutes: number }) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    const id = setTimeout(() => markJustDone(null), 5000);
+    return () => clearTimeout(id);
+  }, []);
+  return <p className="px-4 py-1.5 text-sm text-muted">{t("today.time.measured", { time: formatMinutes(minutes) })}</p>;
+}
 
 /** Bugün ekranında, listelerin üstünde: "✓ X bitti · Ne kadar sürdü?" */
 export function JustDoneBar() {
@@ -17,7 +28,7 @@ export function JustDoneBar() {
       {task && (
         <motion.div key={task.id} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={soft(0.2)} className="mt-4 rounded-2xl bg-card py-2 shadow-[var(--shadow-soft)]">
           <p className="truncate px-4 pt-1 text-sm font-semibold text-success">✓ {task.title}</p>
-          <TimeLog taskId={task.id} onClose={() => markJustDone(null)} />
+          {task.measured ? <Measured minutes={task.measured} /> : <TimeLog taskId={task.id} onClose={() => markJustDone(null)} />}
         </motion.div>
       )}
     </AnimatePresence>

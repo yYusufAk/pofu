@@ -39,7 +39,7 @@ export default function Availability() {
       ) : (
         <div className="flex flex-wrap gap-2">
           {!focusing && (
-            <button type="button" onClick={() => void focusStart(null, 0).catch(() => undefined)} className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+            <button type="button" onClick={() => void focusStart(null).catch(() => undefined)} className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
               {t("availability.free")}
             </button>
           )}

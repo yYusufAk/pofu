@@ -123,11 +123,11 @@ pub fn abandon_stale(conn: &Connection, now: i64) -> AppResult<()> {
     Ok(())
 }
 
-/// `since`'ten beri odaklanılan dakika. Süre dolduktan sonra geçen zaman sayılmaz (kullanıcı uzaklaşmış olabilir).
+/// `since`'ten beri odaklanılan dakika. Süre dolduktan sonra da (+) sayılır, ama en fazla `FLOW_CHECK_SECS` kadar (kullanıcı uzaklaşmış olabilir).
 pub fn minutes_since(conn: &Connection, since: i64, now: i64) -> AppResult<u32> {
     let secs: i64 = conn.query_row(
         "SELECT COALESCE(SUM(MAX(0, MIN(COALESCE(ended_at, ?2) - started_at - paused_secs,
-                                        CASE WHEN planned_secs > 0 THEN planned_secs ELSE ?3 END))), 0)
+                                        CASE WHEN planned_secs > 0 THEN planned_secs + ?3 ELSE ?3 END))), 0)
          FROM focus_sessions WHERE deleted_at IS NULL AND phase='work' AND started_at >= ?1
            AND (outcome IS NULL OR outcome != 'abandoned')",
         params![since, now, FLOW_CHECK_SECS],
@@ -136,7 +136,7 @@ pub fn minutes_since(conn: &Connection, since: i64, now: i64) -> AppResult<u32> 
     Ok(u32::try_from(secs / 60).unwrap_or(0))
 }
 
-/// Çalışılan bir parça: başlangıç, süre (sn), görev. Süre dolduktan sonra geçen zaman sayılmaz.
+/// Çalışılan bir parça: başlangıç, süre (sn), görev. Fazla mesai en fazla `FLOW_CHECK_SECS` sayılır.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkPiece {
     pub start: i64,
@@ -149,7 +149,7 @@ pub struct WorkPiece {
 pub fn work_pieces(conn: &Connection, since: i64, now: i64) -> AppResult<Vec<WorkPiece>> {
     let mut stmt = conn.prepare(
         "SELECT started_at, MAX(0, MIN(COALESCE(ended_at, ?2) - started_at - paused_secs,
-                                       CASE WHEN planned_secs > 0 THEN planned_secs ELSE ?3 END)),
+                                       CASE WHEN planned_secs > 0 THEN planned_secs + ?3 ELSE ?3 END)),
                 task_id, title
          FROM focus_sessions WHERE deleted_at IS NULL AND phase='work' AND started_at >= ?1
            AND (outcome IS NULL OR outcome != 'abandoned') ORDER BY started_at",
@@ -231,9 +231,9 @@ mod tests {
     }
 
     #[test]
-    fn minutes_ignore_overtime_pauses_breaks_and_abandoned() {
+    fn minutes_cap_overtime_and_skip_pauses_breaks_abandoned() {
         let c = db::open_in_memory().unwrap();
-        // 25 dk planlandı, 3 saat sonra kapatıldı → 25 dk
+        // 25 dk planlandı, 3 saat sonra kapatıldı → 25 dk + en fazla 90 dk fazla mesai
         start(&c, None, "a", Phase::Work, 1500, T).unwrap();
         end_active(&c, "done", T + 3 * 3600).unwrap();
         // 10 dk çalışıp bıraktı (2 dk duraklama hariç)
@@ -248,7 +248,7 @@ mod tests {
         start(&c, None, "c", Phase::Work, 1500, T + 40_000).unwrap();
         abandon_stale(&c, T + 40_000 + 1500 + 2 * 3600 + 1).unwrap();
         assert_eq!(active(&c).unwrap(), None);
-        assert_eq!(minutes_since(&c, T, T + 50_000).unwrap(), 35);
+        assert_eq!(minutes_since(&c, T, T + 50_000).unwrap(), 125);
         // Süren oturum da sayılır
         start(&c, None, "d", Phase::Work, 1500, T + 60_000).unwrap();
         assert_eq!(minutes_since(&c, T + 59_000, T + 60_300).unwrap(), 5);
@@ -267,20 +267,20 @@ mod tests {
     fn time_per_task_adds_timer_and_manual_entries() {
         let c = db::open_in_memory().unwrap();
         start(&c, Some("a"), "A", Phase::Work, 1500, T).unwrap();
-        end_active(&c, "done", T + 3 * 3600).unwrap(); // 25 dk (fazlası sayılmaz)
+        end_active(&c, "done", T + 3 * 3600).unwrap(); // 25 dk + en fazla 90 dk fazla mesai
         start(&c, Some("a"), "A", Phase::Break, 300, T + 4 * 3600).unwrap(); // mola sayılmaz
         end_active(&c, "stopped", T + 4 * 3600 + 300).unwrap();
         log_manual(&c, "a", "A", 40, T + 5 * 3600).unwrap();
         start(&c, None, "Odak", Phase::Work, 0, T + 6 * 3600).unwrap();
         let m = minutes_by_task(&c, T + 6 * 3600 + 600).unwrap();
-        assert_eq!(m.get("a"), Some(&65));
+        assert_eq!(m.get("a"), Some(&155));
         assert_eq!(m.len(), 1);
         let p = work_pieces(&c, T, T + 6 * 3600 + 600).unwrap();
         assert_eq!(
             p.iter().map(|x| x.secs).collect::<Vec<_>>(),
-            [1500, 2400, 600]
+            [6900, 2400, 600]
         );
         assert_eq!(p[1].start, T + 5 * 3600 - 2400);
-        assert_eq!(minutes_since(&c, T, T + 6 * 3600 + 600).unwrap(), 75);
+        assert_eq!(minutes_since(&c, T, T + 6 * 3600 + 600).unwrap(), 165);
     }
 }

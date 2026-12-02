@@ -87,7 +87,7 @@ pub async fn focus_checkin(
         }
         FocusAnswer::DoneFree => {
             focus::finish(&app, "done")?;
-            focus::start(&app, None, Some(0))?;
+            focus::start(&app, None, None)?;
         }
         FocusAnswer::Continue => {
             store::end_active(&lock(&state.db), "continue", now_unix())?;
