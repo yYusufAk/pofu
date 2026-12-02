@@ -130,6 +130,51 @@ export default function Progress() {
       </section>
 
       <section className="mt-6 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-soft)]">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-[17px] font-bold">{t("progress.workTitle")}</h2>
+          {p.todayWorkMin > 0 && <p className="text-sm font-semibold text-primary-strong">{t("progress.workToday", { time: formatMinutes(p.todayWorkMin) })}</p>}
+        </div>
+        {p.weekWorkDays.every((m) => m === 0) ? (
+          <p className="mt-2 text-sm text-muted">{t("progress.workNone")}</p>
+        ) : (
+          <>
+            <ol className="mt-4 flex h-32 items-end justify-between gap-2" aria-label={t("progress.workTitle")}>
+              {days.map((d, i) => {
+                const m = p.weekWorkDays[i];
+                const max = Math.max(...p.weekWorkDays, 1);
+                return (
+                  <li key={d} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                    <span className="text-xs text-muted tabular-nums">{m > 0 ? formatMinutes(m) : ""}</span>
+                    <span className="w-full max-w-9 rounded-lg bg-primary/80" style={{ height: `${Math.max(m > 0 ? 6 : 2, (m / max) * 80)}%`, opacity: m > 0 ? 1 : 0.25 }} />
+                    <span className="text-xs text-muted">{d}</span>
+                  </li>
+                );
+              })}
+            </ol>
+            {p.topTasks.length > 0 && (
+              <>
+                <h3 className="mb-1 mt-5 text-sm font-semibold text-muted">{t("progress.topTasks")}</h3>
+                <ul className="space-y-1">
+                  {p.topTasks.map((x) => (
+                    <li key={x.title} className="flex justify-between gap-4 text-[15px]">
+                      <span className="min-w-0 truncate">{x.title}</span>
+                      <span className="shrink-0 text-muted tabular-nums">{formatMinutes(x.minutes)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-soft)]">
+        <h2 className="text-[17px] font-bold">{t("progress.workHoursTitle")}</h2>
+        <p className="mb-12 mt-1 text-sm text-muted">{t("progress.workHoursHint")}</p>
+        <HourStrip hours={p.workHours} />
+      </section>
+
+      <section className="mt-6 rounded-[var(--radius-card)] bg-card p-5 shadow-[var(--shadow-soft)]">
         <h2 className="text-[17px] font-bold">{t("progress.hoursTitle")}</h2>
         <p className="mb-12 mt-1 text-sm text-muted">{t("progress.hoursHint")}</p>
         <HourStrip hours={p.hours} />

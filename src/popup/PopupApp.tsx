@@ -165,7 +165,7 @@ export default function PopupApp() {
       once(async () => {
         if (item?.kind !== "focus") return;
         await focusCheckin(item.session.id, a);
-        if (a === "done") celebrate();
+        if (a === "done" || a === "doneFree") celebrate();
         else leave(a === "stop" ? "sink" : "fade");
       }),
     [item, once, celebrate, leave],

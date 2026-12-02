@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { muteClear, muteSet } from "../../shared/api";
+import { focusStart, muteClear, muteSet } from "../../shared/api";
 import { soft } from "../../shared/motion";
 import { formatNext } from "../../shared/rules";
 import { useApp } from "../store";
@@ -13,6 +13,7 @@ const chip = "h-9 rounded-full bg-soft px-4 text-sm font-medium transition-color
 export default function Availability() {
   const { t } = useTranslation();
   const { availability, refresh } = useApp();
+  const focusing = useApp((s) => s.focus !== null);
   const [open, setOpen] = useState(false);
   const [until, setUntil] = useState("");
   const muted = availability?.until ?? null;
@@ -36,9 +37,16 @@ export default function Availability() {
           </button>
         </div>
       ) : (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
-          {t("availability.button")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {!focusing && (
+            <button type="button" onClick={() => void focusStart(null, 0).catch(() => undefined)} className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+              {t("availability.free")}
+            </button>
+          )}
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-primary">
+            {t("availability.button")}
+          </button>
+        </div>
       )}
       <AnimatePresence initial={false}>
         {open && !muted && (

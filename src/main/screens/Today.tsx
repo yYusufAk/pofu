@@ -9,7 +9,9 @@ import Availability from "../components/Availability";
 import DayStrip from "../components/DayStrip";
 import Icon from "../components/Icon";
 import QuickAdd from "../components/QuickAdd";
+import Archive from "../components/Archive";
 import TaskItem from "../components/TaskItem";
+import { JustDoneBar } from "../components/TimeLog";
 import { useApp } from "../store";
 
 const MAX_PICKS = 3;
@@ -39,7 +41,7 @@ export default function Today() {
   const eod = awakeDayEnd(new Date(), wakeMin, sleepMin);
 
   const allOpen = tasks.filter((x) => x.status === "open");
-  const done = tasks.filter((x) => x.status === "done");
+  const done = tasks.filter((x) => x.status === "done").sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
   // Günün en önemli işleri en üstte, kendi bölümünde durur.
   const todayKey = awakeDayKey(new Date(), wakeMin, sleepMin);
   const picks = allOpen.filter((x) => x.pickedDay === todayKey).sort((a, b) => (a.pickedRank ?? 9) - (b.pickedRank ?? 9));
@@ -76,6 +78,7 @@ export default function Today() {
         </div>
       )}
 
+      <JustDoneBar />
       <Section title={t("today.sections.picks")} tasks={picks} picked />
       <Section title={t("today.sections.today")} tasks={today} canPick={canPick} />
       <Section title={t("today.sections.soon")} tasks={soon} canPick={canPick} />
@@ -92,7 +95,7 @@ export default function Today() {
             <motion.span animate={{ rotate: showDone ? 90 : 0 }} className="inline-flex">
               <Icon name="chevron" size={16} />
             </motion.span>
-            {t("today.doneCount", { count: done.length })}
+            {t("today.doneWeek", { count: done.length })}
           </button>
           {showDone && (
             <ul>
@@ -105,6 +108,7 @@ export default function Today() {
           )}
         </section>
       )}
+      <Archive />
     </div>
   );
 }

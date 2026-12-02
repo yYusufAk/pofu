@@ -58,6 +58,11 @@ export default function FocusPopup({ session, minutes, focusMin, breakMin, celeb
             {t("focusPopup.break", { n: breakMin })}
           </button>
         )}
+        {!rest && session.taskId && (
+          <button type="button" disabled={celebrating} onClick={() => onAnswer("doneFree")} className="flex-1 rounded-full bg-soft py-2.5 text-sm font-medium hover:bg-line">
+            {t("focusPopup.doneFree")}
+          </button>
+        )}
         <button type="button" disabled={celebrating} onClick={() => onAnswer("stop")} className="flex-1 rounded-full bg-soft py-2.5 text-sm font-medium hover:bg-line">
           {t("focusPopup.stop")}
         </button>

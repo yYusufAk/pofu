@@ -67,9 +67,10 @@ const armPath = (pose: Pose, left: boolean) => {
 };
 
 /** Kollar ruh haline göre: sarkık, el sallayan, iki kol havada; yürürken sallanır. */
-function Arms({ mood, walking }: { mood: Mood; walking: boolean }) {
+function Arms({ mood, walking, umbrella }: { mood: Mood; walking: boolean; umbrella: boolean }) {
   const rest: Pose = mood === "cheer" ? "up" : mood === "sympathetic" || mood === "sleepy" ? "droop" : "down";
   const arm = (left: boolean) => {
+    if (umbrella && !left) return { d: armPath("up", false) };
     if (walking) return { d: [armPath(left ? "down" : "back", left), armPath(left ? "back" : "down", left), armPath(left ? "down" : "back", left)] };
     if (mood === "wave" && !left) return { d: ["up", "upWide", "up", "upWide", "up"].map((p) => armPath(p as Pose, false)) };
     return { d: armPath(rest, left) };
@@ -80,6 +81,18 @@ function Arms({ mood, walking }: { mood: Mood; walking: boolean }) {
       <motion.path initial={false} animate={arm(true)} transition={t} />
       <motion.path initial={false} animate={arm(false)} transition={t} />
     </g>
+  );
+}
+
+/** Sağ elde tutulan pastel şemsiye (kubbe bulutun üstünde). */
+function Umbrella() {
+  return (
+    <motion.g initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ transformOrigin: "95px 36px", transformBox: "view-box" }}>
+      <path d="M95 36V-6" stroke="#8a6d5a" strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M60 -4Q95 -46 130 -4Q121 -10 112.5 -4Q104 -10 95 -4Q86 -10 77.5 -4Q69 -10 60 -4Z" fill="var(--color-hard)" opacity={0.92} />
+      <path d="M95 -36Q84 -20 77.5 -4M95 -36Q106 -20 112.5 -4" stroke="#fff" strokeOpacity={0.45} strokeWidth={1.4} fill="none" />
+      <circle cx={95} cy={-37} r={2} fill="#8a6d5a" />
+    </motion.g>
   );
 }
 
@@ -99,7 +112,20 @@ function Feet({ walking }: { walking: boolean }) {
  * Hadi'nin maskotu Pofu: kolları ve ayakları olan yumuşak, açık mavi bir bulut.
  * `walking` iken ayakları sırayla adım atar, kolları sallanır, gövdesi hafifçe zıplar.
  */
-export default function Pofu({ mood = "idle", size = 96, walking = false, className = "" }: { mood?: Mood; size?: number; walking?: boolean; className?: string }) {
+export default function Pofu({
+  mood = "idle",
+  size = 96,
+  walking = false,
+  umbrella = false,
+  className = "",
+}: {
+  mood?: Mood;
+  size?: number;
+  walking?: boolean;
+  /** Yukarıdan süzülürken şemsiye tutar. */
+  umbrella?: boolean;
+  className?: string;
+}) {
   const bounce = walking
     ? { y: [0, -2.5, 0], rotate: [-2, 2, -2], transition: { duration: 0.6, repeat: Infinity } }
     : mood === "happy"
@@ -119,7 +145,8 @@ export default function Pofu({ mood = "idle", size = 96, walking = false, classN
         </g>
       )}
       <Feet walking={walking} />
-      <Arms mood={mood} walking={walking} />
+      <Arms mood={mood} walking={walking} umbrella={umbrella} />
+      {umbrella && <Umbrella />}
       <path d={BODY} fill={SKIN} />
       <ellipse cx={35} cy={54} rx={4.5} ry={3} fill="#ff8fab" opacity={0.8} />
       <ellipse cx={67} cy={54} rx={4.5} ry={3} fill="#ff8fab" opacity={0.8} />

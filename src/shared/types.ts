@@ -25,10 +25,12 @@ export interface Task {
   /** "Günün en önemli 3 işi": seçildiği uyanık gün (YYYY-AA-GG) ve sırası. */
   pickedDay: string | null;
   pickedRank: number | null;
+  /** Toplam çalışılan dakika (sayaç + elle girilen). */
+  workedMin: number;
 }
 
 export type FocusPhase = "work" | "break";
-export type FocusAnswer = "done" | "continue" | "break" | "stop";
+export type FocusAnswer = "done" | "doneFree" | "continue" | "break" | "stop";
 
 export interface FocusSession {
   id: string;
@@ -255,6 +257,10 @@ export interface ProgressSummary {
   weekRemindersDone: number;
   weekReviews: number;
   weekFocusMin: number;
+  todayWorkMin: number;
+  weekWorkDays: number[];
+  workHours: number[];
+  topTasks: { title: string; minutes: number }[];
   activeDaysWeek: number;
   activeDaysMask: number;
   hours: number[];

@@ -149,6 +149,7 @@ mod tests {
             completed_at: None,
             picked_day: None,
             picked_rank: None,
+            worked_min: 0,
         }
     }
 

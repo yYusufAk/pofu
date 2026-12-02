@@ -17,11 +17,25 @@ const RETENTION_WINDOW_DAYS: i64 = 30;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct TaskTime {
+    pub title: String,
+    pub minutes: u32,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct ProgressSummary {
     pub week_tasks_done: u32,
     pub week_reminders_done: u32,
     pub week_reviews: u32,
     pub week_focus_min: u32,
+    pub today_work_min: u32,
+    /// Bu haftanın günlerinde çalışılan dakika (Pzt…Paz).
+    pub week_work_days: [u32; 7],
+    /// Son 4 haftada saat başına çalışılan dakika (yerel saat).
+    pub work_hours: [u32; 24],
+    /// Bu hafta en çok çalışılan işler.
+    pub top_tasks: Vec<TaskTime>,
     pub active_days_week: u8,
     /// Bu hafta hangi günler aktifti: bit0 = Pazartesi … bit6 = Pazar.
     pub active_days_mask: u8,
@@ -55,6 +69,67 @@ fn activity(conn: &Connection, since: i64) -> AppResult<Vec<i64>> {
         since,
     )?);
     Ok(v)
+}
+
+struct WorkStats {
+    today: u32,
+    days: [u32; 7],
+    hours: [u32; 24],
+    top: Vec<TaskTime>,
+}
+
+const TOP_TASKS: usize = 5;
+
+/// Çalışma süresinden istatistik: bugün, haftanın günleri, saatler (parça saat sınırlarında bölünür), en çok emek verilen işler.
+fn work_stats(
+    conn: &Connection,
+    clk: &dyn LocalClock,
+    prof: &DayProfile,
+    now: i64,
+    week_start: i64,
+) -> AppResult<WorkStats> {
+    let today_start = clk.to_unix(current_wake(clk.to_local(now), prof));
+    let mut hours = [0i64; 24];
+    let (mut today, mut days) = (0i64, [0i64; 7]);
+    let mut per_task: Vec<(String, i64)> = Vec::new();
+    for p in super::focus::work_pieces(conn, now - HOURS_WINDOW_DAYS * DAY, now)? {
+        let mut t = p.start;
+        let end = p.start + p.secs;
+        while t < end {
+            let local = clk.to_local(t);
+            let next_hour = t + 3600 - i64::from(local.minute() * 60 + local.second());
+            let chunk = next_hour.min(end) - t;
+            hours[local.hour() as usize] += chunk;
+            t += chunk;
+        }
+        if p.start >= week_start {
+            let d = current_wake(clk.to_local(p.start), prof).date();
+            days[d.weekday().num_days_from_monday() as usize] += p.secs;
+            match per_task.iter_mut().find(|(n, _)| *n == p.title) {
+                Some(x) => x.1 += p.secs,
+                None => per_task.push((p.title.clone(), p.secs)),
+            }
+        }
+        if p.start >= today_start {
+            today += p.secs;
+        }
+    }
+    per_task.sort_by_key(|x| std::cmp::Reverse(x.1));
+    let min = |s: i64| u32::try_from(s / 60).unwrap_or(0);
+    Ok(WorkStats {
+        today: min(today),
+        days: days.map(min),
+        hours: hours.map(min),
+        top: per_task
+            .into_iter()
+            .filter(|x| x.1 >= 60)
+            .take(TOP_TASKS)
+            .map(|(title, s)| TaskTime {
+                title,
+                minutes: min(s),
+            })
+            .collect(),
+    })
 }
 
 pub fn summarize(
@@ -95,6 +170,7 @@ pub fn summarize(
         .map(|t| current_wake(clk.to_local(*t), prof).date())
         .collect();
 
+    let work = work_stats(conn, clk, prof, now, week_start)?;
     let mut hours = [0u32; 24];
     for t in activity(conn, now - HOURS_WINDOW_DAYS * DAY)? {
         hours[clk.to_local(t).hour() as usize] += 1;
@@ -128,6 +204,10 @@ pub fn summarize(
         week_reminders_done,
         week_reviews,
         week_focus_min: super::focus::minutes_since(conn, week_start, now)?,
+        today_work_min: work.today,
+        week_work_days: work.days,
+        work_hours: work.hours,
+        top_tasks: work.top,
         active_days_week: u8::try_from(days.len()).unwrap_or(7),
         active_days_mask: days
             .iter()
@@ -264,5 +344,46 @@ mod tests {
         let s = summarize(&c, &UtcClock, &prof(), u(NOW)).unwrap();
         assert_eq!(s.reviews_30d, 3);
         assert_eq!(s.retention_30d, Some(0.5));
+    }
+
+    #[test]
+    fn work_time_is_split_by_hour_day_and_task() {
+        use crate::db::focus;
+        use crate::engine::focus::Phase;
+        let c = db::open_in_memory().unwrap();
+        let p = prof();
+        // Pazartesi 10:40'ta 50 dk (10:40–11:30), Salı 14:00'te elle 30 dk
+        focus::start(
+            &c,
+            Some("a"),
+            "Rapor",
+            Phase::Work,
+            3000,
+            u("2026-11-30 10:40"),
+        )
+        .unwrap();
+        focus::end_active(&c, "done", u("2026-11-30 11:30")).unwrap();
+        focus::log_manual(&c, "b", "Ödev", 30, u("2026-12-01 14:30")).unwrap();
+        focus::log_manual(&c, "a", "Rapor", 20, u("2026-12-01 16:00")).unwrap();
+        let s = summarize(&c, &UtcClock, &p, u("2026-12-01 18:00")).unwrap();
+        assert_eq!(
+            (
+                s.work_hours[10],
+                s.work_hours[11],
+                s.work_hours[14],
+                s.work_hours[15]
+            ),
+            (20, 30, 30, 20)
+        );
+        assert_eq!(s.week_work_days[0], 50);
+        assert_eq!(s.week_work_days[1], 50);
+        assert_eq!(s.today_work_min, 50);
+        assert_eq!(
+            s.top_tasks
+                .iter()
+                .map(|t| (t.title.as_str(), t.minutes))
+                .collect::<Vec<_>>(),
+            [("Rapor", 70), ("Ödev", 30)]
+        );
     }
 }

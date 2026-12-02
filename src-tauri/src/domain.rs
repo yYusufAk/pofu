@@ -66,6 +66,9 @@ pub struct Task {
     pub picked_day: Option<String>,
     #[serde(default)]
     pub picked_rank: Option<u8>,
+    /// Bu işe toplam çalışılan dakika (sayaç + elle girilen); listede doldurulur.
+    #[serde(default)]
+    pub worked_min: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

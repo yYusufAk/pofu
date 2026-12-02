@@ -55,6 +55,7 @@ function makeTask(input: NewTask): Task {
     completedAt: null,
     pickedDay: null,
     pickedRank: null,
+    workedMin: 0,
   };
 }
 
@@ -169,6 +170,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     Object.assign(t, { status: "open", completedAt: null });
     emit("tasks:changed");
     return t;
+  },
+  tasks_archive: () => [],
+  task_log_time: (a) => {
+    const t = find(a.id as string);
+    t.workedMin += a.minutes as number;
+    emit("tasks:changed");
   },
   task_delete: (a) => {
     tasks = tasks.filter((t) => t.id !== a.id);
@@ -410,6 +417,10 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     weekRemindersDone: 9,
     weekReviews: 86,
     weekFocusMin: 135,
+    todayWorkMin: 95,
+    weekWorkDays: [120, 45, 0, 180, 95, 0, 0],
+    workHours: [0, 0, 0, 0, 0, 0, 0, 0, 10, 40, 75, 60, 20, 5, 15, 30, 45, 35, 20, 10, 5, 0, 0, 0],
+    topTasks: [{ title: "Rapor taslağını bitir", minutes: 140 }, { title: "Biyoloji 3. ünite", minutes: 85 }],
     activeDaysWeek: 5,
     activeDaysMask: 0b0011011,
     hours: [0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 9, 7, 3, 2, 2, 4, 5, 6, 4, 3, 2, 1, 0, 0],

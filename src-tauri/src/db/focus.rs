@@ -1,5 +1,7 @@
 //! Odak oturumları deposu. Aynı anda en fazla bir etkin oturum olur (`ended_at IS NULL`).
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use uuid::Uuid;
 
@@ -134,6 +136,65 @@ pub fn minutes_since(conn: &Connection, since: i64, now: i64) -> AppResult<u32> 
     Ok(u32::try_from(secs / 60).unwrap_or(0))
 }
 
+/// Çalışılan bir parça: başlangıç, süre (sn), görev. Süre dolduktan sonra geçen zaman sayılmaz.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkPiece {
+    pub start: i64,
+    pub secs: i64,
+    pub task_id: Option<String>,
+    pub title: String,
+}
+
+/// `since`'ten beri başlayan çalışma parçaları (mola ve terk edilenler hariç).
+pub fn work_pieces(conn: &Connection, since: i64, now: i64) -> AppResult<Vec<WorkPiece>> {
+    let mut stmt = conn.prepare(
+        "SELECT started_at, MAX(0, MIN(COALESCE(ended_at, ?2) - started_at - paused_secs,
+                                       CASE WHEN planned_secs > 0 THEN planned_secs ELSE ?3 END)),
+                task_id, title
+         FROM focus_sessions WHERE deleted_at IS NULL AND phase='work' AND started_at >= ?1
+           AND (outcome IS NULL OR outcome != 'abandoned') ORDER BY started_at",
+    )?;
+    let rows = stmt.query_map(params![since, now, FLOW_CHECK_SECS], |r| {
+        Ok(WorkPiece {
+            start: r.get(0)?,
+            secs: r.get(1)?,
+            task_id: r.get(2)?,
+            title: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Görev başına toplam çalışılan dakika (sayaç + elle girilen).
+pub fn minutes_by_task(conn: &Connection, now: i64) -> AppResult<HashMap<String, u32>> {
+    let mut m: HashMap<String, i64> = HashMap::new();
+    for p in work_pieces(conn, 0, now)? {
+        if let Some(id) = p.task_id {
+            *m.entry(id).or_default() += p.secs;
+        }
+    }
+    Ok(m.into_iter()
+        .map(|(k, v)| (k, u32::try_from(v / 60).unwrap_or(0)))
+        .collect())
+}
+
+/// Elle girilen süre: "bu iş 40 dakikamı aldı". `end` anında bitmiş bir çalışma olarak kaydedilir.
+pub fn log_manual(
+    conn: &Connection,
+    task_id: &str,
+    title: &str,
+    minutes: u32,
+    end: i64,
+) -> AppResult<()> {
+    let secs = i64::from(minutes) * 60;
+    conn.execute(
+        "INSERT INTO focus_sessions (id, task_id, title, phase, started_at, planned_secs, ended_at, outcome, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'work', ?4, ?5, ?6, 'manual', ?6, ?6)",
+        params![Uuid::now_v7().to_string(), task_id, title, end - secs, secs, end],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -200,5 +261,26 @@ mod tests {
         start(&c, None, "a", Phase::Work, 1500, T).unwrap();
         abandon_stale(&c, T + 1500 + 3600).unwrap();
         assert!(active(&c).unwrap().is_some());
+    }
+
+    #[test]
+    fn time_per_task_adds_timer_and_manual_entries() {
+        let c = db::open_in_memory().unwrap();
+        start(&c, Some("a"), "A", Phase::Work, 1500, T).unwrap();
+        end_active(&c, "done", T + 3 * 3600).unwrap(); // 25 dk (fazlası sayılmaz)
+        start(&c, Some("a"), "A", Phase::Break, 300, T + 4 * 3600).unwrap(); // mola sayılmaz
+        end_active(&c, "stopped", T + 4 * 3600 + 300).unwrap();
+        log_manual(&c, "a", "A", 40, T + 5 * 3600).unwrap();
+        start(&c, None, "Odak", Phase::Work, 0, T + 6 * 3600).unwrap();
+        let m = minutes_by_task(&c, T + 6 * 3600 + 600).unwrap();
+        assert_eq!(m.get("a"), Some(&65));
+        assert_eq!(m.len(), 1);
+        let p = work_pieces(&c, T, T + 6 * 3600 + 600).unwrap();
+        assert_eq!(
+            p.iter().map(|x| x.secs).collect::<Vec<_>>(),
+            [1500, 2400, 600]
+        );
+        assert_eq!(p[1].start, T + 5 * 3600 - 2400);
+        assert_eq!(minutes_since(&c, T, T + 6 * 3600 + 600).unwrap(), 75);
     }
 }

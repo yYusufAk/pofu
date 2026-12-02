@@ -3,12 +3,16 @@ import { useState } from "react";
 import { listItem } from "../../shared/motion";
 import { useTranslation } from "react-i18next";
 import { focusStart, taskComplete, taskDelete, taskPick, taskReopen } from "../../shared/api";
-import { formatRemaining } from "../../shared/format";
+import { cheer } from "../../shared/PofuStage";
+import { chime } from "../../shared/sound";
+import { formatMinutes } from "../../shared/format";
+import { formatPast, formatRemaining } from "../../shared/format";
 import type { Task } from "../../shared/types";
 import { useApp } from "../store";
 import DifficultyDot from "./DifficultyDot";
 import Icon from "./Icon";
 import TaskEditor from "./TaskEditor";
+import TimeLog, { markJustDone } from "./TimeLog";
 
 /** `on`: her zaman görünür ve renkli; değilse satırın üstüne gelince belirir. */
 const rowBtn = (on = false) =>
@@ -21,9 +25,26 @@ export default function TaskItem({ task, picked = false, canPick = true }: { tas
   const { t } = useTranslation();
   const focusing = useApp((s) => s.focus?.taskId === task.id);
   const [editing, setEditing] = useState(false);
+  const [logging, setLogging] = useState(false);
+  const sound = useApp((s) => s.settings?.soundEnabled ?? true);
+
+  function toggle() {
+    if (done) {
+      markJustDone(null);
+      setLogging(false);
+      void taskReopen(task.id);
+      return;
+    }
+    if (sound) chime("done");
+    cheer();
+    markJustDone({ id: task.id, title: task.title });
+    void taskComplete(task.id);
+  }
   const done = task.status === "done";
   const due = task.dueAt && !done ? formatRemaining(task.dueAt, Math.floor(Date.now() / 1000)) : null;
-  const sub = done ? "" : [task.firstStep && t("today.firstStep", { step: task.firstStep }), task.whenWhere].filter(Boolean).join(" · ");
+  const sub = done
+    ? ""
+    : [task.workedMin > 0 && t("today.time.worked", { time: formatMinutes(task.workedMin) }), task.firstStep && t("today.firstStep", { step: task.firstStep }), task.whenWhere].filter(Boolean).join(" · ");
 
   return (
     <motion.li layout initial={listItem.initial} animate={listItem.animate} exit={listItem.exit}>
@@ -33,7 +54,7 @@ export default function TaskItem({ task, picked = false, canPick = true }: { tas
           role="checkbox"
           aria-checked={done}
           aria-label={task.title}
-          onClick={() => void (done ? taskReopen(task.id) : taskComplete(task.id))}
+          onClick={toggle}
           className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
             done ? "border-success bg-success" : "border-muted/50 hover:border-success"
           }`}
@@ -43,7 +64,14 @@ export default function TaskItem({ task, picked = false, canPick = true }: { tas
           </svg>
         </button>
         {done ? (
-          <span className="min-w-0 flex-1 truncate text-[16px] text-muted line-through decoration-muted/50">{task.title}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[16px] text-muted line-through decoration-muted/50">{task.title}</span>
+            {task.completedAt && (
+              <span className="block truncate text-sm text-muted/80">
+                {[formatPast(task.completedAt, new Date()), task.workedMin > 0 && t("today.time.worked", { time: formatMinutes(task.workedMin) })].filter(Boolean).join(" · ")}
+              </span>
+            )}
+          </span>
         ) : (
           <button
             type="button"
@@ -89,12 +117,18 @@ export default function TaskItem({ task, picked = false, canPick = true }: { tas
               )}
             </>
           )}
+          {done && (
+            <button type="button" onClick={() => setLogging(!logging)} aria-label={t("today.time.add")} title={t("today.time.add")} className={rowBtn()}>
+              <Icon name="clock" size={18} />
+            </button>
+          )}
           <button type="button" onClick={() => void taskDelete(task.id)} aria-label={t("today.delete")} className={rowBtn()}>
             <Icon name="trash" size={18} />
           </button>
         </span>
       </div>
       <AnimatePresence initial={false}>{editing && !done && <TaskEditor task={task} onClose={() => setEditing(false)} />}</AnimatePresence>
+      <AnimatePresence initial={false}>{logging && done && <TimeLog taskId={task.id} onClose={() => setLogging(false)} />}</AnimatePresence>
     </motion.li>
   );
 }

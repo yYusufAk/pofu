@@ -28,12 +28,22 @@
   --shadow-float: 0 1px 4px rgb(30 34 64 / 0.14), 0 5px 14px rgb(30 34 64 / 0.16);
 }
 
+:root {
+  /* Zorluk: mavi temayla uyumlu pastel sarı, turuncu, mercan kırmızı. */
+  --color-easy: #f2c94c;
+  --color-medium: #f39c5a;
+  --color-hard: #e86a6a;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --color-bg: #12142a;
     --color-card: #1c1f3a;
     --color-primary: #7c93ff;
     --color-pofu: #a3b6ff;
+    --color-easy: #f6d77a;
+    --color-medium: #f7b07a;
+    --color-hard: #f28b8b;
     --color-primary-strong: #97a9ff;
     --color-on-primary: #12142a;
     --color-success: #4fd6a4;
@@ -54,6 +64,9 @@
   --color-card: #1c1f3a;
   --color-primary: #7c93ff;
   --color-pofu: #a3b6ff;
+  --color-easy: #f6d77a;
+  --color-medium: #f7b07a;
+  --color-hard: #f28b8b;
   --color-primary-strong: #97a9ff;
   --color-on-primary: #12142a;
   --color-success: #4fd6a4;

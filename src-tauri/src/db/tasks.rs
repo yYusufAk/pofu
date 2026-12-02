@@ -31,6 +31,7 @@ fn row_to_task(r: &Row) -> rusqlite::Result<Task> {
         completed_at: r.get(14)?,
         picked_day: r.get(15)?,
         picked_rank: r.get(16)?,
+        worked_min: 0,
     })
 }
 
@@ -241,6 +242,15 @@ pub fn list_open(conn: &Connection) -> AppResult<Vec<Task>> {
         conn,
         "status='open' ORDER BY due_at IS NULL, due_at, created_at",
         &[],
+    )
+}
+
+/// `before`'dan önce biten görevler, en yenisi önce (eski tamamlananlar arşivi).
+pub fn done_before(conn: &Connection, before: i64, limit: u32) -> AppResult<Vec<Task>> {
+    query(
+        conn,
+        "status='done' AND completed_at < ?1 ORDER BY completed_at DESC LIMIT ?2",
+        &[&before, &limit],
     )
 }
 

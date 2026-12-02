@@ -15,6 +15,8 @@ pub enum FocusAnswer {
     Continue,
     Break,
     Stop,
+    /// İş bitti, görevsiz serbest çalışmaya devam.
+    DoneFree,
 }
 
 impl FocusAnswer {
@@ -24,6 +26,7 @@ impl FocusAnswer {
             Self::Continue => "continue",
             Self::Break => "break",
             Self::Stop => "stopped",
+            Self::DoneFree => "done",
         }
     }
 }
@@ -81,6 +84,10 @@ pub async fn focus_checkin(
     match answer {
         FocusAnswer::Done | FocusAnswer::Stop => {
             focus::finish(&app, answer.as_str())?;
+        }
+        FocusAnswer::DoneFree => {
+            focus::finish(&app, "done")?;
+            focus::start(&app, None, Some(0))?;
         }
         FocusAnswer::Continue => {
             store::end_active(&lock(&state.db), "continue", now_unix())?;
