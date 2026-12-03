@@ -331,6 +331,42 @@ pub fn bury_siblings(cards: Vec<Card>, limit: usize) -> Vec<Card> {
         .collect()
 }
 
+/// Serbest tekrar için soru-cevap kartları: vadesine bakmadan, en zayıf hatırlanandan başlayarak.
+/// Hiç çalışılmış kart yoksa yenilerden (eklenme sırasıyla).
+pub fn practice_set(
+    conn: &Connection,
+    now: i64,
+    limit: u32,
+    deck: Option<&str>,
+) -> AppResult<Vec<Card>> {
+    let studied = query(
+        conn,
+        &format!(
+            "kind = 'qa' AND state != 'new' AND (?3 IS NULL OR deck = ?3) ORDER BY {RECALL} DESC LIMIT ?2"
+        ),
+        &[&now, &limit, &deck],
+    )?;
+    if !studied.is_empty() {
+        return Ok(studied);
+    }
+    query(
+        conn,
+        "kind = 'qa' AND (?2 IS NULL OR deck = ?2) ORDER BY created_at LIMIT ?1",
+        &[&limit, &deck],
+    )
+}
+
+/// Serbest tekrarda "Unuttum" denen kart: zamanlaması bozulmaz, sadece vadesi şimdiye çekilir
+/// (asıl tekrar oturumunda yeniden sorulur ve FSRS orada güncellenir).
+pub fn pull_due(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
+    conn.execute(
+        "UPDATE cards SET due_at = MIN(COALESCE(due_at, ?2), ?2), updated_at = ?2
+         WHERE id = ?1 AND deleted_at IS NULL AND state != 'new'",
+        params![id, now],
+    )?;
+    Ok(())
+}
+
 /// Henüz hiç çalışılmamış kartlar, eklenme sırasıyla.
 pub fn new_cards(conn: &Connection, limit: u32, deck: Option<&str>) -> AppResult<Vec<Card>> {
     query(
@@ -1122,5 +1158,43 @@ mod tests {
             .map(|k| retrievability(days(NOW - k.last_review_at.unwrap()), k.stability.unwrap()))
             .collect();
         assert!(recall.windows(2).all(|w| w[0] >= w[1]), "{recall:?}");
+    }
+
+    #[test]
+    fn practice_picks_weakest_qa_and_keeps_schedule() {
+        let c = db::open_in_memory().unwrap();
+        let mk = |front: &str| {
+            create(
+                &c,
+                NewCard {
+                    kind: CardKind::Qa,
+                    front: front.into(),
+                    back: Some("x".into()),
+                    reverse: false,
+                    deck: None,
+                },
+                0,
+            )
+            .unwrap()[0]
+                .clone()
+        };
+        let a = mk("a");
+        let b = mk("b");
+        // Hiç çalışılmamışken yenilerden gelir
+        assert_eq!(practice_set(&c, 100, 10, None).unwrap().len(), 2);
+        let ta = 1_000_000;
+        apply_review(&c, &a.id, Rating::Good, ta).unwrap();
+        apply_review(&c, &b.id, Rating::Easy, ta).unwrap();
+        let p = practice_set(&c, ta + 3600, 10, None).unwrap();
+        assert_eq!(
+            p.iter().map(|x| x.front.as_str()).collect::<Vec<_>>(),
+            ["a", "b"]
+        );
+        // Unuttum: vade şimdiye çekilir, kararlılık değişmez
+        let before = get(&c, &b.id).unwrap();
+        pull_due(&c, &b.id, ta + 3600).unwrap();
+        let after = get(&c, &b.id).unwrap();
+        assert_eq!(after.due_at, Some(ta + 3600));
+        assert_eq!(after.stability, before.stability);
     }
 }

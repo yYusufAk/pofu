@@ -111,9 +111,9 @@ function fakePopup(): PopupPayload | null {
     focus: () => ({ kind: "focus", session, minutes: 25, focusMin: 25, breakMin: 5 }),
     starter: () => ({ kind: "focus", session: { ...session, plannedSecs: 120 }, minutes: 2, focusMin: 25, breakMin: 5 }),
     break: () => ({ kind: "focus", session: { ...session, phase: "break", plannedSecs: 300 }, minutes: 5, focusMin: 25, breakMin: 5 }),
-    review: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: false, typed: false }),
-    short: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: true, typed: false }),
-    typed: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: false, typed: true }),
+    review: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: false, typed: false, practice: false }),
+    short: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: true, typed: false, practice: false }),
+    typed: () => ({ kind: "review", cards: cardsOf(), previews: previews(3), short: false, typed: true, practice: false }),
   };
   const make = items[kind];
   return make ? { nudgeId: "fake", item: make(), soundEnabled: false, mascotEnabled: true, theme: "system" } : null;

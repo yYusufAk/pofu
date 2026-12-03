@@ -129,6 +129,7 @@ pub async fn popup_start_review(app: AppHandle, state: State<'_, AppState>) -> A
         core.force(Item::Review, now_unix());
     }
     *lock(&state.review_deck) = None;
+    *lock(&state.review_practice) = false;
     if let Err(e) = show_item(&app, &Item::Review) {
         clear_popup_state(&state);
         close_popup(&app);

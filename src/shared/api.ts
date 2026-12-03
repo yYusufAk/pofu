@@ -111,7 +111,8 @@ export const cardUpdate = (id: string, front: string, back: string | null) => ca
 export const cardDelete = (id: string) => call<void>("card_delete", { id });
 export const reviewAnswer = (cardId: string, rating: Rating) =>
   call<{ card: Card; previews: [number, number, number, number] }>("review_answer", { cardId, rating });
-export const reviewStartNow = (deck?: string | null) => call<void>("review_start_now", { deck: deck ?? null });
+export const reviewStartNow = (deck?: string | null, practice = false) => call<void>("review_start_now", { deck: deck ?? null, practice });
+export const reviewPracticeAnswer = (cardId: string, rating: Rating) => call<void>("review_practice_answer", { cardId, rating });
 export const cardsImport = (text: string, format: "csv" | "ankiTxt", deck?: string | null) => call<number>("cards_import", { text, format, deck: deck ?? null });
 export const decksList = () => call<Deck[]>("decks_list");
 export const deckCreate = (name: string) => call<string>("deck_create", { name });

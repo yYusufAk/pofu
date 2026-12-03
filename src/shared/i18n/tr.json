@@ -324,7 +324,8 @@
       },
       "oncePast": "Bu saat geçti; daha ileri bir saat seç."
     },
-    "finished": "Bitti"
+    "finished": "Bitti",
+    "edit": "Düzenle"
   },
   "reminderPopup": {
     "kicker": "Hatırlatma",
@@ -445,7 +446,9 @@
       "newest": "Son eklenen"
     },
     "recall": "hatırlama %{{pct}}",
-    "recallHint": "Unutma eğrisine göre bu kartı şu an hatırlama ihtimalin"
+    "recallHint": "Unutma eğrisine göre bu kartı şu an hatırlama ihtimalin",
+    "practice": "Tekrar çalış",
+    "practiceHint": "Vaktini beklemeden soru-cevap kartlarını çalış; en zayıf hatırladıkların önce gelir. Zamanlamaları değişmez, Unuttum dediklerin asıl tekrara hemen eklenir."
   },
   "review": {
     "kicker": "Tekrar zamanı",
@@ -471,7 +474,8 @@
       "close": "Çok yakın.",
       "wrong": "Olmadı, sorun değil.",
       "empty": "Cevap burada, sorun değil."
-    }
+    },
+    "practiceKicker": "Serbest tekrar"
   },
   "settings": {
     "title": "Ayarlar",

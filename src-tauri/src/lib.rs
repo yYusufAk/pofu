@@ -69,6 +69,7 @@ pub fn run() {
                 current_nudge: Mutex::new(None),
                 current_payload: Mutex::new(None),
                 review_deck: Mutex::new(None),
+                review_practice: Mutex::new(false),
             });
             refresh_autostart(app.handle());
             runtime::build_tray(app)?;
@@ -145,6 +146,7 @@ pub fn run() {
             commands::cards::card_update,
             commands::cards::card_delete,
             commands::cards::review_answer,
+            commands::cards::review_practice_answer,
             commands::cards::review_start_now,
             commands::cards::cards_import,
             commands::cards::cards_export_csv,

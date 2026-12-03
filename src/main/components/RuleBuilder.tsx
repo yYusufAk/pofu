@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { reminderPreview } from "../../shared/api";
 import { minToHHMM } from "../../shared/format";
 import { ALL_DAYS, MONTHS, WEEKDAYS, WEEKDAYS_MASK, WEEKEND_MASK, formatNext } from "../../shared/rules";
-import type { NewReminder, Rule } from "../../shared/types";
+import type { NewReminder, Reminder, Rule } from "../../shared/types";
 import { useApp } from "../store";
 import DatePanel from "./DatePanel";
 
@@ -13,6 +13,12 @@ type Kind = "once" | "interval" | "weekly" | "monthly" | "goal";
 type OnceDay = "today" | "tomorrow" | "pick";
 type MonthlyKind = "day" | "last" | "nth" | "yearly";
 const FLEX_CHOICES = [5, 10, 15, 30];
+
+/** Kuralları alan sırası farketmeden karşılaştırır. */
+export function sameRule(a: Rule, b: Rule): boolean {
+  const norm = (r: Rule) => JSON.stringify(Object.fromEntries(Object.entries(r).sort(([x], [y]) => x.localeCompare(y))));
+  return norm(a) === norm(b);
+}
 
 const toMin = (v: string) => {
   const [h, m] = v.split(":").map(Number);
@@ -83,37 +89,118 @@ function DayPicker({ mask, onChange }: { mask: number; onChange: (m: number) => 
   );
 }
 
-export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewReminder) => Promise<void>; onCancel: () => void }) {
+/** Formun başlangıç değerleri: yeni hatırlatıcıda varsayılanlar, düzenlemede mevcut kural. */
+function initialState(r?: Reminder) {
+  const s = {
+    title: r?.title ?? "",
+    kind: "once" as Kind,
+    onceDay: "today" as OnceDay,
+    picked: undefined as Date | undefined,
+    onceAt: "20:00",
+    every: 30,
+    unit: "min" as "min" | "hour",
+    allDay: false,
+    from: "09:00",
+    to: "22:00",
+    days: ALL_DAYS,
+    times: ["09:00"],
+    mKind: "day" as MonthlyKind,
+    mDay: 1,
+    nth: 1,
+    weekday: 0,
+    month: 1,
+    at: "09:00",
+    perWeek: 3,
+    flex: r?.flexMin != null,
+    flexMin: r?.flexMin ?? 10,
+  };
+  const rule = r?.rule;
+  if (!rule) return s;
+  switch (rule.type) {
+    case "once": {
+      s.kind = "once";
+      s.onceAt = minToHHMM(rule.time);
+      const day = new Date(rule.year, rule.month - 1, rule.day);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const diff = Math.round((day.getTime() - today.getTime()) / 86_400_000);
+      if (diff === 0) s.onceDay = "today";
+      else if (diff === 1) s.onceDay = "tomorrow";
+      else {
+        s.onceDay = "pick";
+        s.picked = day;
+      }
+      break;
+    }
+    case "interval":
+      s.kind = "interval";
+      s.unit = rule.everyMin >= 60 && rule.everyMin % 60 === 0 ? "hour" : "min";
+      s.every = s.unit === "hour" ? rule.everyMin / 60 : rule.everyMin;
+      s.allDay = rule.fromMin === 0 && rule.toMin === 0;
+      if (!s.allDay) {
+        s.from = minToHHMM(rule.fromMin);
+        s.to = minToHHMM(rule.toMin);
+      }
+      s.days = rule.days;
+      break;
+    case "weekly":
+      s.kind = "weekly";
+      s.days = rule.days;
+      s.times = rule.times.map(minToHHMM);
+      break;
+    case "monthlyDay":
+      Object.assign(s, { kind: "monthly", mKind: "day", mDay: rule.day, at: minToHHMM(rule.time) });
+      break;
+    case "monthlyLast":
+      Object.assign(s, { kind: "monthly", mKind: "last", at: minToHHMM(rule.time) });
+      break;
+    case "monthlyNthWeekday":
+      Object.assign(s, { kind: "monthly", mKind: "nth", nth: rule.nth, weekday: rule.weekday, at: minToHHMM(rule.time) });
+      break;
+    case "yearly":
+      Object.assign(s, { kind: "monthly", mKind: "yearly", month: rule.month, mDay: rule.day, at: minToHHMM(rule.time) });
+      break;
+    case "goal":
+      s.kind = "goal";
+      s.perWeek = rule.perWeek;
+      break;
+  }
+  return s;
+}
+
+/** `initial` verilirse mevcut hatırlatıcıyı düzenler; kural değişmediyse geçmiş "bir kez" de kaydedilebilir (sadece ad değişir). */
+export default function RuleBuilder({ onSave, onCancel, initial }: { onSave: (r: NewReminder) => Promise<void>; onCancel: () => void; initial?: Reminder }) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState("");
+  const [init] = useState(() => initialState(initial));
+  const [title, setTitle] = useState(init.title);
   const { profile } = useApp();
-  const [kind, setKind] = useState<Kind>("once");
+  const [kind, setKind] = useState<Kind>(init.kind);
   // bir kez
-  const [onceDay, setOnceDay] = useState<OnceDay>("today");
-  const [picked, setPicked] = useState<Date | undefined>();
+  const [onceDay, setOnceDay] = useState<OnceDay>(init.onceDay);
+  const [picked, setPicked] = useState<Date | undefined>(init.picked);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [onceAt, setOnceAt] = useState("20:00");
+  const [onceAt, setOnceAt] = useState(init.onceAt);
   // aralık
-  const [every, setEvery] = useState(30);
-  const [unit, setUnit] = useState<"min" | "hour">("min");
-  const [allDay, setAllDay] = useState(false);
-  const [from, setFrom] = useState("09:00");
-  const [to, setTo] = useState("22:00");
-  const [days, setDays] = useState(ALL_DAYS);
+  const [every, setEvery] = useState(init.every);
+  const [unit, setUnit] = useState<"min" | "hour">(init.unit);
+  const [allDay, setAllDay] = useState(init.allDay);
+  const [from, setFrom] = useState(init.from);
+  const [to, setTo] = useState(init.to);
+  const [days, setDays] = useState(init.days);
   // belirli saatler
-  const [times, setTimes] = useState<string[]>(["09:00"]);
+  const [times, setTimes] = useState<string[]>(init.times);
   // aylık / yıllık
-  const [mKind, setMKind] = useState<MonthlyKind>("day");
-  const [mDay, setMDay] = useState(1);
-  const [nth, setNth] = useState(1);
-  const [weekday, setWeekday] = useState(0);
-  const [month, setMonth] = useState(1);
-  const [at, setAt] = useState("09:00");
+  const [mKind, setMKind] = useState<MonthlyKind>(init.mKind);
+  const [mDay, setMDay] = useState(init.mDay);
+  const [nth, setNth] = useState(init.nth);
+  const [weekday, setWeekday] = useState(init.weekday);
+  const [month, setMonth] = useState(init.month);
+  const [at, setAt] = useState(init.at);
   // hedef
-  const [perWeek, setPerWeek] = useState(3);
+  const [perWeek, setPerWeek] = useState(init.perWeek);
   // esneklik
-  const [flex, setFlex] = useState(false);
-  const [flexMin, setFlexMin] = useState(10);
+  const [flex, setFlex] = useState(init.flex);
+  const [flexMin, setFlexMin] = useState(init.flexMin);
   const [preview, setPreview] = useState<number[] | null>([]);
   const [saving, setSaving] = useState(false);
 
@@ -155,8 +242,11 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
     };
   }, [rule]);
 
+  const unchanged = initial !== undefined && sameRule(rule, initial.rule);
+  const blocked = preview === null && !unchanged;
+
   async function save() {
-    if (!title.trim() || preview === null) return;
+    if (!title.trim() || blocked) return;
     setSaving(true);
     try {
       await onSave({ title, rule, flexMin: kind !== "goal" && flex ? flexMin : null });
@@ -390,8 +480,10 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className={`text-sm ${preview === null ? "text-danger" : "text-muted"}`} aria-live="polite">
-          {preview === null
+        <p className={`text-sm ${blocked ? "text-danger" : "text-muted"}`} aria-live="polite">
+          {preview === null && unchanged
+            ? ""
+            : preview === null
             ? t(kind === "once" ? "reminders.builder.oncePast" : "reminders.builder.invalid")
             : preview.length > 0
               ? t("reminders.builder.preview", { list: preview.map((p) => formatNext(p, now)).join(", ") })
@@ -403,7 +495,7 @@ export default function RuleBuilder({ onSave, onCancel }: { onSave: (r: NewRemin
           </button>
           <button
             type="submit"
-            disabled={!title.trim() || preview === null || saving}
+            disabled={!title.trim() || blocked || saving}
             className="rounded-full bg-primary px-6 py-2.5 font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40"
           >
             {t("reminders.builder.save")}

@@ -173,18 +173,36 @@ pub struct ReviewResult {
     pub previews: [i64; 4],
 }
 
+/// Serbest tekrarda verilen cevap: FSRS'e işlenmez; "Unuttum" ise kart asıl tekrara hemen alınır.
+#[tauri::command]
+pub fn review_practice_answer(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    card_id: String,
+    rating: Rating,
+) -> AppResult<()> {
+    if rating == Rating::Again {
+        cards::pull_due(&lock(&state.db), &card_id, now_unix())?;
+        changed(&app);
+    }
+    Ok(())
+}
+
 /// "Şimdi çalış": zamanlamayı atlayıp tekrar oturumunu pop-up'ta açar.
+/// `practice`: vadesi gelmemiş soru-cevap kartlarını da serbestçe tekrar ettirir.
 /// Pencere oluşturma ana iş parçacığını beklediği için async.
 #[tauri::command]
 pub async fn review_start_now(
     app: AppHandle,
     state: State<'_, AppState>,
     deck: Option<String>,
+    practice: Option<bool>,
 ) -> AppResult<()> {
     if lock(&state.core).is_showing() {
         return Err(AppError::Other("popup busy".into()));
     }
     *lock(&state.review_deck) = deck;
+    *lock(&state.review_practice) = practice.unwrap_or(false);
     lock(&state.core).force(Item::Review, now_unix());
     if let Err(e) = show_item(&app, &Item::Review) {
         clear_popup_state(&state);

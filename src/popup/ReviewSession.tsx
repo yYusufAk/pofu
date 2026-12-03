@@ -3,7 +3,7 @@ import { step } from "../shared/motion";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Verdict, checkAnswer, suggestedRating } from "../shared/answerCheck";
-import { reviewAnswer, settingsSetTyped } from "../shared/api";
+import { reviewAnswer, reviewPracticeAnswer, settingsSetTyped } from "../shared/api";
 import { speak } from "../shared/speech";
 import type { Card, Rating } from "../shared/types";
 import { enterStartsTask } from "./keys";
@@ -24,6 +24,8 @@ interface Props {
   previews: [number, number, number, number][];
   /** Az önce unutulanların kısa tekrarı. */
   short: boolean;
+  /** Serbest tekrar: cevaplar zamanlamayı değiştirmez, aralık ipuçları gösterilmez. */
+  practice?: boolean;
   /** Cevaplar yazılarak verilir (pop-up'taki klavye düğmesiyle değiştirilebilir). */
   typed: boolean;
   finished: boolean;
@@ -49,7 +51,7 @@ function Speaker({ text }: { text: string }) {
 
 const isField = (target: EventTarget | null) => target instanceof HTMLInputElement;
 
-export default function ReviewSession({ cards, previews, short, typed: typedInitially, finished, onFinish, onQuit }: Props) {
+export default function ReviewSession({ cards, previews, short, practice = false, typed: typedInitially, finished, onFinish, onQuit }: Props) {
   const { t } = useTranslation();
   const [session, setSession] = useState(() => createSession(cards));
   const [revealed, setRevealed] = useState(false);
@@ -73,8 +75,12 @@ export default function ReviewSession({ cards, previews, short, typed: typedInit
       if (!card || busy) return;
       setBusy(true);
       try {
-        const res = await reviewAnswer(card.id, r);
-        setHints((h) => ({ ...h, [card.id]: res.previews }));
+        if (practice) {
+          await reviewPracticeAnswer(card.id, r);
+        } else {
+          const res = await reviewAnswer(card.id, r);
+          setHints((h) => ({ ...h, [card.id]: res.previews }));
+        }
       } catch {
         // kart silinmiş olabilir: oturumda ilerlemeye devam
       }
@@ -86,7 +92,7 @@ export default function ReviewSession({ cards, previews, short, typed: typedInit
       setBusy(false);
       if (!current(next)) onFinish(progress(next).done);
     },
-    [card, busy, session, onFinish],
+    [card, busy, session, onFinish, practice],
   );
 
   const check = useCallback(() => {
@@ -132,7 +138,7 @@ export default function ReviewSession({ cards, previews, short, typed: typedInit
     <div>
       <div className="flex items-center justify-between">
         <p className="font-display text-[15px] font-bold text-primary-strong">
-          {t(short ? "review.shortKicker" : "review.kicker")} · {t("review.progress", { done: Math.min(done + 1, total), total })}
+          {t(practice ? "review.practiceKicker" : short ? "review.shortKicker" : "review.kicker")} · {t("review.progress", { done: Math.min(done + 1, total), total })}
         </p>
         <span className="flex items-center">
           {cards.some((c) => c.kind === "qa") && (
@@ -245,7 +251,7 @@ export default function ReviewSession({ cards, previews, short, typed: typedInit
                 } ${suggested === r ? "outline-2 outline-offset-2 outline-sun" : ""}`}
               >
                 <span className="text-sm font-semibold">{t(`review.ratings.${r}`)}</span>
-                <span className="text-xs tabular-nums opacity-80">{preview ? shortDuration(preview[i]) : ""}</span>
+                <span className="text-xs tabular-nums opacity-80">{preview && !practice ? shortDuration(preview[i]) : ""}</span>
               </button>
             ))}
           </div>

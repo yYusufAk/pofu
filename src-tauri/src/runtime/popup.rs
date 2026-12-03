@@ -40,6 +40,8 @@ pub enum PopupItem {
         short: bool,
         /// Cevaplar yazılarak mı veriliyor.
         typed: bool,
+        /// Serbest tekrar: cevaplar zamanlamayı değiştirmez.
+        practice: bool,
     },
     /// Odak ya da mola süresi doldu.
     Focus {
@@ -142,7 +144,15 @@ fn payload(
     })
 }
 
-fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult<PopupItem> {
+/// Serbest tekrar oturumundaki kart sayısı.
+const PRACTICE_SIZE: usize = 10;
+
+fn load(
+    db: &rusqlite::Connection,
+    item: &Item,
+    deck: Option<&str>,
+    practice: bool,
+) -> AppResult<PopupItem> {
     Ok(match item {
         Item::Task(id) => PopupItem::Task {
             task: tasks::get(db, id)?,
@@ -153,7 +163,13 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
         Item::Review | Item::Relearn => {
             let now = now_unix();
             let short = *item == Item::Relearn;
-            let cards = if short {
+            let practice = !short && practice;
+            let cards = if practice {
+                cards::bury_siblings(
+                    cards::practice_set(db, now, SESSION_SIZE * 4, deck)?,
+                    PRACTICE_SIZE,
+                )
+            } else if short {
                 cards::bury_siblings(
                     cards::relearn_due(db, now, SESSION_SIZE * 4)?,
                     SESSION_SIZE as usize,
@@ -173,6 +189,7 @@ fn load(db: &rusqlite::Connection, item: &Item, deck: Option<&str>) -> AppResult
                 previews,
                 short,
                 typed: profile::get_settings(db).unwrap_or_default().typed_answers,
+                practice,
             }
         }
         Item::FocusEnd(_) => {
@@ -294,7 +311,8 @@ pub fn show_item(app: &AppHandle, item: &Item) -> AppResult<()> {
     let payload = {
         let db = lock(&state.db);
         let deck = lock(&state.review_deck).clone();
-        let content = load(&db, item, deck.as_deref())?;
+        let practice = *lock(&state.review_practice);
+        let content = load(&db, item, deck.as_deref(), practice)?;
         let (kind, id) = kind_and_id(item);
         let now = now_unix();
         let nudge_id = profile::log_nudge_shown(&db, kind, id, now)?;

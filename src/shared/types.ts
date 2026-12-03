@@ -246,7 +246,7 @@ export interface DeckCounts {
 export type PopupItem =
   | { kind: "task"; task: Task }
   | { kind: "reminder"; reminder: Reminder }
-  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][]; short: boolean; typed: boolean }
+  | { kind: "review"; cards: Card[]; previews: [number, number, number, number][]; short: boolean; typed: boolean; practice: boolean }
   | { kind: "focus"; session: FocusSession; minutes: number; focusMin: number; breakMin: number }
   | { kind: "morning"; tasks: Task[]; picked: string[] }
   | { kind: "evening"; done: string[]; cards: number; focusMin: number; tasks: Task[] }
