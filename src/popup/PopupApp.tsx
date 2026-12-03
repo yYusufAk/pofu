@@ -210,6 +210,7 @@ export default function PopupApp() {
             cards={item.cards}
             previews={item.previews}
             short={item.short}
+            practice={item.practice}
             typed={item.typed}
             finished={celebrating}
             onFinish={() => celebrate(1600)}
@@ -344,7 +345,7 @@ export default function PopupApp() {
               </motion.div>
             )}
             {content()}
-            {(item.kind === "task" || item.kind === "reminder" || item.kind === "review") && mode === "main" && (
+            {(item.kind === "task" || item.kind === "reminder" || (item.kind === "review" && !item.practice)) && mode === "main" && (
               <BusyRow
                 onPick={(m) =>
                   void once(async () => {

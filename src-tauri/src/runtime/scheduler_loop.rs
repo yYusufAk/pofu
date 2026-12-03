@@ -276,6 +276,7 @@ fn scheduler_step(
         Some(ShowRequest::Show(item)) => {
             // Zamanlayıcının açtığı oturum her zaman tüm kategorilerden gelir.
             *lock(&state.review_deck) = None;
+            *lock(&state.review_practice) = false;
             if show_item(app, &item).is_err() {
                 clear_popup_state(&state);
             }

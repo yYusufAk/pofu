@@ -36,6 +36,8 @@ pub struct AppState {
     pub current_payload: Mutex<Option<PopupPayload>>,
     /// "Bu kategoriyi çalış" ile açılan oturumun kategorisi; pop-up kapanınca temizlenir.
     pub review_deck: Mutex<Option<String>>,
+    /// Sıradaki tekrar oturumu serbest tekrar mı (vadeye bakmaz, zamanlamayı değiştirmez).
+    pub review_practice: Mutex<bool>,
 }
 
 pub const EV_TASKS_CHANGED: &str = "tasks:changed";
@@ -93,6 +95,7 @@ pub fn clear_popup_state(state: &AppState) {
     *lock(&state.current_nudge) = None;
     *lock(&state.current_payload) = None;
     *lock(&state.review_deck) = None;
+    *lock(&state.review_practice) = false;
 }
 
 /// İçinde bulunulan uyanık günün anahtarı (YYYY-AA-GG); profil yoksa takvim günü.
