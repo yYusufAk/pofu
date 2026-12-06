@@ -54,6 +54,7 @@ fn io(e: std::io::Error) -> AppError {
     AppError::Other(format!("dosya: {e}"))
 }
 
+// Dosya adları eski adla ("hadi-") kalır: mevcut yedekler listede görünmeye devam etsin.
 fn file_name(kind: BackupKind, at: NaiveDateTime) -> String {
     format!("hadi-{}-{}.db", kind.tag(), at.format("%Y-%m-%d_%H%M%S"))
 }
@@ -358,7 +359,7 @@ pub fn export_json(conn: &Connection, now: i64) -> AppResult<String> {
         out.insert(t, Json::Array(list));
     }
     let doc = json!({
-        "app": "Hadi",
+        "app": "Hadi", // eski ad; eski yedekler okunabilsin diye değişmez (runtime::legacy)
         "version": 2,
         "schema": SCHEMA_VERSION,
         "exportedAt": now,

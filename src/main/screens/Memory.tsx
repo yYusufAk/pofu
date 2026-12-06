@@ -16,6 +16,7 @@ import DeckBar from "../components/DeckBar";
 import { parseDay } from "../components/DeckExam";
 import ImportPanel from "../components/ImportPanel";
 
+// Anahtarlar eski adla ("hadi") kaldı: değişirse kayıtlı seçim kaybolur.
 const DECK_KEY = "hadi.memory.deck";
 
 function readDeck(): string | null {

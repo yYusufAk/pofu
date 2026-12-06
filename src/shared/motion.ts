@@ -1,7 +1,7 @@
 import type { Transition } from "motion/react";
 
 /**
- * Hadi'nin hareket dili: yumuşak, kısa, abartısız.
+ * Pofu'nun hareket dili: yumuşak, kısa, abartısız.
  * - Her şey aynı yavaşlama eğrisiyle oturur (hızlı başlar, nazikçe durur).
  * - Kaymalar küçük (6–16 px); büyümeler 0.95'ten başlar.
  * - Yaylar neredeyse hiç zıplamaz (yüksek sönüm).

@@ -54,10 +54,10 @@ export default function ImportPanel({ deck }: { deck: string }) {
       <div>
         <p className="font-semibold">{t("memory.io.exportTitle")}</p>
         <div className="mt-3 flex flex-col items-start gap-2">
-          <button type="button" className={btn} onClick={() => void cardsExportCsv().then((csv) => downloadText(`hadi-kartlar-${stamp()}.csv`, csv, "text/csv"))}>
+          <button type="button" className={btn} onClick={() => void cardsExportCsv().then((csv) => downloadText(`pofu-kartlar-${stamp()}.csv`, csv, "text/csv"))}>
             {t("memory.io.exportCsv")}
           </button>
-          <button type="button" className={btn} onClick={() => void backupJson().then((j) => downloadText(`hadi-yedek-${stamp()}.json`, j, "application/json"))}>
+          <button type="button" className={btn} onClick={() => void backupJson().then((j) => downloadText(`pofu-yedek-${stamp()}.json`, j, "application/json"))}>
             {t("memory.io.backup")}
           </button>
         </div>

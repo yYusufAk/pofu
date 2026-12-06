@@ -1563,30 +1563,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hadi"
-version = "0.2.0"
-dependencies = [
- "chrono",
- "chrono-tz",
- "csv",
- "rusqlite",
- "rusqlite_migration",
- "serde",
- "serde_json",
- "serde_with",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-notification",
- "tauri-plugin-single-instance",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
- "windows",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2958,6 +2934,30 @@ dependencies = [
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
+]
+
+[[package]]
+name = "pofu"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "csv",
+ "rusqlite",
+ "rusqlite_migration",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-notification",
+ "tauri-plugin-single-instance",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+ "windows",
 ]
 
 [[package]]

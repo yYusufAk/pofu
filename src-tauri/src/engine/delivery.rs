@@ -15,7 +15,7 @@ pub struct Signals {
     pub idle_secs: u64,
     pub fg_changed_secs_ago: Option<u64>,
     pub mode: SystemMode,
-    /// Önde Hadi'nin kendi penceresi var: kullanıcı zaten uygulamada (ör. görev yazıyor).
+    /// Önde Pofu'nun kendi penceresi var: kullanıcı zaten uygulamada (ör. görev yazıyor).
     pub own_app_focused: bool,
 }
 
@@ -31,7 +31,7 @@ pub const AWAY_SECS: u64 = 300;
 const SWITCH_WINDOW_SECS: u64 = 15;
 const SHORT_IDLE_SECS: u64 = 20;
 const MAX_WAIT_SECS: u64 = 600;
-/// Hadi öndeyken bu kadar süre dokunulmadıysa kullanıcı uygulamayla uğraşmıyordur; pop-up gelebilir.
+/// Pofu öndeyken bu kadar süre dokunulmadıysa kullanıcı uygulamayla uğraşmıyordur; pop-up gelebilir.
 const OWN_APP_IDLE_SECS: u64 = 60;
 /// Bu kadar saniyedir tuşa/fareye dokunulmadıysa kullanıcı yazmanın ortasında değildir.
 pub const TYPING_PAUSE_SECS: u64 = 2;
@@ -46,8 +46,8 @@ pub fn decide(s: &Signals, waited_secs: u64) -> Delivery {
     if s.idle_secs >= AWAY_SECS {
         return Delivery::Away;
     }
-    // Kullanıcı Hadi'yi kullanırken pop-up yazdığı yerin üstüne açılmasın; pencereden çıkınca ya da
-    // bir süre dokunmayınca gelir (Hadi önde açık bırakıldı diye hatırlatma hiç kesilmesin).
+    // Kullanıcı Pofu'yu kullanırken pop-up yazdığı yerin üstüne açılmasın; pencereden çıkınca ya da
+    // bir süre dokunmayınca gelir (Pofu önde açık bırakıldı diye hatırlatma hiç kesilmesin).
     if s.own_app_focused && s.idle_secs < OWN_APP_IDLE_SECS {
         return Delivery::Wait;
     }
@@ -106,7 +106,7 @@ mod tests {
     }
 
     #[test]
-    fn waits_while_hadi_itself_is_in_front() {
+    fn waits_while_pofu_itself_is_in_front() {
         let own = |idle| Signals {
             own_app_focused: true,
             ..sig(idle, Some(3), SystemMode::Normal)

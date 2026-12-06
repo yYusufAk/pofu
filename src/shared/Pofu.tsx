@@ -109,7 +109,7 @@ function Feet({ walking }: { walking: boolean }) {
 }
 
 /**
- * Hadi'nin maskotu Pofu: kolları ve ayakları olan yumuşak, açık mavi bir bulut.
+ * Maskot Pofu: kolları ve ayakları olan yumuşak, açık mavi bir bulut.
  * `walking` iken ayakları sırayla adım atar, kolları sallanır, gövdesi hafifçe zıplar.
  */
 export default function Pofu({

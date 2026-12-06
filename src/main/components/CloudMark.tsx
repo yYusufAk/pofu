@@ -1,4 +1,4 @@
-/** Hadi'nin işareti: yumuşak, gülümseyen bir bulut. */
+/** Pofu'nun işareti: yumuşak, gülümseyen bir bulut. */
 export default function CloudMark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="3 2 82 60" className={className} aria-hidden="true">

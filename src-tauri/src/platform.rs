@@ -60,7 +60,7 @@ mod win {
         unsafe { GetForegroundWindow() }.0 as isize
     }
 
-    /// Öndeki pencere bu süreçe mi (Hadi'nin kendi penceresi) ait?
+    /// Öndeki pencere bu süreçe mi (Pofu'nun kendi penceresi) ait?
     pub fn own_app_focused(fg: isize) -> bool {
         let mut pid = 0u32;
         // SAFETY: fg GetForegroundWindow'dan gelir; geçersizse pid 0 kalır.

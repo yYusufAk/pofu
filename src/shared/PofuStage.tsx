@@ -36,7 +36,7 @@ export function pickAct(history: Act[], rnd = Math.random): Act {
 }
 
 /** Görev bitince Pofu sevinsin: `cheer()` her yerden çağrılabilir. */
-export const cheer = () => window.dispatchEvent(new Event("hadi:cheer"));
+export const cheer = () => window.dispatchEvent(new Event("pofu:cheer"));
 
 /**
  * Pofu ekranda kendi hâlinde yaşar: altta yürür, şemsiyeyle yukarıdan süzülür, kenardan bakar, zıplar, uyuklar.
@@ -256,11 +256,11 @@ export default function PofuStage() {
     };
     const onResize = () =>
       void animate(scope.current, { y: ground() }, { duration: 0.2 });
-    window.addEventListener("hadi:cheer", onCheer);
+    window.addEventListener("pofu:cheer", onCheer);
     window.addEventListener("resize", onResize);
     return () => {
       alive = false;
-      window.removeEventListener("hadi:cheer", onCheer);
+      window.removeEventListener("pofu:cheer", onCheer);
       window.removeEventListener("resize", onResize);
     };
   }, [animate, scope]);

@@ -135,7 +135,7 @@ export default function BackupSection() {
             <p className="text-sm text-muted">{t("settings.backup.jsonHint")}</p>
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => void backupJson().then((j) => downloadText(`hadi-yedek-${stamp()}.json`, j, "application/json"))} className={btn}>
+            <button type="button" onClick={() => void backupJson().then((j) => downloadText(`pofu-yedek-${stamp()}.json`, j, "application/json"))} className={btn}>
               {t("settings.backup.download")}
             </button>
             <input

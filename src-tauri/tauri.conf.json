@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hadi",
+  "productName": "Pofu",
   "version": "0.2.0",
   "identifier": "com.hadi.app",
   "build": {
@@ -14,7 +14,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Hadi",
+        "title": "Pofu",
         "url": "index.html",
         "width": 1100,
         "height": 720,
@@ -28,7 +28,7 @@
       {
         "label": "popup",
         "create": false,
-        "title": "Hadi",
+        "title": "Pofu",
         "url": "popup.html",
         "width": 460,
         "height": 430,
@@ -45,7 +45,7 @@
       {
         "label": "focus",
         "create": false,
-        "title": "Hadi odak",
+        "title": "Pofu odak",
         "url": "focus.html",
         "width": 330,
         "height": 88,

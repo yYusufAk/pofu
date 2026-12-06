@@ -30,7 +30,7 @@ fn open_main_now(app: &AppHandle) {
     }
     if let Some(w) = build(app, "main") {
         if super::sandbox::active() {
-            let _ = w.set_title("Hadi (test)");
+            let _ = w.set_title("Pofu (test)");
         }
         let _ = w.set_focus();
     }

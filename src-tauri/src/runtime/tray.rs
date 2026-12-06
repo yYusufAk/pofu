@@ -33,11 +33,11 @@ pub fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             &MenuItem::with_id(h, "quit", "Çıkış", true, None::<&str>)?,
         ],
     )?;
-    let mut tray = TrayIconBuilder::with_id("hadi")
+    let mut tray = TrayIconBuilder::with_id("pofu")
         .tooltip(if super::sandbox::active() {
-            "Hadi (test)"
+            "Pofu (test)"
         } else {
-            "Hadi"
+            "Pofu"
         })
         .menu(&menu)
         .show_menu_on_left_click(false);
