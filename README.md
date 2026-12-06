@@ -1,0 +1,73 @@
+# Pofu
+
+Ertelemeye karşı nazik bir hatırlatıcı. Windows masaüstü uygulaması.
+
+*A gentle anti-procrastination reminder for Windows. It nudges you about your tasks, reminders and flashcards at moments that suit your day. The interface is in Turkish.*
+
+![Bugün ekranı](docs/screenshots/bugun.png)
+
+Klasik yapılacaklar listesi yazdığın işi orada bekletir. Pofu ise işleri uygun bir anda kendisi ekranın ortasına getirir:
+
+- Zor işleri günün en verimli saatlerinde önerir.
+- Başka bir pencereye geçtiğin ya da kısa bir mola verdiğin anı bekler.
+- Oyun, tam ekran ya da sunum varken araya girmez.
+
+Bir işi ertelersen seni suçlamaz. İşi küçük bir ilk adıma bölmeni önerir.
+
+<p>
+  <img src="docs/screenshots/popup-gorev.png" width="380" alt="Görev hatırlatması">
+  <img src="docs/screenshots/popup-ezber.png" width="380" alt="Ezber kartı tekrarı">
+</p>
+
+## Neler yapıyor
+
+- **Kişisel gün haritası.** Kalkış ve yatış saatin ile 5 soruluk kısa bir kronotip anketine göre günün dilimlere ayrılır: ısınma, zirve, düşüş, ikinci dalga, yavaşlama. Hangi saatlerde neyi yaptığına bakarak bu harita zamanla sana göre ayarlanır.
+- **Görev hatırlatmaları.** Her işin bir zorluğu ve isteğe bağlı bir son tarihi olur. Hatırlatmada *Başladım*, *Yaptım* ve *Ertele* seçenekleri var. Başladığında bir odak zamanlayıcısı açılır.
+- **Tekrarlayan hatırlatıcılar.** Birkaç türü var:
+  - "her 40 dakikada"
+  - "hafta içi 09:00 ve 14:00'te"
+  - "her ayın son günü"
+  - "haftada 3 kez" gibi esnek hedefler
+- **Ezber kartları.** Soru-cevap kartları ve cevapsız hatırlatma kartları var. Tekrarları [FSRS](https://github.com/open-spaced-repetition) algoritması zamanlar. Sınav tarihi verirsen tekrarlar sınava göre öne çekilir. Kartlar toplu yapıştırılarak ya da CSV ve Anki metin dosyasından içe aktarılarak eklenebilir.
+- **İlerleme.** Haftalık yapılan işler, kartlar ve çalışma süresi gösterilir. Seri tutma ya da ceza yoktur.
+- **Hafif çalışır.** Pencere kapalıyken arka planda yalnızca Rust çekirdeği çalışır. Hatırlatma pencereleri sadece gerektiğinde oluşturulur.
+- **Veriler bilgisayarında kalır.** Her şey yerel bir SQLite veritabanında tutulur ve otomatik yedek alınır. Hesap ya da internet gerekmez.
+
+![İlerleme ekranı](docs/screenshots/ilerleme.png)
+
+## Nasıl yapıldı
+
+| Katman | Kullanılanlar |
+|---|---|
+| Çekirdek | Rust, Tauri 2, SQLite (rusqlite), tokio, Windows API (boşta kalma süresi, öndeki pencere, tam ekran algılama) |
+| Arayüz | React 19, TypeScript, Vite, Tailwind CSS 4, Motion, i18next |
+| Test | `cargo test` (Rust çekirdeği), Vitest (arayüz) |
+
+Zamanlama, veritabanı ve kart algoritması dahil tüm mantık Rust'ta. Arayüz sadece gösterir ve komut gönderir. Tasarım kararları ve gerekçeleri [`docs/superpowers/specs`](docs/superpowers/specs) altında.
+
+## Kaynaktan derleme
+
+Gerekenler: Windows 10/11, [Rust](https://rustup.rs) (stable, MSVC), Node.js 20+.
+
+```
+npm install
+npm run tauri dev        # geliştirme modu
+npx tauri build          # kurulum dosyası: src-tauri/target/release/bundle/nsis
+```
+
+Testler:
+
+```
+cd src-tauri && cargo test
+npm test
+```
+
+Arayüzü tarayıcıda sahte verilerle görmek için `npm run dev` çalıştırıp `http://localhost:1420/?demo` adresini açabilirsin.
+
+## Ad hakkında
+
+Uygulamanın ilk adı "Hadi" idi. Mevcut kullanıcıların verisi kaybolmasın diye veri klasörü (`com.hadi.app`), veritabanı dosyası ve yedek biçimi bu eski adla kaldı.
+
+## Lisans
+
+MIT
