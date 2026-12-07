@@ -127,6 +127,7 @@
     "back": "Geri",
     "start": "Başlayalım",
     "sameTimes": "Kalkış ve yatış saatin aynı olamaz. Yatış saatini değiştir.",
+    "autostartNote": "Sana hatırlatabilmem için Windows açılışında kendiliğinden başlarım. Ayarlar'dan kapatabilirsin.",
     "saveError": "Kaydedilemedi. Tekrar \"Başlayalım\"a bas; sorun sürerse uygulamayı yeniden başlat.",
     "rmeq": {
       "q1": {

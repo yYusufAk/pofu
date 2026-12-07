@@ -163,6 +163,7 @@ export default function Onboarding() {
             </Choice>
           ))}
         </div>
+        {!existing && <p className="mt-4 text-sm text-muted">{t("onboarding.autostartNote")}</p>}
       </>
     );
   }
