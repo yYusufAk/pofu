@@ -1,6 +1,6 @@
 [package]
 name = "pofu"
-version = "0.2.1"
+version = "1.0.0"
 description = "Pofu — ertelemeye karşı nazik hatırlatıcı"
 authors = ["Yusuf"]
 license = "MIT"
