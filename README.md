@@ -10,7 +10,7 @@ Klasik yapılacaklar listesi yazdığın işi orada bekletir. Pofu ise işleri u
 
 - Zor işleri günün en verimli saatlerinde önerir.
 - Başka bir pencereye geçtiğin ya da kısa bir mola verdiğin anı bekler.
-- Oyun, tam ekran ya da sunum varken araya girmez.
+- Oyun, tam ekran ya da sunum varken pop-up açmaz. Saati kesin hatırlatıcılar o sırada küçük bir Windows bildirimi olarak gelir.
 
 Bir işi ertelersen seni suçlamaz. İşi küçük bir ilk adıma bölmeni önerir.
 
@@ -31,7 +31,7 @@ Bir işi ertelersen seni suçlamaz. İşi küçük bir ilk adıma bölmeni öner
 - **Ezber kartları.** Soru-cevap kartları ve cevapsız hatırlatma kartları var. Tekrarları [FSRS](https://github.com/open-spaced-repetition) algoritması zamanlar. Sınav tarihi verirsen tekrarlar sınava göre öne çekilir. Kartlar toplu yapıştırılarak ya da CSV ve Anki metin dosyasından içe aktarılarak eklenebilir.
 - **İlerleme.** Haftalık yapılan işler, kartlar ve çalışma süresi gösterilir. Seri tutma ya da ceza yoktur.
 - **Hafif çalışır.** Pencere kapalıyken arka planda yalnızca Rust çekirdeği çalışır. Hatırlatma pencereleri sadece gerektiğinde oluşturulur.
-- **Veriler bilgisayarında kalır.** Her şey yerel bir SQLite veritabanında tutulur ve otomatik yedek alınır. Hesap ya da internet gerekmez.
+- **Veriler bilgisayarında kalır.** Her şey `%APPDATA%\com.hadi.app` klasöründeki yerel bir SQLite veritabanında tutulur ve her gün otomatik yedek alınır. Hesap ya da internet gerekmez; uygulama hiçbir yere veri göndermez.
 
 ![İlerleme ekranı](docs/screenshots/ilerleme.png)
 
@@ -47,7 +47,13 @@ Zamanlama, veritabanı ve kart algoritması dahil tüm mantık Rust'ta. Arayüz 
 
 ## Kaynaktan derleme
 
-Gerekenler: Windows 10/11, [Rust](https://rustup.rs) (stable, MSVC), Node.js 20+.
+Gerekenler:
+
+- Windows 10 ya da 11
+- [Rust](https://rustup.rs) (stable, MSVC)
+- Visual Studio Build Tools, "C++ ile masaüstü geliştirme" iş yüküyle
+- [Node.js](https://nodejs.org) 22.22+, 24.15+ ya da 26+
+- WebView2 (Windows 11'de hazır gelir)
 
 ```
 npm install
@@ -68,6 +74,12 @@ Arayüzü tarayıcıda sahte verilerle görmek için `npm run dev` çalıştır�
 
 Uygulamanın ilk adı "Hadi" idi. Mevcut kullanıcıların verisi kaybolmasın diye veri klasörü (`com.hadi.app`), veritabanı dosyası ve yedek biçimi bu eski adla kaldı.
 
+## Kaynaklar
+
+- Kart zamanlaması: [FSRS-5](https://github.com/open-spaced-repetition) formülleri ve varsayılan ağırlıkları.
+- Kronotip anketi: kısaltılmış sabahçıllık-akşamcıllık anketi, rMEQ (Adan ve Almirall, 1991).
+- Yazı tipleri: [Outfit](https://fonts.google.com/specimen/Outfit) ve [Figtree](https://fonts.google.com/specimen/Figtree) (SIL Open Font License 1.1).
+
 ## Lisans
 
-MIT
+[MIT](LICENSE)
