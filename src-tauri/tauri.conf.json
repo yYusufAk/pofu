@@ -80,6 +80,11 @@
     "copyright": "© 2026 yYusufAk",
     "shortDescription": "Ertelemeye karşı nazik hatırlatıcı",
     "longDescription": "İşlerini, hatırlatıcılarını ve ezber kartlarını en uygun anda, nazikçe hatırlatan masaüstü uygulaması.",
+    "resources": {
+      "../LICENSE": "licenses/Pofu-MIT.txt",
+      "../licenses/Outfit-OFL.txt": "licenses/Outfit-OFL.txt",
+      "../licenses/Figtree-OFL.txt": "licenses/Figtree-OFL.txt"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",
