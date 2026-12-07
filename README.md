@@ -21,6 +21,12 @@ Bir işi ertelersen seni suçlamaz. İşi küçük bir ilk adıma bölmeni öner
   <img src="docs/screenshots/popup-ezber.png" width="380" alt="Ezber kartı tekrarı">
 </p>
 
+## Kurulum
+
+**[Son sürümü indir](https://github.com/yYusufAk/pofu/releases/latest)** (64 bit Windows 10 ya da 11): `x64-setup.exe` ile biten dosyayı indirip çalıştır.
+
+Kurulum dosyası henüz dijital olarak imzalı değil, bu yüzden Windows **"Windows kişisel bilgisayarınızı korudu"** uyarısını gösterir. **Ek bilgi → Yine de çalıştır** ile devam edebilirsin. İndirdiğin dosyayı sürüm sayfasındaki SHA-256 özetiyle karşılaştırabilirsin. **Smart App Control** açık olan Windows 11 bilgisayarlar imzasız programları tamamen engeller; bu bilgisayarlara şimdilik kurulamaz.
+
 ## Neler yapıyor
 
 - **Kişisel gün haritası.** Kalkış ve yatış saatin ile 5 soruluk kısa bir kronotip anketine göre günün dilimlere ayrılır: ısınma, zirve, düşüş, ikinci dalga, yavaşlama. Hangi saatlerde neyi yaptığına bakarak bu harita zamanla sana göre ayarlanır.
