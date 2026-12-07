@@ -8,7 +8,9 @@ Pofu, ertelemeye karşı nazik bir Windows hatırlatıcısı. Arayüz Türkçe.
 
 - 64 bit Windows 10 ya da 11. WebView2 yoksa kurulum sırasında indirilir.
 - İlk kurulumdan sonra Windows açılışında kendiliğinden başlar; Ayarlar'dan kapatılabilir.
-- Verilerin yalnızca bilgisayarında tutulur (`%APPDATA%\com.hadi.app`).
+- Verilerin yalnızca bilgisayarında tutulur (`%APPDATA%\io.github.yyusufak.pofu`).
+
+**0.2.0 kurduysan:** veri klasörü değişti ve eski veriler kendiliğinden taşınmaz. Taşımak için Pofu'dan çık, yeni klasördeki `pofu.db*` dosyalarını sil, sonra `%APPDATA%\com.hadi.app` içindeki `hadi.db`, `hadi.db-wal` ve `hadi.db-shm` dosyalarını yeni klasöre `pofu.db`, `pofu.db-wal` ve `pofu.db-shm` adlarıyla kopyala.
 
 Bu dosya, kaynak koddan GitHub Actions üzerinde derlendi (`.github/workflows/release.yml`).
 

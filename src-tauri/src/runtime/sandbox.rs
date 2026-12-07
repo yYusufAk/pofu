@@ -1,10 +1,10 @@
-//! Test ortamı: `HADI_DATA_DIR` verilirse uygulama o klasörü kullanır ve sisteme dokunmaz
+//! Test ortamı: `POFU_DATA_DIR` verilirse uygulama o klasörü kullanır ve sisteme dokunmaz
 //! (tek örnek, global kısayol ve otomatik başlatma devre dışı). Gerçek veriye karışmadan denemek içindir.
 
 use std::path::PathBuf;
 
 pub fn data_dir_override() -> Option<PathBuf> {
-    std::env::var_os("HADI_DATA_DIR")
+    std::env::var_os("POFU_DATA_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
 }

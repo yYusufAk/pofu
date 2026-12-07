@@ -16,8 +16,7 @@ import DeckBar from "../components/DeckBar";
 import { parseDay } from "../components/DeckExam";
 import ImportPanel from "../components/ImportPanel";
 
-// Anahtarlar eski adla ("hadi") kaldı: değişirse kayıtlı seçim kaybolur.
-const DECK_KEY = "hadi.memory.deck";
+const DECK_KEY = "pofu.memory.deck";
 
 function readDeck(): string | null {
   try {
@@ -27,7 +26,7 @@ function readDeck(): string | null {
   }
 }
 
-const SORT_KEY = "hadi.memory.sort";
+const SORT_KEY = "pofu.memory.sort";
 
 function readSort(): CardSort {
   try {

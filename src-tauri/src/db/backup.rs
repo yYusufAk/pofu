@@ -54,14 +54,13 @@ fn io(e: std::io::Error) -> AppError {
     AppError::Other(format!("dosya: {e}"))
 }
 
-// Dosya adları eski adla ("hadi-") kalır: mevcut yedekler listede görünmeye devam etsin.
 fn file_name(kind: BackupKind, at: NaiveDateTime) -> String {
-    format!("hadi-{}-{}.db", kind.tag(), at.format("%Y-%m-%d_%H%M%S"))
+    format!("pofu-{}-{}.db", kind.tag(), at.format("%Y-%m-%d_%H%M%S"))
 }
 
 /// Dosya adından tür ve yerel zaman; bizim adlandırmamız değilse None (klasördeki başka dosyalara dokunulmaz).
 fn parse_name(name: &str) -> Option<(BackupKind, NaiveDateTime)> {
-    let rest = name.strip_prefix("hadi-")?.strip_suffix(".db")?;
+    let rest = name.strip_prefix("pofu-")?.strip_suffix(".db")?;
     let (tag, at) = rest.split_once('-')?;
     let kind = [BackupKind::Auto, BackupKind::Manual, BackupKind::Before]
         .into_iter()
@@ -249,7 +248,7 @@ fn newer() -> AppError {
 }
 
 fn not_ours() -> AppError {
-    AppError::Validation("backup: not a Hadi backup".into())
+    AppError::Validation("backup: not a Pofu backup".into())
 }
 
 /// Geri yüklemeden sonra: kategoriler eksiksiz olsun, yarım kalmış odak oturumu kapansın,
@@ -359,7 +358,7 @@ pub fn export_json(conn: &Connection, now: i64) -> AppResult<String> {
         out.insert(t, Json::Array(list));
     }
     let doc = json!({
-        "app": "Hadi", // eski ad; eski yedekler okunabilsin diye değişmez (runtime::legacy)
+        "app": "Pofu",
         "version": 2,
         "schema": SCHEMA_VERSION,
         "exportedAt": now,
@@ -469,7 +468,7 @@ pub fn restore_json(
     now: i64,
 ) -> AppResult<()> {
     let doc: Json = serde_json::from_str(text).map_err(|_| not_ours())?;
-    if doc["app"] != "Hadi" {
+    if doc["app"] != "Pofu" {
         return Err(not_ours());
     }
     let tmp = TempDb::new(dir)?;
@@ -509,7 +508,7 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new() -> Self {
-            let p = std::env::temp_dir().join(format!("hadi-test-{}", uuid::Uuid::now_v7()));
+            let p = std::env::temp_dir().join(format!("pofu-test-{}", uuid::Uuid::now_v7()));
             fs::create_dir_all(&p).unwrap();
             Self(p)
         }
@@ -569,16 +568,16 @@ mod tests {
     #[test]
     fn names_roundtrip_and_foreign_files_are_ignored() {
         let n = file_name(BackupKind::Auto, at("2026-11-29 09:05:07"));
-        assert_eq!(n, "hadi-oto-2026-11-29_090507.db");
+        assert_eq!(n, "pofu-oto-2026-11-29_090507.db");
         assert_eq!(
             parse_name(&n),
             Some((BackupKind::Auto, at("2026-11-29 09:05:07")))
         );
         for bad in [
-            "hadi.db",
-            "../hadi-oto-2026-11-29_090507.db",
-            "hadi-oto-2026-11-29.db",
-            "hadi-x-2026-11-29_090507.db",
+            "pofu.db",
+            "../pofu-oto-2026-11-29_090507.db",
+            "pofu-oto-2026-11-29.db",
+            "pofu-x-2026-11-29_090507.db",
         ] {
             assert_eq!(parse_name(bad), None, "{bad}");
         }
@@ -619,7 +618,7 @@ mod tests {
     #[test]
     fn backup_and_restore_roundtrip() {
         let d = Dir::new();
-        let c = db::open(&d.0.join("hadi.db")).unwrap();
+        let c = db::open(&d.0.join("pofu.db")).unwrap();
         let t = task(&c, "eski görev");
         let k = card(&c, "apple", "Biyoloji");
         cards::apply_review(&c, &k.id, Rating::Good, NOW).unwrap();
@@ -676,7 +675,7 @@ mod tests {
             db::migrations().to_version(&mut old, 3).unwrap();
             old.execute("INSERT INTO cards (id, kind, front, created_at, updated_at, deck) VALUES ('k1','exposure','not',1,1,'Kimya')", []).unwrap();
         }
-        let c = db::open(&d.0.join("hadi.db")).unwrap();
+        let c = db::open(&d.0.join("pofu.db")).unwrap();
         restore_file(&c, &dir, &name, &UtcClock, NOW).unwrap();
         assert_eq!(cards::list(&c, None).unwrap()[0].front, "not");
         let names: Vec<String> = decks::list(&c, NOW)
@@ -692,7 +691,7 @@ mod tests {
         let d = Dir::new();
         let dir = d.0.join(DIR);
         fs::create_dir_all(&dir).unwrap();
-        let c = db::open(&d.0.join("hadi.db")).unwrap();
+        let c = db::open(&d.0.join("pofu.db")).unwrap();
         task(&c, "duruyor");
         let n1 = file_name(BackupKind::Manual, at("2026-11-01 09:00:00"));
         fs::write(dir.join(&n1), b"bu bir veritabani degil, duz metin dosyasi").unwrap();
@@ -711,23 +710,24 @@ mod tests {
                 .unwrap();
         }
         assert!(restore_file(&c, &dir, &n3, &UtcClock, NOW).is_err());
-        assert!(restore_file(&c, &dir, "../hadi.db", &UtcClock, NOW).is_err());
+        assert!(restore_file(&c, &dir, "../pofu.db", &UtcClock, NOW).is_err());
         assert_eq!(tasks::list_open(&c).unwrap().len(), 1);
     }
 
     #[test]
     fn json_roundtrip_is_complete() {
         let d = Dir::new();
-        let c = db::open(&d.0.join("hadi.db")).unwrap();
+        let c = db::open(&d.0.join("pofu.db")).unwrap();
         let t = task(&c, "görev");
         tasks::complete(&c, &t.id, NOW).unwrap();
         let k = card(&c, "apple", "Biyoloji");
         cards::apply_review(&c, &k.id, Rating::Again, NOW).unwrap();
         profile::log_nudge_shown(&c, "task", &t.id, NOW).unwrap();
         let text = export_json(&c, NOW).unwrap();
+        assert!(text.contains(r#""app": "Pofu""#));
 
         let d2 = Dir::new();
-        let c2 = db::open(&d2.0.join("hadi.db")).unwrap();
+        let c2 = db::open(&d2.0.join("pofu.db")).unwrap();
         task(&c2, "bu gidecek");
         restore_json(&c2, &d2.0.join(DIR), &text, &UtcClock, NOW).unwrap();
         assert_eq!(tasks::get(&c2, &t.id).unwrap().completed_at, Some(NOW));
@@ -745,20 +745,20 @@ mod tests {
     #[test]
     fn first_version_json_still_restores() {
         let d = Dir::new();
-        let c = db::open(&d.0.join("hadi.db")).unwrap();
+        let c = db::open(&d.0.join("pofu.db")).unwrap();
         let t = task(&c, "görev");
         let k = card(&c, "apple", "Biyoloji");
         let r = daily(&c, "ilaç", NOW);
         // İlk sürümün ürettiği biçim
         let text = json!({
-            "app": "Hadi", "version": 1, "exportedAt": NOW,
+            "app": "Pofu", "version": 1, "exportedAt": NOW,
             "profile": profile::get_profile(&c).unwrap(),
             "settings": profile::get_settings(&c).unwrap(),
             "tasks": [t], "reminders": [r], "cards": [k],
         })
         .to_string();
         let d2 = Dir::new();
-        let c2 = db::open(&d2.0.join("hadi.db")).unwrap();
+        let c2 = db::open(&d2.0.join("pofu.db")).unwrap();
         restore_json(&c2, &d2.0.join(DIR), &text, &UtcClock, NOW).unwrap();
         assert_eq!(tasks::list_open(&c2).unwrap()[0].title, "görev");
         assert_eq!(reminders::list(&c2).unwrap()[0].title, "ilaç");
@@ -774,7 +774,7 @@ mod tests {
             "{}",
             "düz metin",
             r#"{"app":"Baska","version":1}"#,
-            r#"{"app":"Hadi","version":99}"#,
+            r#"{"app":"Pofu","version":99}"#,
         ] {
             assert!(
                 restore_json(&c2, &d2.0.join(DIR), bad, &UtcClock, NOW).is_err(),
@@ -787,7 +787,7 @@ mod tests {
     #[test]
     fn missed_reminders_do_not_pile_up_after_restore() {
         let d = Dir::new();
-        let c = db::open(&d.0.join("hadi.db")).unwrap();
+        let c = db::open(&d.0.join("pofu.db")).unwrap();
         daily(&c, "ilaç", NOW - 10 * 86_400);
         let name = create(
             &c,
@@ -804,7 +804,7 @@ mod tests {
     #[test]
     fn upgrading_the_schema_takes_a_safety_backup_first() {
         let d = Dir::new();
-        let path = d.0.join("hadi.db");
+        let path = d.0.join("pofu.db");
         {
             let mut old = Connection::open(&path).unwrap();
             db::migrations().to_version(&mut old, 4).unwrap();

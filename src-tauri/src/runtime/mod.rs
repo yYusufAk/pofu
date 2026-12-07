@@ -2,7 +2,6 @@
 
 pub mod availability;
 pub mod focus;
-pub mod legacy;
 pub mod popup;
 pub mod sandbox;
 pub mod scheduler_loop;

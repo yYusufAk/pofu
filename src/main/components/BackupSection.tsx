@@ -40,7 +40,7 @@ export default function BackupSection() {
       setStatus({ ok: true, text: okText });
     } catch (e) {
       const msg = String(e);
-      const key = msg.includes("newer version") ? "newer" : msg.includes("not a Hadi backup") ? "notOurs" : msg.includes("damaged") ? "damaged" : "failed";
+      const key = msg.includes("newer version") ? "newer" : msg.includes("not a Pofu backup") ? "notOurs" : msg.includes("damaged") ? "damaged" : "failed";
       setStatus({ ok: false, text: t(`settings.backup.errors.${key}`) });
     } finally {
       setBusy(false);

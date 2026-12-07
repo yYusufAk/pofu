@@ -384,12 +384,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   backup_json: () => "{}",
   backups_list: () => backups,
   backup_now: () => {
-    backups = [{ name: `hadi-elle-${now()}.db`, kind: "manual", createdAt: now(), size: 84_000 }, ...backups];
+    backups = [{ name: `pofu-elle-${now()}.db`, kind: "manual", createdAt: now(), size: 84_000 }, ...backups];
     return backups;
   },
   backup_restore: () => emit("data:restored"),
   backup_restore_json: (a) => {
-    if (!String(a.text).includes("Hadi")) throw new Error("geçersiz: backup: not a Hadi backup");
+    if (!String(a.text).includes("Pofu")) throw new Error("geçersiz: backup: not a Pofu backup");
     emit("data:restored");
   },
   backup_open_folder: () => undefined,

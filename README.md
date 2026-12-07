@@ -39,7 +39,7 @@ Kurulum dosyası henüz dijital olarak imzalı değil, bu yüzden Windows **"Win
 - **Ezber kartları.** Soru-cevap kartları ve cevapsız hatırlatma kartları var. Tekrarları [FSRS](https://github.com/open-spaced-repetition) algoritması zamanlar. Sınav tarihi verirsen tekrarlar sınava göre öne çekilir. Kartlar toplu yapıştırılarak ya da CSV ve Anki metin dosyasından içe aktarılarak eklenebilir.
 - **İlerleme.** Haftalık yapılan işler, kartlar ve çalışma süresi gösterilir. Seri tutma ya da ceza yoktur.
 - **Hafif çalışır.** Pencere kapalıyken arka planda yalnızca Rust çekirdeği çalışır. Hatırlatma pencereleri sadece gerektiğinde oluşturulur. İlk kurulumdan sonra Windows açılışında kendiliğinden başlar; Ayarlar'dan kapatılabilir.
-- **Veriler bilgisayarında kalır.** Her şey `%APPDATA%\com.hadi.app` klasöründeki yerel bir SQLite veritabanında tutulur ve her gün otomatik yedek alınır. Hesap ya da internet gerekmez; uygulama hiçbir yere veri göndermez.
+- **Veriler bilgisayarında kalır.** Her şey `%APPDATA%\io.github.yyusufak.pofu` klasöründeki yerel bir SQLite veritabanında tutulur ve her gün otomatik yedek alınır. Hesap ya da internet gerekmez; uygulama hiçbir yere veri göndermez.
 
 ![İlerleme ekranı](docs/screenshots/ilerleme.png)
 
@@ -77,10 +77,6 @@ npm test
 ```
 
 Arayüzü tarayıcıda sahte verilerle görmek için `npm run dev` çalıştırıp `http://localhost:1420/?demo` adresini açabilirsin.
-
-## Ad hakkında
-
-Uygulamanın ilk adı "Hadi" idi. Mevcut kullanıcıların verisi kaybolmasın diye veri klasörü (`com.hadi.app`), veritabanı dosyası ve yedek biçimi bu eski adla kaldı.
 
 ## Kaynaklar
 

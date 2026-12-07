@@ -36,7 +36,7 @@ jobs:
           $run = Start-Process $app -PassThru
           Start-Sleep -Seconds 20
           if ($run.HasExited) { throw "uygulama kapandı, çıkış kodu $($run.ExitCode)" }
-          if (-not (Test-Path (Join-Path $env:APPDATA 'com.hadi.app\hadi.db'))) { throw 'veritabanı oluşmadı' }
+          if (-not (Test-Path (Join-Path $env:APPDATA 'io.github.yyusufak.pofu\pofu.db'))) { throw 'veritabanı oluşmadı' }
           Stop-Process -Id $run.Id -Force
           $run.WaitForExit()
 

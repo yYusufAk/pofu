@@ -20,14 +20,13 @@ const QUICK_ADD_SHORTCUT: &str = "ctrl+alt+space";
 const AUTOSTART_ARG: &str = "--autostart";
 
 /// Otomatik başlatma açıksa kayıttaki yolu bu exe'ye tazeler (uygulama taşınmış ya da kurulum dosyasıyla
-/// yeni yere kurulmuş olabilir). Kapalıysa dokunmaz. Eski adla ("Hadi") kalmış kayıt yeni ada taşınır.
+/// yeni yere kurulmuş olabilir). Kapalıysa dokunmaz.
 fn refresh_autostart(app: &tauri::AppHandle) {
     if cfg!(debug_assertions) || sandbox::active() {
         return;
     }
-    let had_legacy = runtime::legacy::take_legacy_autostart();
     let auto = app.autolaunch();
-    if had_legacy || auto.is_enabled().unwrap_or(false) {
+    if auto.is_enabled().unwrap_or(false) {
         let _ = auto.enable();
     }
 }
@@ -60,7 +59,7 @@ pub fn run() {
                 Some(d) => d,
                 None => app.path().app_data_dir()?,
             };
-            let conn = db::open(&dir.join("hadi.db"))
+            let conn = db::open(&dir.join("pofu.db"))
                 .map_err(|e| Box::new(std::io::Error::other(e.to_string())))?;
             let _ = db::focus::abandon_stale(&conn, runtime::now_unix());
             app.manage(AppState {
