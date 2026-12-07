@@ -1,5 +1,7 @@
 # Pofu
 
+[![CI](https://github.com/yYusufAk/pofu/actions/workflows/ci.yml/badge.svg)](https://github.com/yYusufAk/pofu/actions/workflows/ci.yml)
+
 Ertelemeye karşı nazik bir hatırlatıcı. Windows masaüstü uygulaması.
 
 *A gentle anti-procrastination reminder for Windows. It nudges you about your tasks, reminders and flashcards at moments that suit your day. The interface is in Turkish.*
@@ -30,7 +32,7 @@ Bir işi ertelersen seni suçlamaz. İşi küçük bir ilk adıma bölmeni öner
   - "haftada 3 kez" gibi esnek hedefler
 - **Ezber kartları.** Soru-cevap kartları ve cevapsız hatırlatma kartları var. Tekrarları [FSRS](https://github.com/open-spaced-repetition) algoritması zamanlar. Sınav tarihi verirsen tekrarlar sınava göre öne çekilir. Kartlar toplu yapıştırılarak ya da CSV ve Anki metin dosyasından içe aktarılarak eklenebilir.
 - **İlerleme.** Haftalık yapılan işler, kartlar ve çalışma süresi gösterilir. Seri tutma ya da ceza yoktur.
-- **Hafif çalışır.** Pencere kapalıyken arka planda yalnızca Rust çekirdeği çalışır. Hatırlatma pencereleri sadece gerektiğinde oluşturulur.
+- **Hafif çalışır.** Pencere kapalıyken arka planda yalnızca Rust çekirdeği çalışır. Hatırlatma pencereleri sadece gerektiğinde oluşturulur. İlk kurulumdan sonra Windows açılışında kendiliğinden başlar; Ayarlar'dan kapatılabilir.
 - **Veriler bilgisayarında kalır.** Her şey `%APPDATA%\com.hadi.app` klasöründeki yerel bir SQLite veritabanında tutulur ve her gün otomatik yedek alınır. Hesap ya da internet gerekmez; uygulama hiçbir yere veri göndermez.
 
 ![İlerleme ekranı](docs/screenshots/ilerleme.png)
@@ -43,7 +45,7 @@ Bir işi ertelersen seni suçlamaz. İşi küçük bir ilk adıma bölmeni öner
 | Arayüz | React 19, TypeScript, Vite, Tailwind CSS 4, Motion, i18next |
 | Test | `cargo test` (Rust çekirdeği), Vitest (arayüz) |
 
-Zamanlama, veritabanı ve kart algoritması dahil tüm mantık Rust'ta. Arayüz sadece gösterir ve komut gönderir. Tasarım kararları ve gerekçeleri [`docs/superpowers/specs`](docs/superpowers/specs) altında.
+Zamanlama, veritabanı ve kart algoritması dahil tüm mantık Rust'ta. Arayüz sadece gösterir ve komut gönderir. Zamanlama kuralları ve dayandıkları bulgular [docs/tasarim.md](docs/tasarim.md) dosyasında.
 
 ## Kaynaktan derleme
 
