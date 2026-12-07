@@ -422,7 +422,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     workHours: [0, 0, 0, 0, 0, 0, 0, 0, 10, 40, 75, 60, 20, 5, 15, 30, 45, 35, 20, 10, 5, 0, 0, 0],
     topTasks: [{ title: "Rapor taslağını bitir", minutes: 140 }, { title: "Biyoloji 3. ünite", minutes: 85 }],
     activeDaysWeek: 5,
-    activeDaysMask: 0b0011011,
+    activeDaysMask: 0b0011111,
     hours: [0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 9, 7, 3, 2, 2, 4, 5, 6, 4, 3, 2, 1, 0, 0],
     retention30d: 0.87,
     reviews30d: 312,
